@@ -1,0 +1,26 @@
+# The container images: over GitHub's 100 MB file limit, so they are attached to the release instead
+/images.tar.gz
+/images.tar.gz.new
+
+# Settings, passwords and keys of an installation (deploy.sh writes .env beside docker-compose.yml)
+.env
+.env.*
+*.env
+*.key
+*.pem
+docker-compose.override.yml
+
+# What an installation is given: evidence to import, and certificate authorities
+/import/
+/certs/
+.ad-ca.new
+
+# Backups, bundles and what deploy.sh writes while it works
+backups/
+*.dump
+*.pgdump
+rmfready-backup-*.tar.gz
+dist/
+*.part
+.build.log
+rmfready-*.zip

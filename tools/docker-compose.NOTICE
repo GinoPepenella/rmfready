@@ -1,0 +1,7 @@
+# Docker Compose, carried in the offline archive for a machine that has no compose tool of its own (deploy.sh installs it
+# there only then). Apache License 2.0, https://github.com/docker/compose
+# To move to another release: its address and SHA-256 from the release's own checksums file.
+VERSION=5.8.1
+FILE=docker-compose-linux-x86_64
+URL=https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-x86_64
+SHA256=cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359
