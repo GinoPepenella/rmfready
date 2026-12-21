@@ -1,0 +1,17 @@
+{% load viz %}
+<p class="dir-source small muted no-print">
+  {% if data.connection %}{% icon "database" %} Directory: <strong>{{ data.connection.domain|default:data.connection.name }}</strong>{% if data.connection.stand_in %} <span class="tag">stand-in</span>{% endif %}{% if data.connection.synced_at %}, read {{ data.connection.synced_at|date:"j M Y H:i" }}{% endif %}{% if data.connection.read_by_scan %} {{ data.connection.read_by_scan }}{% endif %}{% if data.connection.status == "failed" %} · <span class="tone-critical-ink">the last reading failed: {{ data.connection.message|truncatechars:120 }}</span>{% endif %}
+  {% else %}{% icon "database" %} No directory connection{% if is_admin %}: <a href="{% url 'directory_connection' %}">add it</a>{% else %} (an administrator adds it under Connections){% endif %}{% endif %}
+  · {% icon "radar" %} {{ hosts_read }} host{{ hosts_read|pluralize }} whose accounts a scan read{% if can_edit %} (<a href="{% url 'collect' %}">Scans</a>){% endif %}
+  {% if data.connection %} · OU{{ data.ous|length|pluralize }}: {% for ou in data.ous %}<span class="mono">{{ ou }}</span>{% if not forloop.last %}; {% endif %}{% empty %}<span>none given</span>{% endfor %}{% endif %}
+</p>
+{% if can_edit and data.connection %}
+<details class="dir-scope no-print"><summary>{% icon "pencil" %}Program OUs</summary>
+  <form method="post" action="{% url 'directory_scope' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <label for="dir-ous">The OUs of the directory that hold the accounts and computers of {{ system.acronym }}, one per line. Accounts seen on its hosts are shown whatever their OU.</label>
+    <textarea id="dir-ous" name="ous" rows="3" list="dir-known-ous" placeholder="OU={{ system.acronym }},OU=Programs,{{ data.connection.base_dn }}">{{ data.ous|join:"&#10;" }}</textarea>
+    {% if known_ous %}<datalist id="dir-known-ous">{% for ou in known_ous %}<option value="{{ ou }}">{% endfor %}</datalist>{% endif %}
+    <div class="form-actions"><button class="btn btn-primary">Save</button><span class="small muted">Audited; undone from the history.</span></div>
+  </form>
+</details>
+{% endif %}

@@ -1,0 +1,37 @@
+{% extends "review/issm_base.html" %}
+{% load viz humanize %}
+{% block title %}Evidence awaiting review{% if locked %} · {{ ato.acronym }}{% endif %}{% endblock %}
+{% block issm_content %}
+<div class="page-head"><div><h1>Evidence awaiting review</h1>
+{% if locked %}<p class="lede">{{ ato.acronym }} only. <a href="{% url 'review_evidence' %}">See every program</a></p>{% endif %}</div></div>
+
+<div class="split no-print" style="margin-bottom: 14px">
+  {% if locked %}<span></span>{% else %}<form method="get" class="inline-form"><input type="hidden" name="show" value="{{ show }}">
+    <label class="sr-only" for="q-ato">ATO</label>
+    <select id="q-ato" name="ato" data-autosubmit><option value="">All programs</option>{% for s in systems %}<option value="{{ s.pk }}"{% if ato.pk == s.pk %} selected{% endif %}>{{ s.acronym }} — {{ s.name|truncatechars:40 }}</option>{% endfor %}</select></form>{% endif %}
+  <nav class="seg-control" aria-label="Which artifacts"><a href="?{% if ato and not locked %}ato={{ ato.pk }}{% endif %}"{% if show == "waiting" %} class="on" aria-current="true"{% endif %}>Waiting <span class="faint">{{ waiting }}</span></a><a href="?show=reviewed{% if ato and not locked %}&amp;ato={{ ato.pk }}{% endif %}"{% if show == "reviewed" %} class="on" aria-current="true"{% endif %}>Reviewed</a></nav>
+</div>
+
+<div class="card flush section" id="queue">
+  {% if artifacts %}
+  {% include "partials/pager.html" with at="top" anchor="queue" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr>{% if not locked %}<th>ATO</th>{% endif %}<th>Artifact</th><th>Kind</th><th>For</th><th>Uploaded</th><th>State</th><th></th></tr></thead>
+    <tbody>{% for a in artifacts %}<tr>
+      {% if not locked %}<td class="nowrap"><span class="mono">{{ a.system.acronym }}</span></td>{% endif %}
+      <td class="title"><a class="primary" href="{% url 'artifact' a.pk %}">{{ a.name|truncatechars:60 }}</a><span class="sub">{{ a.size|filesize }}{% if a.message %} · {{ a.message|truncatechars:110 }}{% endif %}</span></td>
+      <td class="small">{{ a.get_kind_display }}</td>
+      <td class="small">{% if a.asset %}<a href="{% url 'asset_detail' a.asset.pk %}">{{ a.asset.hostname }}</a>{% elif a.deployment %}<a href="{% url 'deployment_detail' a.deployment.pk %}">{{ a.deployment.name|truncatechars:34 }}</a>{% else %}the ATO{% endif %}</td>
+      <td class="nowrap small">{{ a.uploaded_at|date:"j M Y H:i" }}<span class="sub">{{ a.uploaded_by }}</span></td>
+      <td class="nowrap">{% include "artifacts/_status.html" %}{% if a.review %}<span class="sub">{{ a.reviewed_by }}, {{ a.reviewed_at|date:"j M Y" }}</span>{% endif %}</td>
+      <td class="nowrap right"><a class="btn btn-sm" href="{% url 'artifact' a.pk %}">{% if can_review and show == "waiting" %}Review{% else %}Open{% endif %}</a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="queue" %}
+  {% else %}
+  <div class="empty">{% icon "circle-check" %}{% if show == "waiting" %}<h3>Nothing waits for a reviewer</h3><p>Every artifact in {% if ato %}{{ ato.acronym }}'s{% else %}the{% endif %} evidence repository was read by the application, or has been looked at already.</p>
+    {% else %}<h3>Nothing has been reviewed yet</h3><p>An artifact appears here once a reviewer has validated or rejected it.</p>{% endif %}</div>
+  {% endif %}
+</div>
+{% if not can_review %}<p class="muted small">Validating or rejecting evidence is for the ISSM, the SCA and the validator.</p>{% endif %}
+{% endblock %}

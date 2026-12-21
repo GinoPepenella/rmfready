@@ -1,0 +1,32 @@
+{% load viz %}{# One line of a system's checklist (deployment/views.py `_simple`): done or not, one sentence on what it rests on, and what may be done about it here. `row` is the system (or the deployment itself: `row.name`, `row.anchor`), `line` the requirement. Every form posts to the one address a requirement has; who may do what is asked there again. #}
+<li class="dep-line is-{{ line.status }}{% if line.part == "issm" %} for-issm{% endif %}" id="l{{ line.pk }}">
+  <span class="dep-tick" aria-hidden="true">{% if line.status == "satisfied" %}{% icon "circle-check" %}{% elif line.status == "failed" %}{% icon "circle-x" %}{% elif line.status == "na" %}{% icon "circle-slash" %}{% elif line.status == "exception" %}{% icon "scale" %}{% else %}{% icon "circle" %}{% endif %}</span>
+  <div class="dep-line-what">
+    <span class="dep-line-title">{{ line.title }}{% if line.part == "issm" %}<span class="dep-tag">ISSM</span>{% endif %}<span class="sr-only">: {{ line.get_status_display }}</span></span>
+    <span class="dep-line-why">{% if line.unanswered and line.status == "not_started" and line.description %}{{ line.description }}{% else %}{{ line.explanation|truncatechars:230 }}{% endif %}</span>
+  </div>
+  <div class="dep-line-do no-print">
+    {% if line.hand_in and can_evidence %}<a class="btn btn-ghost btn-sm" href="#files">{% icon "upload" %}Upload</a>{% endif %}
+    {% if can_manage and line.ask or can_manage and line.ask_na %}
+    <form method="post" action="{% url 'deployment_requirement' deployment.pk line.pk %}" class="dep-answer">{% csrf_token %}
+      <input type="hidden" name="action" value="answer"><input type="hidden" name="next" value="{{ request.path }}#{{ row.anchor }}">
+      {% if line.ask %}<button class="dep-yn{% if line.answer == "yes" %} on{% endif %}" name="answer" value="{% if line.answer != "yes" %}yes{% endif %}" aria-pressed="{% if line.answer == "yes" %}true{% else %}false{% endif %}" title="{{ line.title }}: {% if line.answer == "yes" %}take the answer back{% else %}yes{% endif %}">Yes</button>
+      <button class="dep-yn no{% if line.answer == "no" %} on{% endif %}" name="answer" value="{% if line.answer != "no" %}no{% endif %}" aria-pressed="{% if line.answer == "no" %}true{% else %}false{% endif %}" title="{{ line.title }}: {% if line.answer == "no" %}take the answer back{% else %}no{% endif %}">No</button>{% endif %}
+      {% if line.ask_na %}<details class="dep-na"><summary class="dep-yn na{% if line.answer == "na" %} on{% endif %}" title="{{ line.title }}: it does not apply to this system">N/A</summary>
+        <div class="dep-na-box"><label class="sr-only" for="na-{{ line.pk }}">Reason</label>
+          <input type="text" id="na-{{ line.pk }}" name="reason" maxlength="400" placeholder="Why it does not apply" value="{% if line.answer == "na" %}{{ line.answer_note }}{% endif %}">
+          <button class="btn btn-sm" name="answer" value="na">Save</button>{% if line.answer == "na" %}<button class="btn btn-ghost btn-sm" name="answer" value="">Clear</button>{% endif %}</div></details>{% endif %}
+    </form>
+    {% endif %}
+    {% if line.to_issm %}<a class="btn btn-ghost btn-sm" href="#r-{{ line.pk }}">For the ISSM {% icon "arrow-down" %}</a>
+    {% elif line.acceptable and can_decide %}<details class="dep-na"><summary class="dep-yn" title="Accept {{ row.name }} without this, under your name and with your reason">Accept…</summary>
+      <form method="post" action="{% url 'deployment_requirement' deployment.pk line.pk %}" class="dep-na-box">{% csrf_token %}
+        <input type="hidden" name="action" value="accept"><input type="hidden" name="next" value="{{ request.path }}#{{ row.anchor }}">
+        <label class="sr-only" for="ac-{{ line.pk }}">Justification</label>
+        <input type="text" id="ac-{{ line.pk }}" name="reason" maxlength="600" required minlength="10" placeholder="Why it is accepted">
+        <button class="btn btn-sm">Accept</button></form></details>
+    {% elif line.waits_on_file %}<span class="faint small">waits for the file</span>
+    {% elif line.accepted and line.status != "satisfied" %}<span class="faint small" title="{{ line.accepted.justification }}">accepted by {{ line.accepted.decided_by }}</span>
+    {% elif line.met and line.basis == "auto" and line.part == "answers" %}<span class="faint small" title="Read from what is on file: a host scan, ePO, or the device's configuration">read from the records</span>{% endif %}
+  </div>
+</li>

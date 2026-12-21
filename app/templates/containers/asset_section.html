@@ -1,0 +1,9 @@
+{% load viz container_tags %}{% if found %}
+<div class="card section" id="containers">
+  <div class="card-head"><h2>Containers</h2>{% if found.reading %}<span class="sub">{{ found.reading.engines|engine_line }} · read {{ found.reading.read_at|date:"j M Y" }}</span>{% endif %}</div>
+  {% if found.reading %}
+  {% if found.reading.containers %}<p>{% for c in found.reading.containers %}<span class="tag">{{ c.name }}</span> {% endfor %}</p>{% elif not found.reading.unread %}<p class="faint">none</p>{% endif %}
+  {% for note in found.reading.unread %}<p class="small muted">{{ note }}</p>{% endfor %}
+  {% else %}<p class="small">Seen by Nessus: {% for s in found.sightings %}{{ s.plugin_name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Its containers have not been read: <a href="{% url 'collect' %}">scan it</a>.</p>{% endif %}
+</div>
+{% endif %}

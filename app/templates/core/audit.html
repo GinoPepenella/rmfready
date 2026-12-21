@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Audit log</h1><p class="lede">{{ total }} event{{ total|pluralize }} on file.</p>
+</div>
+  <div class="actions no-print"><a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>
+    {% if total %}<form class="inline-form" method="post" action="{% url 'audit_clear' %}" data-confirm="Clear the audit log? All {{ total }} events are deleted for good. Export them first if they may be needed.">{% csrf_token %}
+      <button class="btn btn-danger">{% icon "trash" %}Clear log</button></form>{% endif %}</div>
+</div>
+<form class="filters no-print" method="get">
+  <select name="action" data-autosubmit aria-label="Category"><option value="">All categories</option>{% for g in groups %}<option value="{{ g }}"{% if action == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select>
+  <select name="days" data-autosubmit aria-label="Period"><option value="0">All time</option><option value="1"{% if days == 1 %} selected{% endif %}>Last 24 hours</option><option value="7"{% if days == 7 %} selected{% endif %}>Last 7 days</option><option value="30"{% if days == 30 %} selected{% endif %}>Last 30 days</option></select>
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="User, target, IP or action…" aria-label="Search"></div>
+  <button class="btn">{% icon "search" %}Search</button>
+</form>
+<div class="card flush" id="entries">
+  {% include "partials/pager.html" with at="top" anchor="entries" %}
+  <div class="table-wrap">
+    <table class="table compact">
+      <thead><tr><th>Time</th><th>User</th><th>From</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
+      <tbody>
+      {% for e in page %}
+        <tr><td class="nowrap">{{ e.ts|date:"Y-m-d H:i:s" }}</td><td>{{ e.username|default:"–" }}</td><td class="mono">{{ e.ip|default:"–" }}</td>
+          <td class="nowrap"><span class="tag">{{ e.action }}</span></td><td>{{ e.target|truncatechars:60 }}</td>
+          <td class="small muted">{% for key, value in e.pairs %}{{ key }}={{ value|truncatechars:80 }}{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>
+      {% empty %}
+        <tr><td colspan="6"><div class="empty">{% icon "scroll-text" %}<h3>No events match</h3></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "partials/pager.html" with anchor="entries" %}
+</div>
+{% endblock %}

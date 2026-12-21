@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Import · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Import into {{ system.acronym }}</h1>
+</div>
+</div>
+
+{% if can_edit %}
+<div class="grid import-ways{% if not folder_import %} one-way{% endif %}">
+  {% if folder_import %}
+  <form class="card path-form" method="post" action="{% url 'import_path' %}" data-path-form data-check-url="{% url 'import_check' %}">
+    {% csrf_token %}
+    <div class="card-head"><h2>{% icon "folder-input" %} From a folder</h2></div>
+    <div class="path-row">
+      <input type="text" name="path" id="import-path" value="{{ last_path }}" required spellcheck="false" autocomplete="off" data-path-input
+             placeholder="D:\Evidence   ·   \\server\share\scans   ·   smb://server/share/scans" aria-label="The folder to import from" aria-describedby="path-state">
+      
+    </div>
+    <p class="path-state faint small" id="path-state" data-path-state aria-live="polite">{% if import_roots %}A folder of the server, under {{ import_roots|join:" or " }}. Nothing in it is changed, moved or deleted.{% else %}A full path. It is read with your own access; nothing in the folder is changed, moved or deleted.{% endif %}</p>
+    <div class="option-list">
+      <label class="option"><input type="checkbox" name="shallow"><span><strong>Only this folder</strong><span class="sub">otherwise the folders inside it are read too, every level, and what is inside .zip, .tar and .gz archives</span></span></label>
+      <label class="option"><input type="checkbox" name="reimport"><span><strong>Read every file again</strong><span class="sub">otherwise a file that has not changed since it was imported is left alone</span></span></label>
+      <label class="option"><input type="checkbox" name="watch" data-toggles="watch-options"><span><strong>Keep watching this folder</strong><span class="sub">import again by itself when new files arrive: continuous monitoring from a share the scanners write to</span></span></label>
+      <div class="option-more" id="watch-options" hidden>
+        <label for="watch-schedule">Import again</label>
+        <select name="schedule" id="watch-schedule">{% for value, label in schedules %}{% if value != "manual" %}<option value="{{ value }}"{% if value == "interval" %} selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select>
+        <label for="watch-every">every</label>
+        <select name="every_minutes" id="watch-every"><option value="15">15 minutes</option><option value="60" selected>hour</option><option value="240">4 hours</option><option value="720">12 hours</option><option value="1440">day</option></select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" data-busy="Starting…">{% icon "folder-input" %}Import folder</button>
+    </div>
+  </form>
+  {% endif %}
+
+  <form class="card upload-form" method="post" enctype="multipart/form-data" action="{% url 'imports' %}">
+    {% csrf_token %}
+    <div class="card-head"><h2>{% icon "upload" %} Files and folders</h2></div>
+    <div class="dropzone" data-upload-url="{% url 'import_upload' %}" data-start-url="{% url 'import_start' %}" data-status-url="{% url 'import_status' %}" data-token="{{ token }}" data-max-mb="{{ max_upload }}" data-extensions="{{ extensions|join:' ' }}">
+      {% icon "upload" "icon-lg" %}
+      <p><strong>Drop files or folders here</strong>, as many as you like. A folder does not need to be zipped.</p>
+      <input type="file" name="files" multiple aria-label="Files to import" accept="{{ extensions|join:',' }}" data-pick-files>
+      <input type="file" webkitdirectory multiple hidden tabindex="-1" aria-hidden="true" data-pick-folder>
+      <div class="upload-choose" hidden data-upload-choose>
+        <button type="button" class="btn" data-choose="files">{% icon "file-text" %}Choose files</button>
+        <button type="button" class="btn" data-choose="folder">{% icon "folder-input" %}Choose folder</button>
+      </div>
+      <p class="faint small" hidden data-upload-choose>Choose folder again to add another one, or pick the folder that holds them all: each folder in it is listed and can be taken off. Up to {{ max_upload|intcomma }} MB per file.</p>
+    </div>
+    <ul class="upload-list" id="upload-list" aria-live="polite"></ul>
+    <div class="upload-summary" id="upload-summary" hidden></div>
+    <div class="form-actions">
+      <button class="btn btn-primary" data-upload-start data-busy="Uploading…">{% icon "upload" %}Import into {{ system.acronym }}</button>
+      <span class="faint small">The newest scan and checklist of each host decide what is open. Older ones go into the timeline. A file already on file is skipped.</span>
+    </div>
+  </form>
+</div>
+{% if not folder_import %}<p class="faint small import-note">Importing straight from a folder is switched off on this server: it reads with the server's own access, so an administrator names the folders it may read (<span class="mono">RMFREADY_IMPORT_ROOTS</span>).</p>{% endif %}
+
+<details class="card what-is-read">
+  <summary><h2>Supported files</h2></summary>
+  <div class="kinds">
+    <div><h3>{% icon "clipboard-check" %}STIG results</h3><p>.ckl and .cklb checklists (STIG Viewer, Evaluate-STIG, STIG Manager), SCAP results as XCCDF or ARF .xml (SCC, OpenSCAP, Evaluate-STIG), CINC Auditor / InSpec .json reports.</p></div>
+    <div><h3>{% icon "bug" %}Vulnerability scans</h3><p>Nessus and ACAS .nessus scans, and scan results exported as .csv from Nessus or Tenable.sc.</p></div>
+    <div><h3>{% icon "list-checks" %}POA&amp;M</h3><p>The eMASS POA&amp;M export as .xlsx, .xlsm or .csv.</p></div>
+    <div><h3>{% icon "package" %}Software baseline</h3><p>The reports of the eMASS software baseline tool, .xlsx or .csv.</p></div>
+    <div><h3>{% icon "radar" %}Continuous monitoring</h3><p>Exports of Qmulos Q-Compliance, Q-Audit and Q-BA2 (or any Splunk search) as .csv or .json. A live connection: <a href="{% url 'conmon' %}">ConMon</a>.</p></div>
+    <div><h3>{% icon "book-open" %}STIG library</h3><p>The .zip DISA or a vendor publishes, or its -xccdf.xml: added to the STIG library.</p></div>
+    <div><h3>{% icon "archive" %}Archives</h3><p>.zip, .tar, .tar.gz / .tgz and .gz of any of those, also one inside another.</p></div>
+  </div>
+</details>
+{% else %}
+<div class="notice">{% icon "info" %}<div><p>Importing needs the analyst role.</p></div></div>
+{% endif %}
+
+{% if sources %}
+<div class="card flush section">
+  <div class="card-head"><h2>Watched folders</h2><div class="tools"><a class="btn btn-sm" href="{% url 'sources' %}">Manage</a></div></div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Folder</th><th>Schedule</th><th>Last import</th><th></th></tr></thead>
+    <tbody>{% for source in sources %}<tr>
+      <td class="title"><span class="primary">{{ source.name }}</span><span class="sub mono">{{ source.path }}</span></td>
+      <td class="nowrap">{% if source.enabled %}{{ source.schedule_label }}{% else %}<span class="badge tone-muted">Paused</span>{% endif %}</td>
+      <td class="small">{% if source.last_run_at %}{{ source.last_run_at|date:"j M Y H:i" }}<span class="sub">{{ source.last_message|truncatechars:90 }}</span>{% else %}<span class="faint">not yet</span>{% endif %}</td>
+      <td class="right">{% if can_edit %}<form class="inline-form" method="post" action="{% url 'source_run' source.pk %}">{% csrf_token %}<button class="btn btn-sm" data-busy="Starting…">{% icon "refresh" %}Import now</button></form>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<div class="section-title"><h2>On file for {{ system.acronym }}</h2></div>
+<div class="kpi-row">
+  <a class="tile" href="{% url 'stig_checklists' %}"><span class="tile-label">{% icon "clipboard-check" %}STIG checklists</span><span class="tile-value">{{ on_file.checklists|intcomma }}</span><span class="tile-sub">{{ on_file.stigs }} STIG{{ on_file.stigs|pluralize }} on {{ on_file.hosts }} asset{{ on_file.hosts|pluralize }}</span></a>
+  <a class="tile" href="{% url 'vuln_scans' %}"><span class="tile-label">{% icon "bug" %}Scans</span><span class="tile-value">{{ on_file.scans|intcomma }}</span><span class="tile-sub">scan file{{ on_file.scans|pluralize }} and export{{ on_file.scans|pluralize }}</span></a>
+  <a class="tile" href="{% url 'poam' %}"><span class="tile-label">{% icon "list-checks" %}POA&amp;M</span><span class="tile-value">{{ on_file.poam|intcomma }}</span><span class="tile-sub">item{{ on_file.poam|pluralize }} from the eMASS export</span></a>
+  <a class="tile" href="{% url 'software' %}"><span class="tile-label">{% icon "package" %}Software baseline</span><span class="tile-value">{{ on_file.software|intcomma }}</span><span class="tile-sub">report{{ on_file.software|pluralize }}</span></a>
+  <a class="tile" href="{% url 'capabilities' %}"><span class="tile-label">{% icon "network" %}Capabilities</span><span class="tile-value">{{ on_file.capabilities|intcomma }}</span><span class="tile-sub">applied from the catalog, not uploaded</span></a>
+</div>
+
+<div class="card flush section" id="imports">
+  <div class="card-head"><h2>Imports</h2>
+    <div class="tools"><div class="seg-control"><a href="{% qs all=None page=None %}"{% if not all %} class="on"{% endif %}>{{ system.acronym }}</a><a href="{% qs all=1 page=None %}"{% if all %} class="on"{% endif %}>All programs</a></div></div></div>
+  {% include "partials/pager.html" with at="top" anchor="imports" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>When</th><th>Import</th><th>ATO</th><th>Files</th><th>Result</th><th></th></tr></thead>
+    <tbody>{% for job in page %}<tr{% if not job.is_finished %} data-job-watch="{{ job.pk }}" data-status-url="{% url 'import_status' %}"{% endif %}>
+      <td class="nowrap">{{ job.created_at|date:"j M Y H:i" }}<span class="sub">{{ job.username }}</span></td>
+      <td class="title"><a class="primary" href="{% url 'import_job' job.pk %}">{{ job.label|default:"Upload" }}</a>{% if job.message %}<span class="sub">{{ job.message|truncatechars:120 }}</span>{% endif %}</td>
+      <td>{% if job.system %}<span class="tag">{{ job.system.acronym }}</span>{% endif %}</td>
+      <td class="nowrap">{% with f=job.summary.files %}{% if f %}{{ f.done }} imported{% if f.skipped %} · {{ f.skipped }} skipped{% endif %}{% if f.failed %} · <strong>{{ f.failed }} failed</strong>{% endif %}{% else %}{{ job.done }} of {{ job.total }}{% endif %}{% endwith %}</td>
+      <td class="nowrap">{% if job.status == "done" %}{% if job.action and job.action.state == "undone" %}<span class="badge has-icon tone-muted">{% icon "undo" %}Undone</span>{% else %}<span class="badge tone-good">Done</span>{% endif %}
+        {% elif job.status == "failed" %}<span class="badge tone-critical">Failed</span>{% elif job.status == "running" %}<span class="badge tone-accent">Running {{ job.percent }}%</span>{% else %}<span class="badge tone-muted">Queued</span>{% endif %}</td>
+      <td class="right"><a class="btn btn-sm" href="{% url 'import_job' job.pk %}">Changes</a></td>
+    </tr>{% empty %}<tr><td colspan="6"><div class="empty">{% icon "upload" %}<h3>Nothing imported yet</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="imports" %}
+</div>
+{% endblock %}

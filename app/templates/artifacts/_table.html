@@ -1,0 +1,11 @@
+{% load viz %}{# The rows of a list of artifacts. `page` is what is listed; `show_deployment` adds the column. A file that is still being read has a badge the page asks about again (js/app.js, data-artifact). #}
+<div class="table-wrap"><table class="table">
+  <thead><tr><th>File</th><th>Kind</th><th>System</th><th>Status{% info "What became of the file when it was read." %}</th><th>Evidence date</th><th>Uploaded</th></tr></thead>
+  <tbody>{% for a in page %}<tr{% if a.withdrawn %} class="is-withdrawn"{% endif %}>
+    <td><a class="primary" href="{% url 'artifact' a.pk %}">{{ a.name|truncatechars:64 }}</a><span class="sub">{{ a.size|filesize }}{% if a.note %} · {{ a.note|truncatechars:80 }}{% endif %}</span></td>
+    <td class="small">{{ a.get_kind_display }}{% if not a.detected and a.is_parsed_kind %}<span class="sub">as stated; not recognised</span>{% endif %}</td>
+    <td class="small">{% include "artifacts/_of.html" %}{% if show_deployment and a.deployment_id %}<span class="sub"><a href="{% url 'deployment_detail' a.deployment_id %}">{{ a.deployment.name|truncatechars:34 }}</a></span>{% endif %}</td>
+    <td>{% include "artifacts/_status.html" %}<span class="sub" data-artifact-message="{{ a.pk }}">{{ a.message|truncatechars:200 }}</span></td>
+    <td class="small nowrap">{% if a.evidence_at %}{{ a.evidence_at|date:"j M Y" }}<span class="sub">{{ a.age_days }} day{{ a.age_days|pluralize }} old</span>{% else %}<span class="faint">–</span>{% endif %}</td>
+    <td class="small nowrap">{{ a.uploaded_at|date:"j M Y H:i" }}<span class="sub">{{ a.uploaded_by }}</span></td>
+  </tr>{% endfor %}</tbody></table></div>

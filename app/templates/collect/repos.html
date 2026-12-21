@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Package repositories{% endblock %}
+{% block head %}{% if syncing %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Package repositories</h1>
+</div>
+  <div class="actions"><a class="btn btn-primary" href="{% url 'collect_repo_new' %}">{% icon "plus" %}Add repository</a>
+    {% if rows %}<form class="inline-form" method="post" action="{% url 'collect_repos_sync' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'collect_repos' %}"><button class="btn" data-busy="Starting…"{% if syncing %} disabled{% endif %}>{% icon "refresh" %}Sync all</button></form>{% endif %}</div>
+</div>
+
+{% if syncing %}<div class="notice tone-accent">{% icon "refresh" %}<div><p><strong>Reading the repositories.</strong> This page follows it. A large repository's list is some tens of megabytes: allow a minute or two each.</p></div></div>{% endif %}
+
+<div class="card flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Repository</th><th class="num">Packages offered</th><th>Last read</th><th>State</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td class="title"><span class="primary">{{ r.name }}{% if not r.enabled %} <span class="badge tone-muted">switched off</span>{% endif %}</span><span class="sub mono">{{ r.source }}</span>
+        {% if r.client_cert %}<span class="sub">with a client certificate</span>{% endif %}</td>
+      <td class="num">{% if r.synced_at %}{{ r.packages|intcomma }}{% else %}–{% endif %}</td>
+      <td class="small">{% if r.synced_at %}{{ r.synced_at|date:"j M Y H:i" }}<span class="sub{% if r.age_days > 7 %} tone-text-critical{% endif %}">{% if r.age_days == 0 %}today{% else %}{{ r.age_days }} day{{ r.age_days|pluralize }} ago{% endif %}</span>{% else %}<span class="faint">not yet</span>{% endif %}</td>
+      <td class="small">{% if r.status == "syncing" %}<span class="badge tone-accent">Being read</span>{% elif r.status == "failed" %}<span class="badge tone-critical">Could not be read</span><span class="sub">{{ r.message }}</span>{% elif r.status == "ok" %}<span class="badge tone-good">Read</span>{% else %}<span class="faint">not read yet</span>{% endif %}</td>
+      <td class="right nowrap"><form class="inline-form" method="post" action="{% url 'collect_repo_sync' r.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'collect_repos' %}"><button class="btn btn-sm" data-busy="Starting…"{% if syncing %} disabled{% endif %}>Sync</button></form>
+        <a class="btn btn-sm" href="{% url 'collect_repo' r.pk %}">{% icon "pencil" %}<span class="sr-only">Edit {{ r.name }}</span></a></td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty">{% icon "package" %}<h3>No repository yet</h3><p>Add the repositories the hosts are set up to install from: the <code>baseurl</code> lines of a host's <code>/etc/yum.repos.d/*.repo</code> files name them (for a host registered to Foreman or Satellite, <code>redhat.repo</code>).</p><p><a class="btn btn-primary" href="{% url 'collect_repo_new' %}">{% icon "plus" %}Add repository</a></p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+{% if rows %}
+<div class="card flush section">
+  <div class="card-head"><h2>By ATO</h2><span class="sub">{{ linux_hosts|intcomma }} Linux host{{ linux_hosts|pluralize }} {{ linux_hosts|pluralize:"has,have" }} listed packages</span></div>
+  {% if checks %}<div class="table-wrap"><table class="table">
+    <thead><tr><th>ATO</th><th class="num">Hosts</th><th class="num">Installed packages</th><th class="num">Matched{% info "Installed as the very build a repository offers: the same name, version, release, architecture and build time." %}</th><th class="num">Outside{% info "Likely installed from outside the repositories: rebuilt, unsigned, or signed with a key the repositories do not use." %}</th><th class="num">To review{% info "Not offered by any repository, but signed with a trusted key." %}</th><th>Checked</th></tr></thead>
+    <tbody>{% for c in checks %}<tr>
+      <td class="title"><span class="primary">{{ c.system.acronym }}</span><span class="sub">{{ c.system.name|truncatechars:60 }}</span></td>
+      <td class="num">{{ c.hosts }}</td><td class="num">{{ c.packages|intcomma }}</td><td class="num">{{ c.matched|intcomma }}</td>
+      <td class="num">{% if c.outside %}<strong class="tone-text-critical">{{ c.outside|intcomma }}</strong>{% else %}0{% endif %}</td><td class="num">{{ c.review|intcomma }}</td>
+      <td class="small">{{ c.ran_at|date:"j M Y H:i" }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot">Each ATO's packages are listed under <em>Software → Package sources</em> with that ATO selected.</p>
+  {% else %}<div class="empty compact"><p>{% if linux_hosts %}Nothing worked out yet: read the repositories.{% else %}No Linux host has listed its packages yet: run a scan.{% endif %}</p></div>{% endif %}
+</div>
+
+<div class="card section" style="max-width: 980px">
+  <div class="card-head"><h2>Trusted keys</h2></div>
+  <p class="muted">A package no repository offers is judged by its signing key. The keys found on packages that did match a repository are trusted by themselves. Add here the keys of sources you accept that are in no repository above (a vendor's own key, install media). Key ids, 8 to 40 hexadecimal characters, one per line or separated by commas.</p>
+  <form method="post">{% csrf_token %}
+    <div class="field"><label for="keys">Key ids</label><textarea id="keys" name="keys" rows="3" spellcheck="false" class="mono" placeholder="199e2f91fd431d51">{{ trusted|join:"&#10;" }}</textarea></div>
+    <div class="form-actions"><button class="btn btn-primary">Save</button></div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card section">
+  <div class="card-head"><h2>Verdicts</h2></div>
+  <ul class="plain">
+    <li><strong>Matched</strong>: the same name, version, release, architecture <em>and build time</em> as a package a repository offers. The build time matters: a rebuilt package can carry the same name and version as the real one.</li>
+    <li><strong>Outside</strong>: likely from outside the repositories. the same version as a repository's but another build (rebuilt or altered), or not offered by any repository and unsigned, or signed with a key that is on none of the repositories' packages.</li>
+    <li><strong>To review</strong>: not offered, but signed with a trusted key. Often a version the repository has since dropped, or a package from install media.</li>
+    <li>What it cannot show: a package copied in by hand that is identical to one a repository offers is the same package, and looks the same.</li>
+    <li>Windows software has no repository and no signing key to hold it against: this is about the Linux hosts that use RPM.</li>
+  </ul>
+</div>
+{% endblock %}

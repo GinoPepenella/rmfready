@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Hosts and whitelist · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Hosts and whitelist</h1>
+</div>
+  <div class="actions no-print">
+    <a class="btn" href="{% url 'risk' %}#os">{% icon "scale" %}Risk accept OS</a>
+    <a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>
+  </div>
+</div>
+
+{% if not total %}
+<div class="card"><div class="empty">{% icon "server" %}<h3>No scanned hosts yet</h3><p>Upload the .nessus files for {{ system.acronym }}. The hosts and their operating systems are listed here as soon as a scan is imported.</p>{% if can_edit %}<p><a class="btn btn-primary" href="{% url 'imports' %}">{% icon "upload" %}Import</a></p>{% endif %}</div></div>
+{% else %}
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Scanned hosts</span><span class="tile-value">{{ total|intcomma }}</span><span class="tile-sub">{{ systems|length }} operating system{{ systems|length|pluralize }} detected</span></div>
+  <a class="tile" href="?show=listed"><span class="tile-label">Whitelisted hosts</span><span class="tile-value">{{ whitelisted.hosts|default:0 }}</span><span class="tile-sub">{{ entries.host }} by name · {{ entries.os }} operating system{{ entries.os|pluralize }}</span></a>
+  <a class="tile" href="{% url 'vuln_findings' %}?state=whitelisted"><span class="tile-label">Left out{% info "Findings on whitelisted hosts: left out of every count." %}</span><span class="tile-value">{{ whitelisted.total|default:0|intcomma }}</span><span class="tile-sub">{{ whitelisted.critical|default:0 }} critical · {{ whitelisted.high|default:0 }} high · {{ whitelisted.medium|default:0 }} medium · {{ whitelisted.low|default:0 }} low</span></a>
+  <a class="tile {% if v.critical %}alert{% else %}ok{% endif %}" href="{% url 'vuln_findings' %}"><span class="tile-label">Counted{% info "Open findings on the hosts that are not whitelisted." %}</span><span class="tile-value">{{ v.critical|add:v.high|add:v.medium|add:v.low|intcomma }}</span><span class="tile-sub">{{ v.critical }} critical · {{ v.high }} high · {{ v.medium }} medium · {{ v.low }} low</span></a>
+</div>
+
+<form method="post" class="card flush section" id="os">{% csrf_token %}
+  <input type="hidden" name="kind" value="os"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="card-head"><h2>Operating systems</h2></div>
+  <div class="table-wrap"><table class="table pick-table">
+    <thead><tr><th class="pick">Whitelist</th><th>Operating system</th><th class="num">Hosts</th><th>Open <span class="faint">C / H / M / L</span></th><th class="num">Left out</th><th>Treated as</th></tr></thead>
+    <tbody>{% for o in systems %}
+      <tr{% if o.whitelist %} class="picked"{% endif %}>
+        <td class="pick">{% if o.label %}<input type="hidden" name="shown" value="{{ o.token }}"><input type="checkbox" name="listed" value="{{ o.token }}" id="os-{{ forloop.counter }}" aria-label="Whitelist {{ o.name }}"{% if o.whitelist %} checked{% endif %}{% if not can_edit %} disabled{% endif %}>{% else %}<span class="faint" title="Hosts whose operating system was not identified are whitelisted by name, so that a host nobody has looked at yet is never left out by itself">by name</span>{% endif %}</td>
+        <td class="title"><label class="primary" for="os-{{ forloop.counter }}">{{ o.name }}</label><span class="sub"><a href="?os={{ o.token|urlencode }}#hosts">{% if o.label %}its hosts{% else %}list them, to whitelist them by name{% endif %}</a></span></td>
+        <td class="num">{{ o.scanned }}</td>
+        <td class="nowrap">{% if o.open|dict_get:4 %}<span class="badge tone-critical">{{ o.open|dict_get:4 }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ o.open|dict_get:3 }} <span class="faint">/</span> {{ o.open|dict_get:2 }} <span class="faint">/</span> {{ o.open|dict_get:1 }}</td>
+        <td class="num">{{ o.whitelisted_findings|add:o.accepted|zero_dash }}</td>
+        <td>{% if o.risk_accepted %}{% for ra in o.acceptances|slice:":2" %}<a class="badge has-icon tone-accent" href="{% url 'risk_detail' ra.pk %}" title="{{ ra.title }}">{% icon "scale" %}Risk accepted</a> {% endfor %}{% elif o.whitelist %}<span class="badge has-icon tone-muted">{% icon "circle-slash" %}Whitelisted</span>{% else %}<span class="faint">Counted</span>{% if can_edit %} · <a href="{% url 'risk' %}#os">risk accept</a>{% endif %}{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if can_edit %}<div class="pick-actions no-print"><button class="btn btn-primary">{% icon "check" %}Save</button>
+    <span class="help">An operating system that is risk accepted is counted as risk accepted: that decision takes precedence over the whitelist.</span></div>{% endif %}
+</form>
+
+<form class="filters no-print section" method="get" action="#hosts">
+  <div class="seg-control">
+    <a href="{% qs show=None page=None %}#hosts"{% if not show %} class="on"{% endif %}>All {{ total }}</a>
+    <a href="{% qs show='open' page=None %}#hosts"{% if show == "open" %} class="on"{% endif %}>Open</a>
+    <a href="{% qs show='listed' page=None %}#hosts"{% if show == "listed" %} class="on"{% endif %}>Whitelisted</a>
+    <a href="{% qs show='counted' page=None %}#hosts"{% if show == "counted" %} class="on"{% endif %}>Not whitelisted</a>
+  </div>
+  {% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+  <select name="os" data-autosubmit aria-label="Operating system"><option value="">Any operating system</option>{% for o in systems %}<option value="{{ o.token }}"{% if os == o.token %} selected{% endif %}>{{ o.name }} ({{ o.scanned }})</option>{% endfor %}</select>
+  <select name="sort" data-autosubmit aria-label="Order"><option value="">By host name</option><option value="open"{% if sort == "open" %} selected{% endif %}>Most open first</option><option value="os"{% if sort == "os" %} selected{% endif %}>By operating system</option></select>
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Host, address or operating system…" aria-label="Search hosts"></div>
+  <button class="btn">{% icon "search" %}Search</button>
+  {% if show or os or q or sort %}<a class="btn btn-ghost" href="{% url 'vuln_hosts' %}#hosts">Clear</a>{% endif %}
+</form>
+
+<form method="post" class="card flush" id="hosts">{% csrf_token %}
+  <input type="hidden" name="kind" value="host"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="card-head"><h2>Hosts</h2><span class="sub">{{ shown }} shown · select the ones to whitelist, then save</span></div>
+  {% include "partials/pager.html" with at="top" anchor="hosts" %}
+  <div class="table-wrap"><table class="table pick-table">
+    <thead><tr><th class="pick">{% if can_edit %}<input type="checkbox" data-action="select-all" data-name="listed" aria-label="Select or clear every host shown" title="Select or clear every host shown">{% endif %} Whitelist</th>
+      <th>Host</th><th>Operating system</th><th>Open <span class="faint">C / H / M / L</span></th><th class="num">Left out</th><th>Last scan</th></tr></thead>
+    <tbody>{% for r in page %}
+      <tr{% if r.whitelisted %} class="picked"{% endif %}>
+        <td class="pick">{% if r.via_os and not r.entry %}<input type="checkbox" checked disabled aria-label="{{ r.asset.hostname }} is whitelisted through its operating system" title="Whitelisted through its operating system">
+          {% else %}<input type="hidden" name="shown" value="{{ r.asset.hostname }}"><input type="checkbox" name="listed" value="{{ r.asset.hostname }}" id="host-{{ r.asset.pk }}" aria-label="Whitelist {{ r.asset.hostname }}"{% if r.entry %} checked{% endif %}{% if not can_edit %} disabled{% endif %}>{% endif %}</td>
+        <td><label class="primary" for="host-{{ r.asset.pk }}">{{ r.asset.hostname }}</label> <a class="faint small" href="{% url 'asset_detail' r.asset.pk %}" title="Open the asset">{% icon "external-link" %}</a><span class="sub">{{ r.asset.ip_address }}{% if r.via_os %} · whitelisted through its operating system{% elif r.entry %} · whitelisted{% if r.entry.created_by %} by {{ r.entry.created_by }}{% endif %} {{ r.entry.created_at|date:"j M Y" }}{% endif %}</span></td>
+        <td class="small">{{ r.os }}{% if r.asset.os_name and r.asset.os_name != r.os %}<span class="sub" title="{{ r.asset.os_name }}">{{ r.asset.os_name|truncatechars:52 }}</span>{% endif %}</td>
+        <td class="nowrap">{% if r.counts|dict_get:4 %}<span class="badge tone-critical">{{ r.counts|dict_get:4 }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ r.counts|dict_get:3 }} <span class="faint">/</span> {{ r.counts|dict_get:2 }} <span class="faint">/</span> {{ r.counts|dict_get:1 }}{% if r.open %}<span class="sub"><a href="{% url 'vuln_findings' %}?asset={{ r.asset.pk }}">findings</a></span>{% endif %}</td>
+        <td class="num">{% if r.counts.listed %}<a href="{% url 'vuln_findings' %}?asset={{ r.asset.pk }}&amp;state=whitelisted">{{ r.counts.listed|intcomma }}</a>{% elif r.counts.accepted %}<a href="{% url 'vuln_findings' %}?asset={{ r.asset.pk }}&amp;state=accepted" title="{% if r.counts.documented %}Risk accepted, or listed by an ongoing POA&amp;M item{% else %}Under a risk acceptance{% endif %}">{{ r.counts.accepted|intcomma }}</a><span class="sub">{% if r.counts.documented %}{% if r.counts.documented < r.counts.accepted %}accepted or on POA&amp;M{% else %}on POA&amp;M{% endif %}{% else %}risk accepted{% endif %}</span>{% else %}<span class="zero">–</span>{% endif %}</td>
+        <td class="nowrap">{{ r.asset.last_scan_at|days_ago }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6"><div class="empty">{% icon "server" %}<h3>No host matches</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if can_edit %}<div class="pick-actions no-print"><button class="btn btn-primary">{% icon "check" %}Save</button>
+    <span class="help">Only the hosts shown on this page are changed. The whitelist can be undone from the history.</span></div>{% endif %}
+  {% include "partials/pager.html" with anchor="hosts" %}
+</form>
+
+{% if orphans %}
+<div class="card section">
+  <div class="card-head"><h2>Not scanned{% info "Whitelist entries for hosts that are not in the scans on file: they wait for the host to be scanned again." %}</h2><span class="sub">{{ orphans|length }} entr{{ orphans|length|pluralize:"y,ies" }}</span></div>
+  <form method="post">{% csrf_token %}<input type="hidden" name="kind" value="host"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="tag-cloud">{% for e in orphans %}<label class="tag"><input type="hidden" name="shown" value="{{ e.value }}"><input type="checkbox" name="listed" value="{{ e.value }}" checked{% if not can_edit %} disabled{% endif %}> {{ e.value }}</label> {% endfor %}</div>
+    {% if can_edit %}<div class="form-actions"><button class="btn">Save</button><span class="faint small">Clear a box to take the entry off the whitelist.</span></div>{% endif %}
+  </form>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

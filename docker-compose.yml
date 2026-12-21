@@ -1,17 +1,18 @@
 # RMF Ready.
 #
-#   docker compose up -d      turn it on
+#   sudo ./deploy.sh          set it up and start it (loads the images, writes .env, where every setting is)
+#   docker compose up -d      turn it on              (with podman: sudo podman compose up -d)
 #   docker compose down       turn it off (the data stays)
 #   docker compose ps         what is running
 #   docker compose logs app   what a service says
 #
-# Run ./deploy.sh once before the first start: it loads the images and writes .env, where every setting is.
 # Nothing in this file needs editing.
 #
-#   nginx      the only thing that listens outside: TLS in front of the application
-#   app        the web application. People sign in with Active Directory first, then with local accounts
+#   nginx      the only thing that listens outside: TLS in front of the application (nginx's official Alpine image)
+#   app        the web application (Python's official Alpine image). People sign in with Active Directory first, then
+#              with local accounts
 #   worker     the same image: imports, scans and schedules
-#   db         PostgreSQL 16
+#   db         PostgreSQL 16 (PostgreSQL's official Alpine image), on a network that does not leave this machine
 #
 # Written to run the same with Docker Compose and podman-compose. podman-compose cannot read a variable inside another
 # variable's default (${A:-${B}}): the container is then never created, and all it says is "no container rmfready_db_1".
@@ -59,7 +60,6 @@ x-app: &app
     RMFREADY_IMPORT_ROOTS: /import
     RMFREADY_MAX_UPLOAD_MB: ${RMF_MAX_UPLOAD_MB:-2048}
     RMFREADY_LOG_LEVEL: ${RMF_LOG_LEVEL:-INFO}
-    RMFREADY_NMAP_PRIVILEGED: ${RMF_NMAP_PRIVILEGED:-}
     # The first administrator, a local account (made once, while there is no account at all)
     RMFREADY_ADMIN_USER: ${RMF_ADMIN_USER:-admin}
     RMFREADY_ADMIN_PASSWORD: ${RMF_ADMIN_PASSWORD:?run ./deploy.sh first}
@@ -89,7 +89,7 @@ services:
       POSTGRES_PASSWORD: ${RMF_DB_SUPERUSER_PASSWORD:?run ./deploy.sh first}
       RMF_DB_PASSWORD: ${RMF_DB_PASSWORD}
     volumes:
-      - pgdata:/var/lib/pgsql/data
+      - pgdata:/var/lib/postgresql/data
     tmpfs:
       - /tmp:size=64m,mode=1777
     networks:
@@ -156,7 +156,7 @@ services:
     networks:
       - edge
     healthcheck:
-      test: ["CMD", "/usr/local/bin/rmfready-proxy", "healthcheck"]
+      test: ["CMD", "/usr/local/bin/rmfready-web", "healthcheck"]
       interval: 15s
       timeout: 5s
       retries: 6

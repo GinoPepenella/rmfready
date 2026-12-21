@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Deltas · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Deltas</h1>
+    <p class="lede">The team's own hardware or software list, held against what the scans read of {{ system.acronym }}.</p></div>
+</div>
+
+{% if may %}
+<div class="card section deltas-upload">
+  <div class="card-head"><h2>Compare a list</h2></div>
+  {% if draft %}<div class="notice">{% icon "info" %}<div><p>The columns of <strong>{{ draft.filename }}</strong> are still to be matched. <a href="{% url 'deltas_map' draft.pk %}">Match them</a>, or upload another file.</p></div></div>{% endif %}
+  <form method="post" action="{% url 'deltas_upload' %}" enctype="multipart/form-data">{% csrf_token %}
+    <div class="form-grid">
+      <div class="field wide"><label for="d-file">The team's list</label><input type="file" id="d-file" name="file" accept=".csv,.txt,.tsv,.xlsx,.xlsm" required>
+        <span class="help">CSV or .xlsx, with a row naming its columns. Up to 10 MB.</span></div>
+      <div class="field"><label for="d-kind">It lists</label><select id="d-kind" name="kind">
+        <option value="">Guess from its columns</option>{% for value, label in kinds %}<option value="{{ value }}">{{ label|cut:" list" }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" data-busy="Reading…">{% icon "file-up" %}Read file</button>
+      <span class="muted small">Next: say which column holds what. The page guesses first.</span></div>
+  </form>
+</div>
+{% endif %}
+
+{% if last %}
+<div class="card section">
+  <div class="card-head"><h2>Last comparison</h2><span class="sub">{{ last.get_kind_display }} · {{ last.filename }} · {{ last.compared_at|date:"j M Y H:i" }} · {{ last.created_by }}</span></div>
+  <div class="kpi-row">
+    <a class="tile {% if summary.list_only %}warn{% else %}ok{% endif %}" href="{% url 'deltas_result' last.pk %}#list_only"><span class="tile-label">{{ summary.labels.list_only }}{% info summary.about.list_only %}</span><span class="tile-value">{{ summary.list_only|intcomma }}</span></a>
+    <a class="tile {% if summary.different %}warn{% else %}ok{% endif %}" href="{% url 'deltas_result' last.pk %}#different"><span class="tile-label">{{ summary.labels.different }}{% info summary.about.different %}</span><span class="tile-value">{{ summary.different|intcomma }}</span></a>
+    <a class="tile {% if summary.found_only %}warn{% else %}ok{% endif %}" href="{% url 'deltas_result' last.pk %}#found_only"><span class="tile-label">{{ summary.labels.found_only }}{% info summary.about.found_only %}</span><span class="tile-value">{{ summary.found_only|intcomma }}</span></a>
+    <div class="tile"><span class="tile-label">{{ summary.labels.same }}{% info summary.about.same %}</span><span class="tile-value">{{ summary.same|intcomma }}</span><span class="tile-sub">of {{ summary.rows|intcomma }} rows</span></div>
+  </div>
+  <p class="form-actions"><a class="btn btn-primary" href="{% url 'deltas_result' last.pk %}">{% icon "table" %}Open</a></p>
+</div>
+{% elif not may %}
+<div class="card"><div class="empty">{% icon "file-spreadsheet" %}<h3>No list compared yet</h3><p>An ISSO uploads the team's list here.</p></div></div>
+{% else %}
+<p class="muted small section">Each row of the list is matched to a machine by host name, then serial number, MAC address, IP address. A software list is matched by title, and by host where it has a host column.</p>
+{% endif %}
+{% endblock %}

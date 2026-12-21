@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load viz humanize container_tags %}
+{% block title %}Containers · {{ scope.system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Containers{% info "The names of the Podman and Docker containers on each Linux host, as the last host scan read them. Nothing inside a container is looked at." %}</h1></div>
+  <div class="actions no-print">{% if total %}<a class="btn" href="{% qs format='csv' %}">{% icon "download" %}CSV</a>{% endif %}</div>
+</div>
+<form class="filters" method="get">
+  <input class="grow" type="search" name="q" value="{{ q }}" placeholder="Container or host" aria-label="Container or host">
+  <button class="btn">{% icon "search" %}Search</button>
+</form>
+<div class="card">
+  {% if rows %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Host</th><th>Containers</th><th>Engine</th><th>Read</th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <td class="title"><span class="primary">{% if row.asset %}<a href="{% url 'asset_detail' row.asset.pk %}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</span><span class="sub">{{ row.address }}</span></td>
+      <td>{% for c in row.containers %}{{ c.name }}{% if c.owner != "root" %} <span class="faint">({{ c.owner }})</span>{% endif %}{% if not forloop.last %}<br>{% endif %}{% empty %}{% if not row.unread %}<span class="faint">none</span>{% endif %}{% endfor %}
+        {% for note in row.unread %}<div class="small muted">{{ note }}</div>{% endfor %}</td>
+      <td class="nowrap">{{ row.engines|engine_line }}</td>
+      <td class="nowrap">{% if row.reading %}{{ row.reading.read_at|date:"j M Y" }}{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">{% icon "boxes" %}<h3>{% if q %}Nothing matches{% else %}No containers on file{% endif %}</h3>{% if not q %}<p>A host scan of a Linux host reads them: <a href="{% url 'collect' %}">Scans</a>.</p>{% endif %}</div>
+  {% endif %}
+</div>
+{% endblock %}

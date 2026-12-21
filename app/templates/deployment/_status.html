@@ -1,0 +1,1 @@
+{# The standing of a deployment (gate) or of a system (state), as a badge. #}{% if gate %}<span class="badge tone-{{ gate.tone }}">{{ gate.label }}</span>{% else %}<span class="badge tone-{{ state.tone }}">{{ state.label }}</span>{% endif %}

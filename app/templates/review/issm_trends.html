@@ -1,0 +1,56 @@
+{% extends "review/issm_base.html" %}
+{% load viz humanize charts %}
+{% block title %}Trends{% endblock %}
+{% block issm_content %}
+<div class="page-head"><div><h1>Trends</h1>
+  {% if data.earliest %}<p class="lede">History starts {{ data.earliest|date:"j M Y" }}.</p>{% endif %}
+</div>
+  <div class="actions no-print">
+    <span class="seg" role="group" aria-label="Period">{% for key, label in periods %}<a class="seg-opt{% if key == period %} on{% endif %}" href="?period={{ key }}"{% if key == period %} aria-current="true"{% endif %}>By {{ label|lower }}</a>{% endfor %}</span>
+    <a class="btn" href="?period={{ period }}&amp;format=csv">{% icon "download" %}CSV</a></div></div>
+
+{% if not data.points %}
+<div class="card"><div class="empty">{% icon "trending-up" %}<h3>No history yet</h3><p>The program keeps one line a day for every ATO from the first day it holds evidence for it: the trend builds from here. Scans are placed by their own dates, so importing a folder of older scans gives their history at once (below, when there is any).</p></div></div>
+{% else %}
+<div class="card flush section">
+  <div class="card-head"><h2>This {{ data.period_label|lower }}{% info "Against the period before, for the program as a whole." %}</h2><span class="sub">{{ data.labels|last }}{% if data.points > 1 %} compared with the {{ data.period_label|lower }} before{% endif %} · the program as a whole</span></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Figure</th><th class="num">Now</th><th class="num">Before</th><th>Change</th><th>Overall{% info "The change over the periods shown." %}</th><th></th></tr></thead>
+    <tbody>{% for row in data.table %}<tr>
+      <td class="title"><span class="primary">{{ row.label }}</span></td>
+      <td class="num"><strong>{{ row.now|default_if_none:"–" }}</strong></td><td class="num muted">{{ row.before|default_if_none:"–" }}</td>
+      <td>{% if row.change %}<span class="badge tone-{% if row.direction == "better" %}good{% elif row.direction == "worse" %}critical{% else %}muted{% endif %}">{% if row.change > 0 %}+{% endif %}{{ row.change }}{% if row.direction == "better" %} better{% elif row.direction == "worse" %} worse{% endif %}</span>{% elif row.change == 0 %}<span class="faint">no change</span>{% else %}<span class="faint">–</span>{% endif %}</td>
+      <td class="small">{% if row.since_first %}<span class="{% if row.since_direction == "better" %}tone-text-good{% elif row.since_direction == "worse" %}tone-text-critical{% endif %}">{% if row.since_first > 0 %}+{% endif %}{{ row.since_first }}</span> from {{ row.first }}{% elif row.first is not None %}<span class="faint">where it started</span>{% endif %}</td>
+      <td>{% sparkline row.values %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card"><div class="card-head"><h2>Posture score</h2><span class="sub">the program's average{% if systems|length > 1 %}, and each ATO{% endif %}</span></div>{% echart spec.score 260 "Posture score at the end of each period" %}</div>
+  <div class="card"><div class="card-head"><h2>Open findings</h2></div>{% echart spec.findings 260 "Open CAT I, critical and high findings at the end of each period" %}</div>
+  <div class="card"><div class="card-head"><h2>POA&amp;M</h2></div>{% echart spec.poam 240 "POA&M items open and overdue at the end of each period" %}</div>
+  <div class="card"><div class="card-head"><h2>Controls</h2><span class="sub">satisfied and not satisfied</span></div>{% echart spec.controls 240 "Controls satisfied and not satisfied at the end of each period" %}</div>
+</div>
+
+<div class="card flush section">
+  <div class="card-head"><h2>By ATO</h2><span class="sub">{{ data.labels|last }} against the {{ data.period_label|lower }} before</span></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>ATO</th><th class="num">Score</th><th>Change</th><th class="num">CAT I</th><th>Change</th><th class="num">Critical</th><th>Change</th><th class="num">POA&amp;M late</th><th>Change</th><th>Trend</th></tr></thead>
+    <tbody>{% for r in data.per_ato %}<tr>
+      <td class="title"><span class="primary">{% include "review/_ato_link.html" with system=r.system %}</span></td>
+      {% for cell in r.cells %}<td class="num">{{ cell.now|default_if_none:"–" }}</td>
+      <td>{% if cell.change %}<span class="badge tone-{% if cell.direction == "better" %}good{% elif cell.direction == "worse" %}critical{% else %}muted{% endif %}">{% if cell.change > 0 %}+{% endif %}{{ cell.change }}</span>{% elif cell.change == 0 %}<span class="faint">–</span>{% endif %}</td>{% endfor %}
+      <td>{% if r.periods > 1 %}{% sparkline r.scores %}{% else %}<span class="faint small">one {{ data.period_label|lower }} so far</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<div class="card section">
+  <div class="card-head"><h2>Scan history{% info "Critical and high findings of the newest run of each scan of each ATO in each period, by the scan's own date." %}</h2></div>
+  {% if scans.points %}{% echart spec.scans 260 "Critical and high findings of the newest scan in each period" %}
+  <p class="card-foot">This history comes from the scan files themselves, so it reaches back as far as the scans that were imported: a folder of last year's scans shows last year here. A scan's count is everything it reported that day, before what has been fixed, accepted or put on the POA&amp;M since. Scans are told apart by their names: two scans of different names in one {{ data.period_label|lower }} are added up, the same scan run again is counted once, as it ended.</p>
+  {% else %}<div class="empty compact"><p>No scan on file carries a date in the {{ data.labels|length }} {{ data.period_label|lower }}s shown.</p></div>{% endif %}
+</div>
+{% endblock %}

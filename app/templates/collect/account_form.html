@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{% if account %}{{ account.name }}{% else %}New credential{% endif %} · Credentials{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'collect_accounts' %}">Credentials</a> /</div>
+  <h1>{% if account %}{{ account.name }}{% else %}New credential{% endif %}</h1></div></div>
+<div class="card" style="max-width: 720px">
+  <form method="post" autocomplete="off">{% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {{ form.non_field_errors }}
+    <div class="form-grid one">
+      <div class="field"><span class="label">For</span><div class="choice-row">{% for radio in form.kind %}<label class="choice">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>{{ form.kind.errors }}</div>
+      <div class="field"><label for="{{ form.username.id_for_label }}">User name</label>{{ form.username }}{{ form.username.errors }}</div>
+      <div class="field"><label for="{{ form.password.id_for_label }}">Password</label>{{ form.password }}{% if form.password.help_text %}<span class="help">{{ form.password.help_text }}</span>{% endif %}{{ form.password.errors }}</div>
+      <div class="field"><label for="{{ form.name.id_for_label }}">Name</label>{{ form.name }}<span class="help">Optional. Left empty, it is named after the user name.</span>{{ form.name.errors }}</div>
+      <div class="field" data-shows-for="kind:linux,both"><span class="label">Run as root with (Linux)</span>
+        <div class="choice-row cred-root">{% for radio in form.elevation %}<label class="choice">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>
+        <span class="help">For what only root can read (GRUB and firmware passwords, audit rules, a RHEL 7 package history), with one read-only command. A password sudo or su refuses is not sent to that host again.</span>{{ form.elevation.errors }}</div>
+      <div class="field" data-shows-for="elevation:su_sudo"><label for="{{ form.elevation_user.id_for_label }}">Account to su to</label>{{ form.elevation_user }}<span class="help">su asks for its password, then sudo runs as it.</span>{{ form.elevation_user.errors }}</div>
+      <div class="field" data-shows-for="elevation:su,su_sudo"><label for="{{ form.elevation_password.id_for_label }}">Password su asks for</label>{{ form.elevation_password }}<span class="help">{{ form.elevation_password.help_text }}</span>{{ form.elevation_password.errors }}</div>
+    </div>
+    <details class="fold" style="margin-top: 14px"{% if form.advanced_open %} open{% endif %}>
+      <summary>More options</summary>
+      <div class="form-grid one">
+        <div class="field"><label for="{{ form.domain.id_for_label }}">Windows domain</label>{{ form.domain }}<span class="help">{{ form.domain.help_text }}</span>{{ form.domain.errors }}</div>
+        <div class="field"><label for="{{ form.key_file.id_for_label }}">SSH private key file</label>{{ form.key_file }}<span class="help">{{ form.key_file.help_text }}</span>{{ form.key_file.errors }}</div>
+      </div>
+    </details>
+    <div class="form-actions"><button class="btn btn-primary" name="then" value="save">Save</button><button class="btn" name="then" value="test">{% icon "play" %}Save and test</button><a class="btn btn-ghost" href="{{ next|default:'' }}{% if not next %}{% url 'collect_accounts' %}{% endif %}">Cancel</a></div>
+  </form>
+  {% if account %}<form method="post" action="{% url 'collect_account_delete' account.pk %}" class="form-actions" data-confirm="Delete {{ account.name }} and its stored password? Scans that use it lose it.">{% csrf_token %}
+    <button class="btn btn-danger">{% icon "trash" %}Delete credential</button></form>{% endif %}
+</div>
+{% endblock %}

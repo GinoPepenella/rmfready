@@ -1,0 +1,27 @@
+{% load viz %}{% if reading %}
+<div class="card section monitoring-reading qmulos-answer" id="qmulos">
+  <div class="card-head"><h2>{% icon "radar" %} {{ product }} says</h2><span class="sub">{{ reading.feed.name }} · read {{ reading.observed_at|date:"j M Y H:i" }}</span>
+    <div class="tools"><a class="btn btn-sm" href="{% url 'conmon_dataset' reading.feed.pk %}?q={{ reading.control_id|urlencode }}">Rows</a></div></div>
+  <p><span class="badge tone-{{ reading_tone }}">{{ reading.get_status_display }}</span>
+    {% if reading.raw_status %}<span class="muted">“{{ reading.raw_status }}”</span>{% endif %}
+    {% if reading.assessed_at %}<span class="muted">· assessed {{ reading.assessed_at|date:"j M Y" }}</span>{% endif %}
+    <span class="badge tone-{{ tone }}">{{ verdict }}</span>
+    {% if differs %}<span class="muted">One of the two is out of date, or sees what the other cannot.</span>{% endif %}</p>
+  {% if answer %}
+  <dl class="kv">
+    {% if answer.assessment or answer.audit %}<dt>Reviews</dt><dd>{% for name, review in answer.reviews %}<div class="review"><span class="review-name">{{ name }}</span> {% if review.made %}<strong>{{ review.status }}</strong>{% if review.when %} <span class="faint">{{ review.when|date:"j M Y" }}{% if review.by %}, {{ review.by }}{% endif %}</span>{% endif %}{% if review.note %}<div class="prose review-note">{{ review.note|linebreaksbr }}</div>{% endif %}{% else %}<span class="faint">{{ review.status|default:"Not reviewed" }}</span>{% endif %}</div>{% endfor %}
+      {% if answer.history %}<details class="fold"><summary>Every review that was made ({{ answer.history|length }})</summary>
+        {% for note in answer.history %}<div class="review"><span class="review-name">{{ note.kind }}</span> <strong>{{ note.status }}</strong> <span class="faint">{% if note.when %}{{ note.when|date:"j M Y H:i" }}{% endif %}{% if note.by %}, {{ note.by }}{% endif %}</span>{% if note.note %}<div class="prose review-note">{{ note.note|linebreaksbr }}</div>{% endif %}</div>{% endfor %}</details>{% endif %}</dd>{% endif %}
+    {% if answer.applicability %}<dt>Applies as</dt><dd>{{ answer.applicability }}{% if answer.system_specific %} <span class="faint">(the system's own control)</span>{% endif %}{% if answer.inherited_from %} from {{ answer.inherited_from }}{% endif %}</dd>{% endif %}
+    <dt>Implementation</dt><dd>{% if answer.statement %}{% if answer.statement_status %}<span class="tag">{{ answer.statement_status }}</span> {% endif %}<div class="prose">{{ answer.statement|linebreaksbr }}</div>{% elif answer.statement_status %}<span class="tag">{{ answer.statement_status }}</span>{% else %}<span class="faint">Nobody has written one for this control in Q-Compliance.</span>{% endif %}</dd>
+    {% if answer.record %}<dt>Last record</dt><dd>{{ answer.record }}{% if answer.recorded %} <span class="faint">{{ answer.recorded|date:"j M Y" }}{% if answer.recorded_by %}, {{ answer.recorded_by }}{% endif %}{% if answer.records > 1 %} · {{ answer.records }} records{% endif %}</span>{% endif %}</dd>{% endif %}
+    {% if answer.evidence %}<dt>Evidence there</dt><dd>{{ answer.evidence }}{% if answer.evidence_at %} <span class="faint">{{ answer.evidence_at|date:"j M Y" }}</span>{% endif %}</dd>{% endif %}
+    {% if parameters %}<dt>Parameters</dt><dd>{% for p in parameters %}<span class="tag" title="{{ p.parameter }}{% if p.changed %} · set {{ p.changed|date:'j M Y' }}{% endif %}">{% if p.part %}{{ p.part }}: {% endif %}{{ p.value|default:"not set" }}</span> {% endfor %}</dd>{% endif %}
+    {% if answer.coverage %}<dt>Technical evidence</dt><dd><span class="badge tone-{{ answer.coverage_tone }}">{{ answer.coverage_label }}</span> <span class="muted">{{ answer.coverage_means }}{% if answer.panels_total %}: {{ answer.panels_with_data }} of {{ answer.panels_total }}{% endif %}.</span>
+      {% if answer.panels %}<span class="sub">{{ answer.panels|join:" · " }}</span>{% endif %}</dd>{% endif %}
+    {% if answer.every.assessment or answer.every.audit %}<dt>Due</dt><dd class="muted">assessed every {{ answer.every.assessment }} days · audited every {{ answer.every.audit }} · reviewed every {{ answer.every.review }}{% if answer.library %} · {{ answer.library }}{% endif %}</dd>{% endif %}
+  </dl>
+  {% endif %}
+  <p class="card-foot">{% if counted %}This is what the control is counted as: nothing on file here says otherwise.{% elif counts %}Its word counts for controls the evidence here does not answer; this one the evidence answers, so the status above is the evidence's.{% else %}Laid over this control from the monitoring platform: it does not change the status above or the score.{% endif %}</p>
+</div>
+{% endif %}

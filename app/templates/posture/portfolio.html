@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load viz humanize charts %}
+{% block title %}All ATOs{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>All programs</h1>
+  </div>
+  <div class="actions no-print">
+    {% if rows %}<a class="btn" href="{% url 'issm' %}?format=csv">{% icon "download" %}CSV</a>{% endif %}
+    {% if can_edit %}<a class="btn btn-primary" href="{% url 'system_new' %}">{% icon "plus" %}New ATO</a>{% endif %}
+  </div>
+</div>
+
+{% if not rows %}
+<div class="card welcome">
+  <div class="welcome-head">{% icon "sparkles" %}<div><h2>Start a review</h2>
+    <p>No ATOs yet. Three steps from here to a reviewed boundary: name it, point at the folder its evidence is in, and read what it adds up to.</p></div></div>
+  <ol class="start-steps">
+    <li class="start-step on"><span class="start-step-n">1</span><div class="start-step-body">
+      <h3>Name what you are reviewing</h3>
+      <p>An ATO is one authorization boundary: a network, an enclave, a system. Everything imported into it is read against the control set you choose.</p>
+      {% if can_edit %}
+      <form method="post" action="{% url 'system_new' %}" class="form-grid tight welcome-form">{% csrf_token %}
+        <input type="hidden" name="auth_status" value="none"><input type="hidden" name="is_active" value="on">
+        <div class="field"><label for="w-acronym">Short name</label><input type="text" id="w-acronym" name="acronym" maxlength="40" required placeholder="ENCLAVE-A" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*" title="Letters, digits, '-', '_' and '.'"></div>
+        <div class="field"><label for="w-name">Name</label><input type="text" id="w-name" name="name" maxlength="160" required placeholder="Program enclave A"></div>
+        <div class="field"><label for="w-revision">Control catalog</label><select id="w-revision" name="revision"><option value="5" selected>NIST SP 800-53 Revision 5</option><option value="4">NIST SP 800-53 Revision 4</option></select></div>
+        <div class="field"><label for="w-baseline">Control set</label><select id="w-baseline" name="baseline">
+          <optgroup label="NIST SP 800-53B"><option value="moderate" selected>NIST Moderate baseline</option><option value="low">NIST Low baseline</option><option value="high">NIST High baseline</option><option value="privacy">NIST Privacy baseline</option></optgroup>
+          <optgroup label="DoD and cleared industry"><option value="cnssi">CNSSI No. 1253 Moderate-Low-Low (other categorizations under More details)</option><option value="dcsa_mll">DCSA Moderate-Low-Low</option></optgroup>
+          <optgroup label="FedRAMP"><option value="fedramp_high">FedRAMP High</option><option value="fedramp_mod">FedRAMP Moderate</option><option value="fedramp_low">FedRAMP Low</option><option value="fedramp_li">FedRAMP LI-SaaS</option></optgroup>
+          <optgroup label="CMS (HHS)"><option value="cms_high">CMS ARS 5.0 High</option><option value="cms_mod">CMS ARS 5.0 Moderate</option><option value="cms_low">CMS ARS 5.0 Low</option></optgroup>
+          <optgroup label="Your own"><option value="evidence">Only the controls that have evidence</option></optgroup></select>
+          <span class="help">Another agency's baseline, or the exact list from eMASS, is loaded afterwards under Controls → Control set.</span></div>
+        <div class="form-actions wide"><button class="btn btn-primary">{% icon "plus" %}Create and import</button><a class="btn btn-ghost" href="{% url 'system_new' %}">More…</a></div>
+      </form>
+      {% else %}<p class="muted">Creating an ATO needs the analyst role: ask an analyst or an administrator.</p>{% endif %}
+    </div></li>
+    <li class="start-step"><span class="start-step-n">2</span><div class="start-step-body">
+      <h3>Point at the evidence</h3>
+      <p>Name the folder or the share the checklists, scans and POA&amp;M are in. Everything under it is read, inside every archive too: .ckl, .cklb, SCAP results, .nessus and scan exports, the eMASS POA&amp;M, software baselines, Qmulos exports. Keep watching it, and what arrives later is imported by itself.</p>
+    </div></li>
+    <li class="start-step"><span class="start-step-n">3</span><div class="start-step-body">
+      <h3>Review</h3>
+      <p>The dashboard shows where the boundary stands and what is left to fix; the tabs go into the STIG results, the vulnerabilities, the controls they reach, the POA&amp;M and what continuous monitoring says.</p>
+    </div></li>
+  </ol>
+</div>
+{% else %}
+
+<div class="kpi-row">
+  <div class="tile {% if verdicts.below %}alert{% elif verdicts.ready %}ok{% endif %}" title="A passing score, with every kind of evidence on file"><span class="tile-label">ATOs passing</span><span class="tile-value">{{ verdicts.ready }}<span class="unit">of {{ totals.atos }}</span></span>
+    <span class="tile-sub">{% if verdicts.below %}{{ verdicts.below }} not passing{% endif %}{% if verdicts.provisional %}{% if verdicts.below %} · {% endif %}{{ verdicts.provisional }} provisional{% endif %}{% if verdicts.no_data %}{% if verdicts.below or verdicts.provisional %} · {% endif %}{{ verdicts.no_data }} without evidence{% endif %}{% if not verdicts.below and not verdicts.provisional and not verdicts.no_data %}every ATO{% endif %}</span></div>
+  <div class="tile {% if totals.cat1 %}alert{% else %}ok{% endif %}"><span class="tile-label">Open CAT I</span><span class="tile-value">{{ totals.cat1|intcomma }}</span><span class="tile-sub">across all ATOs</span></div>
+  <div class="tile {% if totals.critical %}alert{% else %}ok{% endif %}"><span class="tile-label">Critical</span><span class="tile-value">{{ totals.critical|intcomma }}</span><span class="tile-sub">{{ totals.high|intcomma }} high · {% if vuln_mode == "cumulative" %}every finding{% else %}counted once each{% endif %}</span></div>
+  <div class="tile {% if totals.controls_open %}warn{% else %}ok{% endif %}"><span class="tile-label">Not satisfied{% info "Controls with open findings and no POA&M item." %}</span><span class="tile-value">{{ totals.controls_open|intcomma }}</span><span class="tile-sub">open and not on a POA&amp;M</span></div>
+  <div class="tile {% if totals.poam_overdue %}warn{% else %}ok{% endif %}"><span class="tile-label">Overdue POA&amp;M</span><span class="tile-value">{{ totals.poam_overdue|intcomma }}</span><span class="tile-sub">past scheduled completion</span></div>
+  <div class="tile {% if totals.atd_soon %}warn{% endif %}"><span class="tile-label">Ending soon{% info "Authorizations that end within 90 days." %}</span><span class="tile-value">{{ totals.atd_soon }}</span>
+    <span class="tile-sub">{% for r in soon|slice:":3" %}{{ r.system.acronym }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}</span></div>
+</div>
+
+{% if attention %}
+<div class="card flush section">
+  <div class="card-head"><h2>Needs attention{% info "Authorizations about to end, overdue items, and evidence going stale, the most pressing first." %}</h2>{% if attention_more %}<span class="sub">the first {{ attention|length }} of {{ attention|length|add:attention_more }}</span>{% endif %}</div>
+  <div class="table-wrap"><table class="table">
+    <tbody>{% for item in attention %}<tr>
+      <td class="nowrap" style="width: 1%"><span class="badge tone-{{ item.tone }}">{% if item.tone == "critical" %}Now{% elif item.tone == "serious" %}Soon{% elif item.tone == "warning" %}Watch{% else %}Note{% endif %}</span></td>
+      <td class="nowrap" style="width: 1%">{% if item.system %}{% include "review/_ato_link.html" with system=item.system to=item.url %}{% endif %}</td>
+      <td class="title"><span class="primary">{{ item.title }}</span><span class="sub">{{ item.detail }}</span></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<div class="card flush section">
+  <div class="card-head"><h2>Posture by ATO{% info "Worst first. Select an ATO's name to work in it." %}</h2>{% if scope.system and rows|length > 1 %}<span class="sub">the tabs on the left show {{ scope.system.acronym }} now</span>{% endif %}
+    {% if verdicts.scored %}<div class="tools grade-row" role="img" aria-label="Grades: {% for r in verdicts.ratings %}{% if r.n %}{{ r.n }} {{ r.label }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}">{% for r in verdicts.ratings %}{% if r.n %}<span class="band-chip tone-{{ r.tone }}" title="{{ r.n }} {{ r.label }}"><b>{{ r.letter }}</b>{{ r.n }}</span>{% endif %}{% endfor %}</div>{% endif %}</div>
+  <div class="table-wrap"><table class="table ato-table">
+    <thead><tr>
+      <th>ATO</th><th>Posture score</th><th class="num">Open CAT I</th><th class="num">Critical / high</th>
+      <th>Controls</th><th class="num">POA&amp;M</th><th>Authorization</th>
+    </tr></thead>
+    <tbody>{% for r in rows %}
+      <tr>
+        <td><form class="inline-form" method="post" action="{% url 'set_scope' %}">{% csrf_token %}<input type="hidden" name="system" value="{{ r.system.pk }}"><input type="hidden" name="next" value="/home/"><button class="link-btn acr" title="Open {{ r.system.acronym }}">{{ r.system.acronym }}</button></form>{% if r.system.pk == scope.system.pk and rows|length > 1 %} <span class="badge plain" title="The tabs on the left show this ATO. Select another ATO's name, or use the ATO box at the top, to change it.">selected</span>{% endif %}
+          <span class="sub">{{ r.system.name }}</span>
+          <span class="sub">Rev {{ r.system.revision }} · {{ r.system.baseline_short }}{% if can_edit %} · <a href="{% url 'system_edit' r.system.pk %}">edit</a>{% endif %}</span></td>
+        <td class="score-cell">
+          {% if r.card.score is None %}<span class="faint">No evidence yet</span>
+          {% else %}
+          <div class="score-row"><span class="score-num">{{ r.card.score|score }}</span>{% rating_badge r.card %}</div>
+          {% meter r.card.score tone_name=r.card.verdict_tone label="Posture score" %}
+          <span class="sub">{% if r.delta30 is not None %}{% delta r.delta30 label="in 30 days" %}{% endif %}{% if r.card.failed_gates %}{% if r.delta30 is not None %} · {% endif %}to fix: {% for gate in r.card.failed_gates|slice:":3" %}{{ gate.fix }}{% if not forloop.last %}; {% endif %}{% endfor %}{% if r.card.failed_gates|length > 3 %}; {{ r.card.failed_gates|length|add:"-3" }} more{% endif %}{% elif r.card.provisional %}{% if r.delta30 is not None %} · {% endif %}no evidence yet for {% for p in r.card.missing %}{{ p.label }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</span>
+          {% endif %}
+        </td>
+        <td class="num">{% if r.head.cat1_stig %}<span class="badge cat1">{{ r.head.cat1_stig|intcomma }}</span>{% else %}<span class="zero">0</span>{% endif %}</td>
+        <td class="num nowrap">{% if r.head.critical %}<span class="badge tone-critical">{{ r.head.critical|intcomma }}</span>{% else %}<span class="zero">0</span>{% endif %}
+          <span class="faint">/</span> {{ r.head.high|intcomma }}{% if r.head.overdue %}<span class="sub">{{ r.head.overdue|intcomma }} past deadline</span>{% endif %}{% if r.head.accepted_vuln or r.head.accepted_stig %}{% if r.head.documented %}<span class="sub" title="Not counted as open: findings under a risk acceptance, and findings an ongoing POA&amp;M item lists">{% if r.head.risk_accepted %}{{ r.head.risk_accepted|intcomma }} risk accepted · {% endif %}{{ r.head.documented|intcomma }} on POA&amp;M</span>{% else %}<span class="sub" title="Findings under a risk acceptance: not counted as open">{{ r.head.accepted_vuln|add:r.head.accepted_stig|intcomma }} risk accepted</span>{% endif %}{% endif %}</td>
+        <td class="meter-cell">{% if r.controls.evidenced %}<span class="num-line">{{ r.controls.satisfied }} of {{ r.controls.evidenced }} satisfied</span>{% segbar r.control_segments %}
+          <span class="sub">{% if r.controls.partial %}{{ r.controls.partial }} partially · {% endif %}{{ r.controls.poam }} on POA&amp;M · {{ r.controls.open }} not satisfied · {{ r.controls.none }} no evidence{% if r.controls.documented_controls %}{% if r.controls.risk_accepted_controls %} · {{ r.controls.risk_accepted_controls }} risk accepted{% endif %} · {{ r.controls.documented_controls }} on the POA&amp;M{% elif r.controls.accepted %} · {{ r.controls.accepted }} risk accepted{% endif %}{% if r.controls.layered %} · {{ r.controls.layered }} in depth{% endif %}</span>{% else %}<span class="zero">–</span>{% endif %}</td>
+        <td class="num nowrap">{{ r.head.poam_open }}{% if r.head.poam_overdue %}<span class="sub">{{ r.head.poam_overdue }} overdue</span>{% endif %}</td>
+        <td class="nowrap">{{ r.system.get_auth_status_display }}{% if r.system.atd_date %}<span class="sub">ATD {{ r.system.atd_date|date:"j M Y" }}{% if r.system.days_to_atd is not None and r.system.days_to_atd >= 0 %} · {{ r.system.days_to_atd }} d{% endif %}</span>{% endif %}
+          {% if r.last_evidence %}<span class="sub">evidence {{ r.last_evidence|days_ago }}</span>{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if inactive %}<div class="card-foot" style="padding: 0 18px 14px">{{ inactive }} inactive ATO{{ inactive|pluralize }} not shown.</div>{% endif %}
+</div>
+
+{% if rows|length > 1 %}
+<div class="card flush section"><div class="card-head"><h2>Areas by ATO{% info "The parts of the score for each ATO, from 0 to 100: where each is strong and weak." %}</h2></div>
+  <div class="table-wrap"><table class="table compact pillar-matrix">
+    <thead><tr><th>ATO</th>{% for key, label in pillar_names %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in rows %}<tr><td class="primary">{{ r.system.acronym }}</td>
+      {% for p in r.pillars %}<td>{% if p.has_data %}<span class="num-line">{{ p.score|score }} {% band_chip p.score %}</span>{% meter p.score label=p.label %}{% elif p.idle %}<span class="faint small">{{ p.headline }}</span>{% else %}<span class="zero" title="No evidence for this part yet">–</span>{% endif %}</td>{% endfor %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot" style="padding: 0 18px 14px">Each figure wears the letter and the colour of its band, on the one scale: A Superior from {{ cfg.ratings.superior|floatformat:"-1" }}, B Commendable from {{ cfg.ratings.commendable|floatformat:"-1" }}, C Satisfactory from {{ cfg.ratings.satisfactory|floatformat:"-1" }} (where passing starts), D Marginal from {{ cfg.ratings.marginal|floatformat:"-1" }}, F Unsatisfactory below that. <a href="{% url 'scoring' %}">How the score is worked out</a></p>
+</div>
+{% endif %}
+
+{% if spec.stig %}
+<div class="grid cols-2 section">
+  <div class="card"><div class="card-head"><h2>Open STIG findings by ATO</h2><span class="sub">by category</span><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% echart spec.stig 240 "Open STIG findings by ATO and category" %}</div>
+  <div class="card"><div class="card-head"><h2>Open vulnerabilities by ATO</h2><span class="sub">by severity</span><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% echart spec.vuln 240 "Open vulnerabilities by ATO and severity" %}</div>
+</div>
+<div class="grid cols-2">
+  <div class="card"><div class="card-head"><h2>Control status by ATO</h2><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% echart spec.controls 240 "Control status by ATO" %}</div>
+  <div class="card"><div class="card-head"><h2>Score trend</h2><span class="sub">last 90 days · dashed: passing at {{ cfg.ratings.satisfactory|floatformat:"-1" }}{% if spec.trend_note %} · the eight ATOs that need most attention{% endif %}</span><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% if spec.trend %}{% echart spec.trend 240 "Posture score over time by ATO" %}{% else %}<div class="empty compact"><p>The trend appears after the second day of evidence.</p></div>{% endif %}</div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

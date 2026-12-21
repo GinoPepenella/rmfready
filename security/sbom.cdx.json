@@ -1,0 +1,3996 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "bom-ref": "rmfready@5.9.0",
+      "type": "application",
+      "name": "rmfready",
+      "version": "5.9.0",
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "localhost/rmfready-app:5.9.0 a2f714a1bcf3f5903fb5637a348dc341487988978cf7df231b08e221fe2f90c5 (from docker.io/library/python:3.12-alpine@sha256:8c37df459620ab644e3142a181e01740087b8ad1b0fe52b82529949098fb8e10)"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "localhost/rmfready-db:5.9.0 78c37f0f8f80af90add0adb331308370f929d729ba60003af4b45b439a7c3492 (from docker.io/library/postgres:16-alpine@sha256:a21b89cba8b1d2fde2c32d6bf5b50d540ab370ac05e93dfc63ad36a8893341ae)"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "localhost/rmfready-nginx:5.9.0 d851972aa780abfff4b0891064ca1a8fc21051354ec176ed87a8aeb618537663 (from docker.io/library/nginx:stable-alpine-slim@sha256:f8c02640176dd66d41b71105439a3cfd2de635700ffc8d82838f01b303325a64)"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "alpine@3.25.1",
+      "type": "operating-system",
+      "name": "alpine",
+      "version": "3.25.1",
+      "description": "Alpine Linux, the base of the official images of app, db",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://alpinelinux.org"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/"
+        }
+      ]
+    },
+    {
+      "bom-ref": "alpine@3.24.4",
+      "type": "operating-system",
+      "name": "alpine",
+      "version": "3.24.4",
+      "description": "Alpine Linux, the base of the official images of nginx",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://alpinelinux.org"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/ca-certificates-bundle@20261020-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "ca-certificates-bundle",
+      "version": "20261020-r0",
+      "description": "Pre generated bundle of Mozilla certificates",
+      "licenses": [
+        {
+          "expression": "MPL-2.0 AND MIT"
+        }
+      ],
+      "purl": "pkg:apk/alpine/ca-certificates-bundle@20261020-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/1c5642bff0a86736a8ae3a78f13977867add64ff/main/ca-certificates"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/ca-certificates-bundle-20261020-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/ca-certificates"
+        },
+        {
+          "type": "website",
+          "url": "https://www.mozilla.org/en-US/about/governance/policies/security-group/certs/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libpq@19.0-r1?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libpq",
+      "version": "19.0-r1",
+      "description": "PostgreSQL client library",
+      "licenses": [
+        {
+          "license": {
+            "id": "PostgreSQL"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libpq@19.0-r1?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/299b80995afeea14c951666c7e1ce757990a422c/main/postgresql19"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libpq-19.0-r1.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/postgres/postgres"
+        },
+        {
+          "type": "website",
+          "url": "https://www.postgresql.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/openssh-client-default@10.6_p2-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "openssh-client-default",
+      "version": "10.6_p2-r0",
+      "description": "OpenBSD's SSH client",
+      "licenses": [
+        {
+          "license": {
+            "id": "SSH-OpenSSH"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/openssh-client-default@10.6_p2-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/d482fb5012fb18484a979acbfe68dec5013fbed1/main/openssh"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/openssh-client-default-10.6_p2-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/openssh/openssh-portable"
+        },
+        {
+          "type": "website",
+          "url": "https://www.openssh.com/portable.html"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/openssl@3.5.10-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "openssl",
+      "version": "3.5.10-r0",
+      "description": "Toolkit for Transport Layer Security (TLS)",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/openssl@3.5.10-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/50ad5d792191f346db948d0ca6614c561e3d3b4b/main/openssl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/openssl-3.5.10-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/openssl/openssl"
+        },
+        {
+          "type": "website",
+          "url": "https://www.openssl.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/openssl@3.5.10-r0?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "openssl",
+      "version": "3.5.10-r0",
+      "description": "Toolkit for Transport Layer Security (TLS)",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/openssl@3.5.10-r0?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/cfb6d6707229d0229667025f983ba271d3c02bec/main/openssl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-3.5.10-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/openssl/openssl"
+        },
+        {
+          "type": "website",
+          "url": "https://www.openssl.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/zstd@1.6.0-r1?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "zstd",
+      "version": "1.6.0-r1",
+      "description": "Zstandard - Fast real-time compression algorithm",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause OR GPL-2.0-or-later"
+        }
+      ],
+      "purl": "pkg:apk/alpine/zstd@1.6.0-r1?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/feb6f46f38c5a25cb9b9cebb594733e9edea6be1/main/zstd"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/zstd-1.6.0-r1.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/facebook/zstd"
+        },
+        {
+          "type": "website",
+          "url": "https://facebook.github.io/zstd/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:npm/echarts@5.6.0",
+      "type": "library",
+      "name": "echarts",
+      "version": "5.6.0",
+      "description": "Apache ECharts, the charts of the pages (echarts.min.js)",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:npm/echarts@5.6.0",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://registry.npmjs.org/echarts/-/echarts-5.6.0.tgz"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/apache/echarts"
+        },
+        {
+          "type": "website",
+          "url": "https://echarts.apache.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "JavaScript library"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bf4a223524e40b77c304bec67e1222cf551f14880cf42c69dc046558e11c07b1"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/defusedxml@0.7.1",
+      "type": "library",
+      "name": "defusedxml",
+      "version": "0.7.1",
+      "description": "XML bomb protection for Python stdlib modules",
+      "licenses": [
+        {
+          "license": {
+            "id": "PSF-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/defusedxml@0.7.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/0f/d5/c66da9b79e5bdb124974bfe172b4daf3c984ebd9c2a06e2b8a4dc7331c72/defusedxml-0.7.1.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/tiran/defusedxml"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/tiran/defusedxml"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/django@5.2.20",
+      "type": "library",
+      "name": "django",
+      "version": "5.2.20",
+      "description": "A high-level Python web framework that encourages rapid development and clean, pragmatic design.",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/django@5.2.20",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/f3/8d/6acf296dc3bbc421d0f6b763aea6921083ae531e1c9a2b6840c1c8f3ce21/django-5.2.20.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/57/23/f91e3911198229e639be6984c690dba7aef21c05f72390ebc5d517c01f8b/django-5.2.20-py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/django/django"
+        },
+        {
+          "type": "website",
+          "url": "https://pypi.org/project/django/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3b06f7a4843dea6bc14e33daf2044a40dc6df8c2105765ea03a29c64b61be0e0"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/gunicorn@26.2.0",
+      "type": "library",
+      "name": "gunicorn",
+      "version": "26.2.0",
+      "description": "WSGI HTTP Server for UNIX",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/gunicorn@26.2.0",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/d9/8a/e4ef6ee11701b6cd64702848415ffb69eeff85cb388a3c6c7fe86f22f3f8/gunicorn-26.2.0.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/fe/85/7522a52e5e2f42faf1a129113ab63e548c42e103e9af395b7bfe65e403e2/gunicorn-26.2.0-py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/benoitc/gunicorn"
+        },
+        {
+          "type": "website",
+          "url": "https://pypi.org/project/gunicorn/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bd249d0b3f7972f7432f0a6b6ff3b3ee2d129f70cd1ff6c09a9dd9e29a2b88e3"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/ldap3@2.9.1",
+      "type": "library",
+      "name": "ldap3",
+      "version": "2.9.1",
+      "description": "A strictly RFC 4510 conforming LDAP V3 pure Python client library",
+      "licenses": [
+        {
+          "license": {
+            "name": "GNU Lesser General Public License v3 (LGPLv3)"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/ldap3@2.9.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/43/ac/96bd5464e3edbc61595d0d69989f5d9969ae411866427b2500a8e5b812c0/ldap3-2.9.1.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/4e/f6/71d6ec9f18da0b2201287ce9db6afb1a1f637dedb3f0703409558981c723/ldap3-2.9.1-py2.py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/cannatag/ldap3"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/cannatag/ldap3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5869596fc4948797020d3f03b7939da938778a0f9e2009f7a072ccf92b8e8d70"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/openpyxl@3.1.5",
+      "type": "library",
+      "name": "openpyxl",
+      "version": "3.1.5",
+      "description": "A Python library to read/write Excel 2010 xlsx/xlsm files",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/openpyxl@3.1.5",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/3d/f9/88d94a75de065ea32619465d2f77b29a0469500e99012523b91cc4141cd1/openpyxl-3.1.5.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://foss.heptapod.net/openpyxl/openpyxl"
+        },
+        {
+          "type": "website",
+          "url": "https://openpyxl.readthedocs.io"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/psycopg@3.3.8",
+      "type": "library",
+      "name": "psycopg",
+      "version": "3.3.8",
+      "description": "PostgreSQL database adapter for Python",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/psycopg@3.3.8",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/11/c8/3bd7e09770a5829eb26667df5e49f084d78bd106d5949ade9447288a8e18/psycopg-3.3.8.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/7b/5c/50a0b0796ccb69b11934f7c5758051c08019bda2fafb417501109fffd569/psycopg-3.3.8-py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/psycopg/psycopg"
+        },
+        {
+          "type": "website",
+          "url": "https://pypi.org/project/psycopg/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ca50af6072ba9ea6866f33021975230c2555d7bfdb9d8f94ca3af5c3d1bf2167"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/whitenoise@6.12.0",
+      "type": "library",
+      "name": "whitenoise",
+      "version": "6.12.0",
+      "description": "Radically simplified static file serving for WSGI applications",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/whitenoise@6.12.0",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/cb/2a/55b3f3a4ec326cd077c1c3defeee656b9298372a69229134d930151acd01/whitenoise-6.12.0.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/db/eb/d5583a11486211f3ebd4b385545ae787f32363d453c19fffd81106c9c138/whitenoise-6.12.0-py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/evansd/whitenoise"
+        },
+        {
+          "type": "website",
+          "url": "https://pypi.org/project/whitenoise/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fc5e8c572e33ebf24795b47b6a7da8da3c00cff2349f5b04c02f28d0cc5a3cc2"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:generic/postgresql@16.16?download_url=https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2",
+      "type": "library",
+      "name": "postgresql",
+      "version": "16.16",
+      "description": "PostgreSQL server (built by the official image)",
+      "licenses": [
+        {
+          "license": {
+            "id": "PostgreSQL"
+          }
+        }
+      ],
+      "purl": "pkg:generic/postgresql@16.16?download_url=https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/postgres/postgres"
+        },
+        {
+          "type": "website",
+          "url": "https://www.postgresql.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "built from source"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:generic/python@3.12.16?download_url=https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz",
+      "type": "library",
+      "name": "python",
+      "version": "3.12.16",
+      "description": "The Python interpreter and its standard library (built by the official image)",
+      "licenses": [
+        {
+          "license": {
+            "id": "PSF-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:generic/python@3.12.16?download_url=https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/python/cpython"
+        },
+        {
+          "type": "website",
+          "url": "https://www.python.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "built from source"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/alpine-baselayout@3.8.0-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "alpine-baselayout",
+      "version": "3.8.0-r0",
+      "description": "Alpine base dir structure and init scripts",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/alpine-baselayout@3.8.0-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/5b1304f9d08f9bd7f8780f7d0cf47f99518b6a65/main/alpine-baselayout"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/alpine-baselayout-3.8.0-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "website",
+          "url": "https://gitlab.alpinelinux.org/alpine/aports/-/tree/master/main/alpine-baselayout"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/alpine-baselayout@3.7.2-r1?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "alpine-baselayout",
+      "version": "3.7.2-r1",
+      "description": "Alpine base dir structure and init scripts",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/alpine-baselayout@3.7.2-r1?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/60a7585bbab2fa0f762504eb617dbca90216e31f/main/alpine-baselayout"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/alpine-baselayout-3.7.2-r1.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "website",
+          "url": "https://gitlab.alpinelinux.org/alpine/aports/-/tree/master/main/alpine-baselayout"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/alpine-baselayout-data@3.8.0-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "alpine-baselayout-data",
+      "version": "3.8.0-r0",
+      "description": "Alpine base dir structure and init scripts",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/alpine-baselayout-data@3.8.0-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/5b1304f9d08f9bd7f8780f7d0cf47f99518b6a65/main/alpine-baselayout"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/alpine-baselayout-data-3.8.0-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "website",
+          "url": "https://gitlab.alpinelinux.org/alpine/aports/-/tree/master/main/alpine-baselayout"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/alpine-baselayout-data@3.7.2-r1?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "alpine-baselayout-data",
+      "version": "3.7.2-r1",
+      "description": "Alpine base dir structure and init scripts",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/alpine-baselayout-data@3.7.2-r1?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/60a7585bbab2fa0f762504eb617dbca90216e31f/main/alpine-baselayout"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/alpine-baselayout-data-3.7.2-r1.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "website",
+          "url": "https://gitlab.alpinelinux.org/alpine/aports/-/tree/master/main/alpine-baselayout"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/alpine-keys@2.6-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "alpine-keys",
+      "version": "2.6-r0",
+      "description": "Public keys for Alpine Linux packages",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/alpine-keys@2.6-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/b9f23becced4d7b3ccc0fa0f28530243ccd314a0/main/alpine-keys"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/alpine-keys-2.6-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "website",
+          "url": "https://alpinelinux.org"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/alpine-keys@2.6-r0?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "alpine-keys",
+      "version": "2.6-r0",
+      "description": "Public keys for Alpine Linux packages",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/alpine-keys@2.6-r0?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/b9f23becced4d7b3ccc0fa0f28530243ccd314a0/main/alpine-keys"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/alpine-keys-2.6-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "website",
+          "url": "https://alpinelinux.org"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/alpine-release@3.25.1-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "alpine-release",
+      "version": "3.25.1-r0",
+      "description": "Alpine release data",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/alpine-release@3.25.1-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/23591324c1a3658d08c79dbf8ddda4dec89627a4/main/alpine-base"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/alpine-release-3.25.1-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "website",
+          "url": "https://alpinelinux.org"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/alpine-release@3.24.4-r0?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "alpine-release",
+      "version": "3.24.4-r0",
+      "description": "Alpine release data",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/alpine-release@3.24.4-r0?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/105b835acd9971b9770fb61f5a1ddcc133c180dc/main/alpine-base"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/alpine-release-3.24.4-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "website",
+          "url": "https://alpinelinux.org"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/bash@5.3.9-r2?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "bash",
+      "version": "5.3.9-r2",
+      "description": "The GNU Bourne Again shell",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/bash@5.3.9-r2?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/052899da729dfcd14a202ddd63e5d5cc5e2fb533/main/bash"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/bash-5.3.9-r2.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://www.gnu.org/software/bash/bash.html"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/busybox@1.38.0-r13?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "busybox",
+      "version": "1.38.0-r13",
+      "description": "Size optimized toolbox of many common UNIX utilities",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/busybox@1.38.0-r13?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/4d62dac8d4f41291a4424ce7bc29773a53d72336/main/busybox"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/busybox-1.38.0-r13.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/mirror/busybox"
+        },
+        {
+          "type": "website",
+          "url": "https://busybox.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/busybox@1.37.0-r35?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "busybox",
+      "version": "1.37.0-r35",
+      "description": "Size optimized toolbox of many common UNIX utilities",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/busybox@1.37.0-r35?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/6886ccb041fe43c9cf0f1a76ad3d9a1f2a24785c/main/busybox"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-1.37.0-r35.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/mirror/busybox"
+        },
+        {
+          "type": "website",
+          "url": "https://busybox.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/busybox-binsh@1.38.0-r13?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "busybox-binsh",
+      "version": "1.38.0-r13",
+      "description": "busybox ash /bin/sh",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/busybox-binsh@1.38.0-r13?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/4d62dac8d4f41291a4424ce7bc29773a53d72336/main/busybox"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/busybox-binsh-1.38.0-r13.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/mirror/busybox"
+        },
+        {
+          "type": "website",
+          "url": "https://busybox.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/busybox-binsh@1.37.0-r35?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "busybox-binsh",
+      "version": "1.37.0-r35",
+      "description": "busybox ash /bin/sh",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/busybox-binsh@1.37.0-r35?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/6886ccb041fe43c9cf0f1a76ad3d9a1f2a24785c/main/busybox"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/busybox-binsh-1.37.0-r35.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/mirror/busybox"
+        },
+        {
+          "type": "website",
+          "url": "https://busybox.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/ca-certificates@20261020-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "ca-certificates",
+      "version": "20261020-r0",
+      "description": "Common CA certificates PEM files from Mozilla",
+      "licenses": [
+        {
+          "expression": "MPL-2.0 AND MIT"
+        }
+      ],
+      "purl": "pkg:apk/alpine/ca-certificates@20261020-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/1c5642bff0a86736a8ae3a78f13977867add64ff/main/ca-certificates"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/ca-certificates-20261020-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/ca-certificates"
+        },
+        {
+          "type": "website",
+          "url": "https://www.mozilla.org/en-US/about/governance/policies/security-group/certs/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/gdbm@1.26-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "gdbm",
+      "version": "1.26-r0",
+      "description": "GNU dbm is a set of database routines that use extensible hashing",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/gdbm@1.26-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/1ea03990396db618edfcc8a9a0bc6b72662bac8f/main/gdbm"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/gdbm-1.26-r0.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://www.gnu.org/software/gdbm/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/gettext-envsubst@1.0-r0?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "gettext-envsubst",
+      "version": "1.0-r0",
+      "description": "GNU gettext envsubst binary",
+      "licenses": [
+        {
+          "expression": "GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT"
+        }
+      ],
+      "purl": "pkg:apk/alpine/gettext-envsubst@1.0-r0?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/a0b12dbf67fb047e79a1b76c6dfe6f2904d0d391/main/gettext"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/gettext-envsubst-1.0-r0.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://www.gnu.org/software/gettext/gettext.html"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/icu-data-full@78.3-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "icu-data-full",
+      "version": "78.3-r0",
+      "description": "Full ICU data",
+      "licenses": [
+        {
+          "license": {
+            "id": "ICU"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/icu-data-full@78.3-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/272562d96b1c5b44645b90b79985b1e9530fa1e3/main/icu"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/icu-data-full-78.3-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/unicode-org/icu"
+        },
+        {
+          "type": "website",
+          "url": "https://icu.unicode.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/icu-libs@78.3-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "icu-libs",
+      "version": "78.3-r0",
+      "description": "International Components for Unicode library (libraries)",
+      "licenses": [
+        {
+          "license": {
+            "id": "ICU"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/icu-libs@78.3-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/272562d96b1c5b44645b90b79985b1e9530fa1e3/main/icu"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/icu-libs-78.3-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/unicode-org/icu"
+        },
+        {
+          "type": "website",
+          "url": "https://icu.unicode.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/keyutils-libs@1.6.3-r4?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "keyutils-libs",
+      "version": "1.6.3-r4",
+      "description": "Key utilities library",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-or-later AND LGPL-2.0-or-later"
+        }
+      ],
+      "purl": "pkg:apk/alpine/keyutils-libs@1.6.3-r4?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/8bac74716d06c84627ab02d101fd9d2bafd0a34c/main/keyutils"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/keyutils-libs-1.6.3-r4.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://people.redhat.com/~dhowells/keyutils/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/krb5-conf@1.0-r2?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "krb5-conf",
+      "version": "1.0-r2",
+      "description": "Shared krb5.conf for both MIT krb5 and heimdal",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/krb5-conf@1.0-r2?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/1e61e67f5ea9737205367af45a06991fb26075b0/main/krb5-conf"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/krb5-conf-1.0-r2.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/alpinelinux/aports"
+        },
+        {
+          "type": "website",
+          "url": "https://web.mit.edu/kerberos/www/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/krb5-libs@1.22.5-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "krb5-libs",
+      "version": "1.22.5-r0",
+      "description": "The shared libraries used by Kerberos 5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/krb5-libs@1.22.5-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/e3d2f63c085ac86c72f0f80c87e133f0145a768b/main/krb5"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/krb5-libs-1.22.5-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/krb5/krb5"
+        },
+        {
+          "type": "website",
+          "url": "https://web.mit.edu/kerberos/www/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libbz2@1.0.8-r6?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libbz2",
+      "version": "1.0.8-r6",
+      "description": "Shared library for bz2",
+      "licenses": [
+        {
+          "license": {
+            "id": "bzip2-1.0.6"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libbz2@1.0.8-r6?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/33283848034c9885d984c8e8697c645c57324938/main/bzip2"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libbz2-1.0.8-r6.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://sourceware.org/bzip2/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libcom_err@1.47.4-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libcom_err",
+      "version": "1.47.4-r0",
+      "description": "Common error description library",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT"
+        }
+      ],
+      "purl": "pkg:apk/alpine/libcom_err@1.47.4-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/8683a6972cb245fbbdb535dad6435a9930bb9374/main/e2fsprogs"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libcom_err-1.47.4-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/tytso/e2fsprogs"
+        },
+        {
+          "type": "website",
+          "url": "https://e2fsprogs.sourceforge.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libcrypto3@3.5.10-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libcrypto3",
+      "version": "3.5.10-r0",
+      "description": "Crypto library from openssl",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libcrypto3@3.5.10-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/50ad5d792191f346db948d0ca6614c561e3d3b4b/main/openssl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libcrypto3-3.5.10-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/openssl/openssl"
+        },
+        {
+          "type": "website",
+          "url": "https://www.openssl.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libcrypto3@3.5.10-r0?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "libcrypto3",
+      "version": "3.5.10-r0",
+      "description": "Crypto library from openssl",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libcrypto3@3.5.10-r0?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/cfb6d6707229d0229667025f983ba271d3c02bec/main/openssl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/openssl/openssl"
+        },
+        {
+          "type": "website",
+          "url": "https://www.openssl.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libedit@20260512.3.1-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libedit",
+      "version": "20260512.3.1-r0",
+      "description": "BSD line editing library",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libedit@20260512.3.1-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/64eafb25d375638d91df992d3603256ff8df52e2/main/libedit"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libedit-20260512.3.1-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/NetBSD/src"
+        },
+        {
+          "type": "website",
+          "url": "https://www.thrysoee.dk/editline"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libffi@3.8.3-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libffi",
+      "version": "3.8.3-r0",
+      "description": "portable, high level programming interface to various calling conventions.",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libffi@3.8.3-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/d99c3fd8c7f7a57b42ca1d1dca5638879aac924c/main/libffi"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libffi-3.8.3-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/libffi/libffi"
+        },
+        {
+          "type": "website",
+          "url": "https://sourceware.org/libffi/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libgcc@15.2.0-r9?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libgcc",
+      "version": "15.2.0-r9",
+      "description": "GNU C compiler runtime libraries",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-or-later AND LGPL-2.1-or-later"
+        }
+      ],
+      "purl": "pkg:apk/alpine/libgcc@15.2.0-r9?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/21530a8b7b00b34c648a6b3744d461f32203a885/main/gcc"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libgcc-15.2.0-r9.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/gcc-mirror/gcc"
+        },
+        {
+          "type": "website",
+          "url": "https://gcc.gnu.org"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libintl@1.0-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libintl",
+      "version": "1.0-r0",
+      "description": "GNU gettext runtime library",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libintl@1.0-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/a0b12dbf67fb047e79a1b76c6dfe6f2904d0d391/main/gettext"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libintl-1.0-r0.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://www.gnu.org/software/gettext/gettext.html"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libintl@1.0-r0?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "libintl",
+      "version": "1.0-r0",
+      "description": "GNU gettext runtime library",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.1-or-later"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libintl@1.0-r0?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/a0b12dbf67fb047e79a1b76c6dfe6f2904d0d391/main/gettext"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libintl-1.0-r0.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://www.gnu.org/software/gettext/gettext.html"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libldap@2.6.15-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libldap",
+      "version": "2.6.15-r0",
+      "description": "OpenLDAP libraries",
+      "licenses": [
+        {
+          "license": {
+            "id": "OLDAP-2.8"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libldap@2.6.15-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/6ad358ae099e92d5c59fb8463b6b5e0ae58fd70f/main/openldap"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libldap-2.6.15-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/openldap/openldap"
+        },
+        {
+          "type": "website",
+          "url": "https://www.openldap.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libncursesw@6.6_p20261114-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libncursesw",
+      "version": "6.6_p20261114-r0",
+      "description": "Console display library (libncursesw)",
+      "licenses": [
+        {
+          "license": {
+            "id": "X11"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libncursesw@6.6_p20261114-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/ab3642382454a22a21319ef99ee271d18233b069/main/ncurses"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libncursesw-6.6_p20261114-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/ThomasDickey/ncurses-snapshots"
+        },
+        {
+          "type": "website",
+          "url": "https://invisible-island.net/ncurses/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libnsl@2.0.1-r2?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libnsl",
+      "version": "2.0.1-r2",
+      "description": "Public client interface for NIS(YP) and NIS+ in a IPv6 ready version",
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-2.0-or-later"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libnsl@2.0.1-r2?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/a9e2a2dc46f377eb25884f7fea9834492de7f518/community/libnsl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/community/x86_64/libnsl-2.0.1-r2.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/thkukuk/libnsl"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/thkukuk/libnsl"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libpanelw@6.6_p20261114-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libpanelw",
+      "version": "6.6_p20261114-r0",
+      "description": "Console display library (libpanelw)",
+      "licenses": [
+        {
+          "license": {
+            "id": "X11"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libpanelw@6.6_p20261114-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/ab3642382454a22a21319ef99ee271d18233b069/main/ncurses"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libpanelw-6.6_p20261114-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/ThomasDickey/ncurses-snapshots"
+        },
+        {
+          "type": "website",
+          "url": "https://invisible-island.net/ncurses/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libsasl@2.1.28-r9?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libsasl",
+      "version": "2.1.28-r9",
+      "description": "Cyrus Simple Authentication and Security Layer (SASL) library",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause-Attribution AND BSD-4-Clause"
+        }
+      ],
+      "purl": "pkg:apk/alpine/libsasl@2.1.28-r9?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/fac808c0fddf93e8980ec1f55972e6f69b78ba6f/main/cyrus-sasl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libsasl-2.1.28-r9.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/cyrusimap/cyrus-sasl"
+        },
+        {
+          "type": "website",
+          "url": "https://www.cyrusimap.org/sasl/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libssl3@3.5.10-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libssl3",
+      "version": "3.5.10-r0",
+      "description": "SSL shared libraries",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libssl3@3.5.10-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/50ad5d792191f346db948d0ca6614c561e3d3b4b/main/openssl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libssl3-3.5.10-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/openssl/openssl"
+        },
+        {
+          "type": "website",
+          "url": "https://www.openssl.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libssl3@3.5.10-r0?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "libssl3",
+      "version": "3.5.10-r0",
+      "description": "SSL shared libraries",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libssl3@3.5.10-r0?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/cfb6d6707229d0229667025f983ba271d3c02bec/main/openssl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/openssl/openssl"
+        },
+        {
+          "type": "website",
+          "url": "https://www.openssl.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libstdc++@15.2.0-r9?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libstdc++",
+      "version": "15.2.0-r9",
+      "description": "GNU C++ standard runtime library",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-or-later AND LGPL-2.1-or-later"
+        }
+      ],
+      "purl": "pkg:apk/alpine/libstdc++@15.2.0-r9?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/21530a8b7b00b34c648a6b3744d461f32203a885/main/gcc"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libstdc++-15.2.0-r9.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/gcc-mirror/gcc"
+        },
+        {
+          "type": "website",
+          "url": "https://gcc.gnu.org"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libtirpc@1.3.5-r1?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libtirpc",
+      "version": "1.3.5-r1",
+      "description": "Transport Independent RPC library (SunRPC replacement)",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libtirpc@1.3.5-r1?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/4519a8c0bafdd843397d13a9146c906ff64a6c2f/main/libtirpc"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libtirpc-1.3.5-r1.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://sourceforge.net/projects/libtirpc/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libtirpc-conf@1.3.5-r1?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libtirpc-conf",
+      "version": "1.3.5-r1",
+      "description": "Configuration files for TI-RPC",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libtirpc-conf@1.3.5-r1?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/4519a8c0bafdd843397d13a9146c906ff64a6c2f/main/libtirpc"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libtirpc-conf-1.3.5-r1.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://sourceforge.net/projects/libtirpc/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libuuid@2.42.4-r3?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libuuid",
+      "version": "2.42.4-r3",
+      "description": "DCE compatible Universally Unique Identifier library",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libuuid@2.42.4-r3?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/087ea48145e24307010ba91f403c5ff8f402568c/main/util-linux"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libuuid-2.42.4-r3.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/util-linux/util-linux"
+        },
+        {
+          "type": "website",
+          "url": "https://git.kernel.org/cgit/utils/util-linux/util-linux.git"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libverto@0.3.2-r2?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libverto",
+      "version": "0.3.2-r2",
+      "description": "Main loop abstraction library",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libverto@0.3.2-r2?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/84a227baf001b6e0208e3352b294e4d7a40e93de/main/libverto"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libverto-0.3.2-r2.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/latchset/libverto"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/latchset/libverto"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libxml2@2.13.9-r5?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libxml2",
+      "version": "2.13.9-r5",
+      "description": "XML parsing library, version 2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libxml2@2.13.9-r5?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/28cefc597a1524f6bfd57ad73c234ce901f09834/main/libxml2"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libxml2-2.13.9-r5.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/GNOME/libxml2"
+        },
+        {
+          "type": "website",
+          "url": "https://gitlab.gnome.org/GNOME/libxml2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/libxslt@1.1.43-r4?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "libxslt",
+      "version": "1.1.43-r4",
+      "description": "XML stylesheet transformation library",
+      "licenses": [
+        {
+          "license": {
+            "id": "X11"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/libxslt@1.1.43-r4?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/945919ce17a363f8a2f2a70458dfa286cbed8d15/main/libxslt"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/libxslt-1.1.43-r4.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/GNOME/libxslt"
+        },
+        {
+          "type": "website",
+          "url": "http://xmlsoft.org/XSLT/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/lz4-libs@1.10.0-r1?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "lz4-libs",
+      "version": "1.10.0-r1",
+      "description": "LZ4 is lossless compression algorithm with fast decoder @ multiple GB/s per core. (libraries)",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause AND GPL-2.0-or-later"
+        }
+      ],
+      "purl": "pkg:apk/alpine/lz4-libs@1.10.0-r1?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/1f16962f34234a77fab0f4651459c4381b4a0cd6/main/lz4"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/lz4-libs-1.10.0-r1.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/lz4/lz4"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/lz4/lz4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/musl@1.2.6-r7?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "musl",
+      "version": "1.2.6-r7",
+      "description": "the musl c library (libc) implementation",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/musl@1.2.6-r7?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/68e3a21a1aa6cc7d2b493f6dcf2e3489d85bccac/main/musl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/musl-1.2.6-r7.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/kraj/musl"
+        },
+        {
+          "type": "website",
+          "url": "https://musl.libc.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/musl@1.2.6-r3?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "musl",
+      "version": "1.2.6-r3",
+      "description": "the musl c library (libc) implementation",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/musl@1.2.6-r3?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/8f79d39391b46d6dbf1800fb68b8212a21d5ee2e/main/musl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/musl-1.2.6-r3.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/kraj/musl"
+        },
+        {
+          "type": "website",
+          "url": "https://musl.libc.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/musl-utils@1.2.6-r7?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "musl-utils",
+      "version": "1.2.6-r7",
+      "description": "the musl c library (libc) implementation",
+      "licenses": [
+        {
+          "expression": "MIT AND BSD-2-Clause AND GPL-2.0-or-later"
+        }
+      ],
+      "purl": "pkg:apk/alpine/musl-utils@1.2.6-r7?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/68e3a21a1aa6cc7d2b493f6dcf2e3489d85bccac/main/musl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/musl-utils-1.2.6-r7.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/kraj/musl"
+        },
+        {
+          "type": "website",
+          "url": "https://musl.libc.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/musl-utils@1.2.6-r3?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "musl-utils",
+      "version": "1.2.6-r3",
+      "description": "the musl c library (libc) implementation",
+      "licenses": [
+        {
+          "expression": "MIT AND BSD-2-Clause AND GPL-2.0-or-later"
+        }
+      ],
+      "purl": "pkg:apk/alpine/musl-utils@1.2.6-r3?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/8f79d39391b46d6dbf1800fb68b8212a21d5ee2e/main/musl"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/musl-utils-1.2.6-r3.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/kraj/musl"
+        },
+        {
+          "type": "website",
+          "url": "https://musl.libc.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/ncurses-terminfo-base@6.6_p20261114-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "ncurses-terminfo-base",
+      "version": "6.6_p20261114-r0",
+      "description": "Descriptions of common terminals",
+      "licenses": [
+        {
+          "license": {
+            "id": "X11"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/ncurses-terminfo-base@6.6_p20261114-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/ab3642382454a22a21319ef99ee271d18233b069/main/ncurses"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/ncurses-terminfo-base-6.6_p20261114-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/ThomasDickey/ncurses-snapshots"
+        },
+        {
+          "type": "website",
+          "url": "https://invisible-island.net/ncurses/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/nss_wrapper@1.1.12-r1?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "nss_wrapper",
+      "version": "1.1.12-r1",
+      "description": "A wrapper for the user, group and hosts NSS API",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/nss_wrapper@1.1.12-r1?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/44ce39a091100c59a3bd90df6c0312d302be3171/community/nss_wrapper"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/community/x86_64/nss_wrapper-1.1.12-r1.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://cwrap.org/nss_wrapper.html"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/openssh-client-common@10.6_p2-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "openssh-client-common",
+      "version": "10.6_p2-r0",
+      "description": "OpenBSD's SSH client common files",
+      "licenses": [
+        {
+          "license": {
+            "id": "SSH-OpenSSH"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/openssh-client-common@10.6_p2-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/d482fb5012fb18484a979acbfe68dec5013fbed1/main/openssh"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/openssh-client-common-10.6_p2-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/openssh/openssh-portable"
+        },
+        {
+          "type": "website",
+          "url": "https://www.openssh.com/portable.html"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/openssh-keygen@10.6_p2-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "openssh-keygen",
+      "version": "10.6_p2-r0",
+      "description": "ssh helper program for generating keys",
+      "licenses": [
+        {
+          "license": {
+            "id": "SSH-OpenSSH"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/openssh-keygen@10.6_p2-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/d482fb5012fb18484a979acbfe68dec5013fbed1/main/openssh"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/openssh-keygen-10.6_p2-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/openssh/openssh-portable"
+        },
+        {
+          "type": "website",
+          "url": "https://www.openssh.com/portable.html"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/pcre2@10.49-r0?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "pcre2",
+      "version": "10.49-r0",
+      "description": "Perl-compatible regular expression library",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/pcre2@10.49-r0?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/3d497cbb3217749c4fb85f90f3b6f7908b0c1f95/main/pcre2"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/pcre2-10.49-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/PCRE2Project/pcre2"
+        },
+        {
+          "type": "website",
+          "url": "https://pcre.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/readline@8.3.3-r1?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "readline",
+      "version": "8.3.3-r1",
+      "description": "GNU readline library",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-3.0-or-later"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/readline@8.3.3-r1?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/a854c03acdac188901fb012f7acbee70a36e8041/main/readline"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/readline-8.3.3-r1.apk"
+        },
+        {
+          "type": "website",
+          "url": "https://tiswww.cwru.edu/php/chet/readline/rltop.html"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/scanelf@1.3.11-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "scanelf",
+      "version": "1.3.11-r0",
+      "description": "Scan ELF binaries for stuff",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/scanelf@1.3.11-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/b52be3442ea62ff9338745ccac4792fd4c57ab46/main/pax-utils"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/scanelf-1.3.11-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/gentoo/pax-utils"
+        },
+        {
+          "type": "website",
+          "url": "https://wiki.gentoo.org/wiki/Hardened/PaX_Utilities"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/scanelf@1.3.9-r1?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "scanelf",
+      "version": "1.3.9-r1",
+      "description": "Scan ELF binaries for stuff",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/scanelf@1.3.9-r1?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/c61801eeacb3ffcd9c2025b09e402153bb93fb39/main/pax-utils"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/scanelf-1.3.9-r1.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/gentoo/pax-utils"
+        },
+        {
+          "type": "website",
+          "url": "https://wiki.gentoo.org/wiki/Hardened/PaX_Utilities"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/sqlite-libs@3.54.1-r1?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "sqlite-libs",
+      "version": "3.54.1-r1",
+      "description": "C library that implements an SQL database engine (libraries)",
+      "licenses": [
+        {
+          "license": {
+            "id": "blessing"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/sqlite-libs@3.54.1-r1?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/ddb607fc6a9760030870a64faf14e207f5aa8b4c/main/sqlite"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/sqlite-libs-3.54.1-r1.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/sqlite/sqlite"
+        },
+        {
+          "type": "website",
+          "url": "https://www.sqlite.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/ssl_client@1.38.0-r13?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "ssl_client",
+      "version": "1.38.0-r13",
+      "description": "External ssl_client for busybox wget",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/ssl_client@1.38.0-r13?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/4d62dac8d4f41291a4424ce7bc29773a53d72336/main/busybox"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/ssl_client-1.38.0-r13.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/mirror/busybox"
+        },
+        {
+          "type": "website",
+          "url": "https://busybox.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/ssl_client@1.37.0-r35?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "ssl_client",
+      "version": "1.37.0-r35",
+      "description": "External ssl_client for busybox wget",
+      "licenses": [
+        {
+          "license": {
+            "id": "GPL-2.0-only"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/ssl_client@1.37.0-r35?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/6886ccb041fe43c9cf0f1a76ad3d9a1f2a24785c/main/busybox"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ssl_client-1.37.0-r35.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/mirror/busybox"
+        },
+        {
+          "type": "website",
+          "url": "https://busybox.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/tzdata@2026f-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "tzdata",
+      "version": "2026f-r0",
+      "description": "Timezone data",
+      "licenses": [
+        {
+          "license": {
+            "id": "Public-Domain"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/tzdata@2026f-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/99b2eee03e7395355bbab078555618a88b3c47b9/main/tzdata"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/tzdata-2026f-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eggert/tz"
+        },
+        {
+          "type": "website",
+          "url": "https://www.iana.org/time-zones"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/tzdata@2026f-r0?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "tzdata",
+      "version": "2026f-r0",
+      "description": "Timezone data",
+      "licenses": [
+        {
+          "license": {
+            "id": "Public-Domain"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/tzdata@2026f-r0?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/63faba7f731ad47f4cd60d3ff34ff1aadd49c091/main/tzdata"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/tzdata-2026f-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/eggert/tz"
+        },
+        {
+          "type": "website",
+          "url": "https://www.iana.org/time-zones"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/xz-libs@5.8.5-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "xz-libs",
+      "version": "5.8.5-r0",
+      "description": "Library and CLI tools for XZ and LZMA compressed files (libraries)",
+      "licenses": [
+        {
+          "expression": "GPL-2.0-or-later AND 0BSD AND Public-Domain AND LGPL-2.1-or-later"
+        }
+      ],
+      "purl": "pkg:apk/alpine/xz-libs@5.8.5-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/9d880e4d52b41141cc81ecd3e4ad39d7eb607923/main/xz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/xz-libs-5.8.5-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/tukaani-project/xz"
+        },
+        {
+          "type": "website",
+          "url": "https://tukaani.org/xz/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/zlib@1.4-r0?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "zlib",
+      "version": "1.4-r0",
+      "description": "A compression/decompression Library",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/zlib@1.4-r0?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/b2950bb0ed4be3c96c018350a4d1848316bf211c/main/zlib"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/zlib-1.4-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/madler/zlib"
+        },
+        {
+          "type": "website",
+          "url": "https://zlib.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/zlib@1.4-r0?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "zlib",
+      "version": "1.4-r0",
+      "description": "A compression/decompression Library",
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "purl": "pkg:apk/alpine/zlib@1.4-r0?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/bdf501c870a92a05c097857401f69c48c4810384/main/zlib"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/zlib-1.4-r0.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/madler/zlib"
+        },
+        {
+          "type": "website",
+          "url": "https://zlib.net/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/alpine/zstd-libs@1.6.0-r1?arch=x86_64&distro=alpine-3.25.1",
+      "type": "library",
+      "name": "zstd-libs",
+      "version": "1.6.0-r1",
+      "description": "Zstandard - Fast real-time compression algorithm (libraries)",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause OR GPL-2.0-or-later"
+        }
+      ],
+      "purl": "pkg:apk/alpine/zstd-libs@1.6.0-r1?arch=x86_64&distro=alpine-3.25.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://github.com/alpinelinux/aports/tree/feb6f46f38c5a25cb9b9cebb594733e9edea6be1/main/zstd"
+        },
+        {
+          "type": "distribution",
+          "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/zstd-libs-1.6.0-r1.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/facebook/zstd"
+        },
+        {
+          "type": "website",
+          "url": "https://facebook.github.io/zstd/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:image",
+          "value": "db"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Alpine package"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/asgiref@3.13.0",
+      "type": "library",
+      "name": "asgiref",
+      "version": "3.13.0",
+      "description": "ASGI specs, helper code, and adapters",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/asgiref@3.13.0",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/6b/90/f5fce14e95fccf53b58e8e2c47cd84d40d105d64073ae1ac75166db150e0/asgiref-3.13.0.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/2e/b0/ec211e1f7966247cb6469158d856bac9aa4c2fe13621bd6a352e4f850453/asgiref-3.13.0-py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/django/asgiref"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/django/asgiref/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f9596a2434512686473d50f96ff6207fbba49ae1a785dfac614df4aeb085674d"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/et-xmlfile@2.0.0",
+      "type": "library",
+      "name": "et-xmlfile",
+      "version": "2.0.0",
+      "description": "An implementation of lxml.xmlfile for the standard library",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/et-xmlfile@2.0.0",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/d3/38/af70d7ab1ae9d4da450eeec1fa3918940a5fafb9055e934af8d6eb0c2313/et_xmlfile-2.0.0.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/c1/8b/5fe2cc11fee489817272089c4203e679c63b570a5aaeb18d852ae3cbba6a/et_xmlfile-2.0.0-py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://foss.heptapod.net/openpyxl/et_xmlfile"
+        },
+        {
+          "type": "website",
+          "url": "https://foss.heptapod.net/openpyxl/et_xmlfile"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/pyasn1@0.6.5",
+      "type": "library",
+      "name": "pyasn1",
+      "version": "0.6.5",
+      "description": "Pure-Python implementation of ASN.1 types and DER/BER/CER codecs (X.208)",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/pyasn1@0.6.5",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/88/7e/3c0da41061a2021cac7cd524fd57092adbe5b515e8bf9005702e366802e2/pyasn1-0.6.5.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/19/1f/3eefd5c84c35cae44549ce1c7f7e58f7945b34f5a6bce07a135438522073/pyasn1-0.6.5-py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/pyasn1/pyasn1"
+        },
+        {
+          "type": "website",
+          "url": "https://pypi.org/project/pyasn1/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/sqlparse@0.6.1",
+      "type": "library",
+      "name": "sqlparse",
+      "version": "0.6.1",
+      "description": "A non-validating SQL parser.",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/sqlparse@0.6.1",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/7e/e0/361c764ea58cc1a75f7b4b424a74b08449db8bfa5e9199c7275999fdd1b9/sqlparse-0.6.1.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/df/ff/2fee788e82e75be8f210c65c5d103bf44c880e3769c884652a4cd911b8ba/sqlparse-0.6.1-py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/andialbrecht/sqlparse"
+        },
+        {
+          "type": "website",
+          "url": "https://pypi.org/project/sqlparse/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:pypi/typing-extensions@4.16.0",
+      "type": "library",
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "description": "Backported and Experimental Type Hints for Python 3.9+",
+      "licenses": [
+        {
+          "license": {
+            "id": "PSF-2.0"
+          }
+        }
+      ],
+      "purl": "pkg:pypi/typing-extensions@4.16.0",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://files.pythonhosted.org/packages/f6/cc/6253133b5bb138fc3306cebfbda2c520f545d36b5be2c7255cc528bb45d6/typing_extensions-4.16.0.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/python/typing_extensions"
+        },
+        {
+          "type": "website",
+          "url": "https://pypi.org/project/typing-extensions/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "app"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "Python package"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+        }
+      ]
+    },
+    {
+      "bom-ref": "pkg:apk/nginx/nginx@1.30.9-r1?arch=x86_64&distro=alpine-3.24.4",
+      "type": "library",
+      "name": "nginx",
+      "version": "1.30.9-r1",
+      "description": "High performance web server",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ],
+      "purl": "pkg:apk/nginx/nginx@1.30.9-r1?arch=x86_64&distro=alpine-3.24.4",
+      "externalReferences": [
+        {
+          "type": "source-distribution",
+          "url": "https://nginx.org/download/nginx-1.30.9.tar.gz"
+        },
+        {
+          "type": "distribution",
+          "url": "https://nginx.org/packages/alpine/v3.24/main/x86_64/nginx-1.30.9-r1.apk"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/nginx/nginx"
+        },
+        {
+          "type": "website",
+          "url": "https://nginx.org/"
+        }
+      ],
+      "properties": [
+        {
+          "name": "rmfready:image",
+          "value": "nginx"
+        },
+        {
+          "name": "rmfready:kind",
+          "value": "nginx.org package"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "rmfready@5.9.0",
+      "dependsOn": [
+        "pkg:apk/alpine/ca-certificates-bundle@20261020-r0?arch=x86_64&distro=alpine-3.25.1",
+        "pkg:apk/alpine/libpq@19.0-r1?arch=x86_64&distro=alpine-3.25.1",
+        "pkg:apk/alpine/openssh-client-default@10.6_p2-r0?arch=x86_64&distro=alpine-3.25.1",
+        "pkg:apk/alpine/openssl@3.5.10-r0?arch=x86_64&distro=alpine-3.25.1",
+        "pkg:apk/alpine/openssl@3.5.10-r0?arch=x86_64&distro=alpine-3.24.4",
+        "pkg:apk/alpine/zstd@1.6.0-r1?arch=x86_64&distro=alpine-3.25.1",
+        "pkg:npm/echarts@5.6.0",
+        "pkg:pypi/defusedxml@0.7.1",
+        "pkg:pypi/django@5.2.20",
+        "pkg:pypi/gunicorn@26.2.0",
+        "pkg:pypi/ldap3@2.9.1",
+        "pkg:pypi/openpyxl@3.1.5",
+        "pkg:pypi/psycopg@3.3.8",
+        "pkg:pypi/whitenoise@6.12.0",
+        "pkg:generic/postgresql@16.16?download_url=https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2",
+        "pkg:generic/python@3.12.16?download_url=https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz",
+        "alpine@3.25.1",
+        "alpine@3.24.4"
+      ]
+    }
+  ],
+  "serialNumber": "urn:uuid:0d5cf9bf-4f24-56ca-a6ab-278f862a970e"
+}

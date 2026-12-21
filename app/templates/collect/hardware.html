@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Hardware · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Hardware</h1>
+</div>
+  <div class="actions">{% if can_edit %}<a class="btn btn-primary" href="{% url 'collect' %}">{% icon "radar" %}Scans</a>{% endif %}
+    {% if total %}<a class="btn" href="?format=csv{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if secure %}&amp;secure={{ secure }}{% endif %}{% if platform %}&amp;platform={{ platform }}{% endif %}">{% icon "download" %}CSV</a>{% endif %}</div>
+</div>
+
+{% if not total %}
+<div class="card"><div class="empty">{% icon "cpu" %}<h3>No host has been scanned yet</h3><p>Hardware is read from the hosts themselves: make a scan under <a href="{% url 'collect' %}">Scans</a> and launch it.</p></div></div>
+{% else %}
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Machines</span><span class="tile-value">{{ total|intcomma }}</span><span class="tile-sub">{{ platforms.windows }} Windows · {{ platforms.linux }} Linux</span></div>
+  <a class="tile ok" href="?secure=on"><span class="tile-label">Secure Boot enabled</span><span class="tile-value">{{ by_secure.on|intcomma }}</span></a>
+  <a class="tile {% if by_secure.off %}alert{% endif %}" href="?secure=off"><span class="tile-label">Secure Boot disabled</span><span class="tile-value">{{ by_secure.off|intcomma }}</span><span class="tile-sub">UEFI firmware, switched off</span></a>
+  <a class="tile {% if by_secure.unsupported %}warn{% endif %}" href="?secure=unsupported"><span class="tile-label">Legacy BIOS boot</span><span class="tile-value">{{ by_secure.unsupported|intcomma }}</span><span class="tile-sub">Secure Boot is not possible</span></a>
+  <a class="tile" href="?secure=unknown"><span class="tile-label">Not reported</span><span class="tile-value">{{ by_secure.unknown|intcomma }}</span></a>
+</div>
+{% if assets_without %}<p class="muted small" style="margin-top: 8px">{{ assets_without }} asset{{ assets_without|pluralize }} on file {{ assets_without|pluralize:"has,have" }} not been scanned: {{ assets_without|pluralize:"its,their" }} hardware is not known.</p>{% endif %}
+
+{% if models %}<div class="card section"><div class="card-head"><h2>Models</h2></div>
+  <p>{% for m in models %}<span class="tag" title="{{ m.maker }}">{{ m.model }} <strong>{{ m.count }}</strong></span> {% endfor %}</p></div>{% endif %}
+
+<div class="card flush section">
+  <div class="card-head"><h2>Machines</h2><span class="sub">{{ shown|intcomma }} of {{ total|intcomma }}</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+      <select name="platform" data-autosubmit aria-label="Platform"><option value="">Windows and Linux</option><option value="windows"{% if platform == "windows" %} selected{% endif %}>Windows</option><option value="linux"{% if platform == "linux" %} selected{% endif %}>Linux</option></select>
+      <select name="secure" data-autosubmit aria-label="Secure Boot"><option value="">Any Secure Boot state</option>{% for value, label in secure_choices %}<option value="{{ value }}"{% if secure == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Name, model, maker, address…" aria-label="Find a machine"></div>
+      <button class="btn">{% icon "search" %}Find</button></form>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Name</th><th>Manufacturer</th><th>Model</th><th>Secure Boot</th><th>Firmware</th><th>Operating system</th><th>Read</th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <td class="title"><span class="primary"><a href="{% url 'collect_host' row.pk %}" title="Everything the scan read of this host">{{ row.shown_name }}</a></span><span class="sub mono">{{ row.fqdn|default:"" }}{% if row.fqdn and row.address %} · {% endif %}{{ row.address }}</span></td>
+      <td>{{ row.manufacturer|default:"" }}</td>
+      <td class="title"><span class="primary">{{ row.model|default:"" }}</span>{% if row.model_version or row.serial or row.chassis %}<span class="sub">{{ row.model_version }}{% if row.chassis %} · {{ row.chassis }}{% endif %}{% if row.serial %} · S/N {{ row.serial }}{% endif %}</span>{% endif %}{% if row.hardware_id %}<span class="sub mono" title="Hardware ID">{{ row.hardware_id }}</span>{% endif %}</td>
+      <td><span class="badge tone-{{ row.secure_boot_tone }}">{{ row.get_secure_boot_display }}</span></td>
+      <td class="small">{% if row.firmware == "uefi" %}UEFI{% elif row.firmware == "bios" %}Legacy BIOS{% endif %}{% if row.bios_version %}<span class="sub">{{ row.bios_vendor }} {{ row.bios_version }}{% if row.bios_date %} · {{ row.bios_date }}{% endif %}</span>{% endif %}</td>
+      <td class="small">{{ row.os_name }} {{ row.os_version }}{% if row.os_build %}<span class="sub">build {{ row.os_build }}{% if row.arch %} · {{ row.arch }}{% endif %}</span>{% endif %}</td>
+      <td class="small nowrap">{{ row.collected_at|date:"j M Y" }}<span class="sub">{% if row.source == "ssh" %}over SSH{% else %}over SMB{% endif %}{% if row.software_count %} · {{ row.software_count }} titles{% endif %}</span></td>
+    </tr>{% empty %}<tr><td colspan="7"><div class="empty"><p>No machine matches.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+{% if security_read %}<p class="muted small section">The security settings a scan read of {{ security_read }} of these machines (disk encryption, the firmware and GRUB passwords, the ePO agent, time, log forwarding, the firewall) are under <a href="{% url 'hardware_security' %}">Security settings</a>.</p>{% endif %}
+{% endif %}
+{% endblock %}

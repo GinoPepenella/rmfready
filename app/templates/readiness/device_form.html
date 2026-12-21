@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{% if asset %}{{ asset.hostname }}{% else %}New network device{% endif %} · System verification{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'verification' %}">Versions</a> /</div>
+  <h1>{% if asset %}{{ asset.hostname }}{% else %}New network device{% endif %}</h1>
+</div></div>
+<div class="card" style="max-width: 900px">
+  <form method="post" autocomplete="off">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid">{% include "partials/form_fields.html" with wide_fields="raw note" %}</div>
+    <div class="form-actions"><button class="btn btn-primary">Save</button><a class="btn btn-ghost" href="{% url 'verification' %}#devices">Cancel</a></div>
+  </form>
+  {% if device.verified_at %}<p class="card-foot">Last described {{ device.verified_at|date:"j M Y H:i" }}{% if device.verified_by %} by {{ device.verified_by }}{% endif %} ({{ device.get_source_display|lower }}).</p>{% endif %}
+</div>
+{% endblock %}

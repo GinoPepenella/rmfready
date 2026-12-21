@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load viz humanize charts %}
+{% block title %}ConMon · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Continuous monitoring</h1></div>
+</div>
+
+{% if not any_feed %}
+<div class="card"><div class="empty">{% icon "radar" %}<h3>Not connected</h3>
+  <ol class="steps-inline"><li><strong>Connect</strong> to Splunk</li><li><strong>Match</strong> systems to programs</li><li><strong>Sync</strong> controls, logs and alerts</li></ol>
+  {% if is_admin %}<p><a class="btn btn-primary" href="{% url 'conmon_setup' %}">{% icon "plug" %}Connect to Splunk</a></p>{% else %}<p class="muted">An administrator sets up the connection.</p>{% endif %}
+</div></div>
+{% else %}
+
+{% if failing %}<div class="notice tone-critical">{% icon "octagon-alert" %}<div><p><strong>{{ failing|length }} feed{{ failing|length|pluralize }} could not be read the last time.</strong> What is shown from {{ failing|length|pluralize:"it,them" }} is as it was read before.</p>
+  <ul class="reasons">{% for feed in failing|slice:":4" %}<li><strong>{{ feed.name }}</strong>: {{ feed.last_message|truncatechars:220 }}</li>{% endfor %}</ul></div></div>{% endif %}
+
+<div class="kpi-row">
+  <a class="tile" href="{% url 'conmon_qmulos' %}"><span class="tile-label">{% icon "shield-check" %}Controls in Q-Compliance</span><span class="tile-value">{% if controls.has_readings %}{{ controls.read|intcomma }}{% else %}–{% endif %}</span><span class="tile-sub">{% if controls.has_readings %}{% if profile %}of “{{ profile.name }}”{% else %}read for {{ system.acronym }}{% endif %}{% else %}no control status has been read{% endif %}</span></a>
+  <a class="tile {% if controls.differ %}warn{% elif controls.has_readings %}ok{% endif %}" href="{% url 'conmon_qmulos' %}?show=differ#answers"><span class="tile-label">{% icon "scale" %}Different{% info "Controls where Q-Compliance says one thing and the evidence here another." %}</span><span class="tile-value">{% if controls.has_readings %}{{ controls.differ|intcomma }}{% else %}–{% endif %}</span></a>
+  <a class="tile {% if not logs.has_readings or not logs.assets %}{% elif logs.complete == logs.assets %}ok{% elif logs.none %}alert{% else %}warn{% endif %}" href="{% url 'conmon_splunk' %}#logs"><span class="tile-label">{% icon "activity" %}Assets fully logged</span><span class="tile-value">{% if logs.has_readings and logs.assets %}{{ logs.complete|intcomma }}<span class="unit">of {{ logs.assets|intcomma }}</span>{% else %}–{% endif %}</span><span class="tile-sub">{% if logs.has_readings and logs.assets %}{{ logs.none }} send nothing · {{ logs.partial }} send some{% elif logs.has_readings %}no assets on file yet{% else %}not read yet{% endif %}</span></a>
+  <a class="tile {% if alerts_open %}warn{% endif %}" href="{% url 'conmon_qmulos' %}#review"><span class="tile-label">{% icon "siren" %}For review{% info "Events Q-Audit counted in the last 7 days, for the ISSO's review." %}</span><span class="tile-value">{{ isso_total|intcomma }}</span><span class="tile-sub">7 days · {{ alerts_open|intcomma }} alert{{ alerts_open|pluralize }} not acknowledged</span></a>
+  <div class="tile"><span class="tile-label">{% icon "clock" %}Last sync</span><span class="tile-value tile-when">{{ read_ago.0 }}</span><span class="tile-sub">{{ read_ago.1 }}{{ feeds|length }} feed{{ feeds|length|pluralize }}</span></div>
+</div>
+
+
+{% if trend %}<div class="card section"><div class="card-head"><h2>Trend</h2></div>{% echart trend 220 "Continuous monitoring over time" %}</div>{% endif %}
+
+<div class="card flush section" id="feeds">
+  <div class="card-head"><h2>Feeds</h2></div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Feed</th><th>Type</th><th>Source</th><th>Last sync</th><th class="num">Rows</th><th></th></tr></thead>
+    <tbody>{% for feed in feeds %}<tr>
+      <td class="title"><a class="primary" href="{% url 'conmon_dataset' feed.pk %}">{{ feed.name }}</a>{% if feed.last_status == "failed" %}<span class="sub tone-critical-ink">{{ feed.last_message|truncatechars:140 }}</span>{% endif %}</td>
+      <td class="nowrap">{{ feed.get_role_display }}</td>
+      <td class="nowrap small">{% if feed.connection %}{{ feed.connection.name }}{% else %}exported files{% endif %}</td>
+      <td class="nowrap small">{% if feed.last_run_at %}{% if feed.last_status == "failed" %}<span class="badge tone-critical">Failed</span>{% endif %} {{ feed.last_run_at|date:"j M H:i" }}{% else %}<span class="faint">not yet</span>{% endif %}<span class="sub">{{ feed.schedule_label }}</span></td>
+      <td class="num">{{ feed.last_rows|intcomma }}</td>
+      <td class="right nowrap">{% if can_edit and feed.connection %}<form class="inline-form" method="post" action="{% url 'conmon_feed_run' feed.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'conmon' %}#feeds"><button class="btn btn-sm" data-busy="Reading…">{% icon "refresh" %}Sync now</button></form>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% load viz %}{# The rows of one kind (core/search/kinds.py): what it is, its program, and the kind's own columns. #}
+<div class="table-wrap"><table class="table as-table">
+  <thead><tr><th>{{ kind.label }}</th>{% if kind.per_program %}<th>Program</th>{% endif %}{% for column in kind.columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for row in rows %}<tr>
+    <td class="as-what">{% if row.badge %}<span class="badge {{ row.badge.cls }}">{{ row.badge.text }}</span> {% endif %}<a class="primary" href="{{ row.url }}">{{ row.title }}</a>{% if row.sub %}<span class="sub">{{ row.sub }}</span>{% endif %}</td>
+    {% if kind.per_program %}<td class="nowrap as-prog" data-label="Program">{{ row.program }}</td>{% endif %}
+    {% for cell in row.cells %}{% with column=kind.columns|index:forloop.counter0 %}<td data-label="{{ column }}"{% if column in kind.nowrap %} class="nowrap"{% endif %}>{{ cell }}</td>{% endwith %}{% endfor %}
+  </tr>{% endfor %}</tbody>
+</table></div>

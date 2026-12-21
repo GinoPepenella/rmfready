@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Delete {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'portfolio' %}">All programs</a> / <a href="{% url 'system_edit' system.pk %}">{{ system.acronym }}</a> /</div><h1>Delete {{ system.acronym }}?</h1></div></div>
+<div class="card" style="max-width: 720px">
+  <p>This removes <strong>{{ system.name }}</strong> and everything uploaded to it:</p>
+  <dl class="kv">
+    <dt>Assets</dt><dd>{{ counts.assets|intcomma }}</dd>
+    <dt>STIG checklists</dt><dd>{{ counts.checklists|intcomma }}</dd>
+    <dt>Scans</dt><dd>{{ counts.scans|intcomma }}</dd>
+    <dt>POA&amp;M items</dt><dd>{{ counts.poam|intcomma }}</dd>
+    <dt>Capabilities applied</dt><dd>{{ counts.capabilities|intcomma }}</dd>
+  </dl>
+  <div class="notice tone-accent" style="margin-top: 14px">{% icon "undo" %}<div><p>The ATO is saved to the undo history first, so <strong>Undo</strong> brings it back exactly as it is now.</p></div></div>
+  <form method="post" class="form-actions">{% csrf_token %}
+    <button class="btn btn-danger" data-busy="Deleting…">{% icon "trash" %}Delete {{ system.acronym }}</button>
+    <a class="btn btn-ghost" href="{% url 'system_edit' system.pk %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

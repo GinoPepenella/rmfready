@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Risk requests · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Risk requests</h1>
+</div>
+  <div class="actions no-print">
+    {% if rows %}<a class="btn" href="{% url 'risk_pool_export' %}" title="One line per rule (SV), with the hosts it is open on">{% icon "download" %}CSV by rule</a>
+    <a class="btn" href="{% url 'risk_pool_export' %}?layout=hosts" title="One line per host and rule (SV)">{% icon "download" %}CSV by host</a>
+    <a class="btn" href="{% url 'risk_pool_export' %}?format=xlsx" title="A cover sheet to sign, the rules, and the same host by host">{% icon "file-spreadsheet" %}Excel</a>{% endif %}
+    <a class="btn" href="{% url 'remediate' %}">{% icon "plus" %}Add rules</a>
+  </div>
+</div>
+
+
+{% if not rows %}
+<div class="card section"><div class="empty">{% icon "list-checks" %}<h3>Nothing is waiting for a decision</h3>
+  <p>On the <a href="{% url 'remediate' %}">Remediate</a> page or a rule's own page: <strong>Risk accept</strong>, then <strong>Request approval</strong>.</p></div></div>
+{% else %}
+<div class="kpi-row section">
+  <div class="tile"><span class="tile-label">Rules</span><span class="tile-value">{{ totals.rules }}</span><span class="tile-sub">{{ totals.stigs }} STIG{{ totals.stigs|pluralize }}</span></div>
+  <div class="tile {% if totals.cat1 %}alert{% endif %}"><span class="tile-label">CAT I</span><span class="tile-value">{{ totals.cat1 }}</span><span class="tile-sub">the ones a decision is asked about first</span></div>
+  <div class="tile"><span class="tile-label">Open findings</span><span class="tile-value">{{ totals.findings|intcomma }}</span><span class="tile-sub">on {{ totals.hosts }} host{{ totals.hosts|pluralize }}</span></div>
+  <div class="tile {% if totals.noted < totals.rules %}warn{% else %}ok{% endif %}"><span class="tile-label">Justified{% info "Rules with a justification written for the request." %}</span><span class="tile-value">{{ totals.noted }}<span class="unit">of {{ totals.rules }}</span></span><span class="tile-sub">what the request says per rule</span></div>
+</div>
+
+<form method="post" class="card flush section">{% csrf_token %}<input type="hidden" name="action" value="save">
+  <div class="card-head"><h2>Rules</h2></div>
+  <div class="table-wrap"><table class="table pick-table pool-table">
+    <thead><tr><th>CAT</th><th>Rule</th><th>Requirement</th><th class="num">Hosts</th><th>Justification{% info "The justification and the mitigation the request proposes for the rule." %}</th><th class="pick">Take out</th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr>
+        <td class="nowrap">{% cat_badge r.cat %}</td>
+        <td class="nowrap"><a class="primary mono" href="{% url 'stig_rule' r.rule.pk %}">{{ r.rule.ref }}</a><span class="sub mono">{{ r.rule.vuln_num }}</span><span class="sub mono" title="Rule ID">{{ r.rule.sv_id }}</span></td>
+        <td class="title">{{ r.rule.title|truncatechars:170 }}<span class="sub">{{ r.benchmark.short_title }}{% if r.controls %} · {{ r.controls|slice:":6"|join:", " }}{% if r.controls|length > 6 %}…{% endif %}{% endif %}</span>
+          {% if r.accepted and not r.findings %}<span class="sub">{% if r.documented >= r.accepted %}<span class="badge tone-muted" title="Every finding of it is listed by an ongoing POA&amp;M item: not counted, and not risk accepted">already on the POA&amp;M</span>{% else %}<span class="badge tone-accent">already risk accepted{% if r.documented %} or on the POA&amp;M{% endif %}</span>{% endif %}</span>{% elif not r.findings %}<span class="sub"><span class="badge tone-good">nothing open now</span></span>{% endif %}</td>
+        <td class="num nowrap">{{ r.hosts|length }}<span class="sub" title="{{ r.hosts|join:', ' }}">{{ r.findings }} finding{{ r.findings|pluralize }}</span>
+          {% if r.hosts %}<details class="fold host-fold"><summary>hosts</summary><div class="small">{{ r.hosts|join:", " }}</div></details>{% endif %}</td>
+        <td><textarea name="note-{{ r.item.pk }}" rows="2" aria-label="Justification for {{ r.rule.ref }}" placeholder="Why the risk is acceptable for this rule, and what mitigates it"{% if not can_edit %} disabled{% endif %}>{{ r.item.note }}</textarea></td>
+        <td class="pick"><input type="checkbox" name="remove" value="{{ r.item.pk }}" aria-label="Take {{ r.rule.ref }} off the list"{% if not can_edit %} disabled{% endif %}></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if can_edit %}<div class="pick-actions no-print"><button class="btn btn-primary">{% icon "check" %}Save</button>
+    <span class="help">Saves the justifications and takes out the rules selected on the right. Export the request after saving.</span></div>{% endif %}
+</form>
+
+{% if can_edit %}
+<form method="post" class="card section" id="commit" data-confirm="Record the risk acceptance for all {{ totals.rules }} rule(s) on the list?">{% csrf_token %}<input type="hidden" name="action" value="commit">
+  <div class="card-head"><h2>Commit</h2></div>
+  <p class="muted">This records one risk acceptance that names all {{ totals.rules }} rule{{ totals.rules|pluralize }} above. The {{ totals.findings|intcomma }} finding{{ totals.findings|pluralize }} they have open on the checklists of {{ system.acronym }} stop counting as open, and so do the findings of these rules on every checklist uploaded afterwards, until the acceptance expires or is removed. The pool is then empty. It can be undone from the history.</p>
+  <div class="form-grid">
+    <div class="field wide"><label for="pool-title">What was accepted</label><input type="text" id="pool-title" name="title" maxlength="200" value="{{ default_title }}" required></div>
+    <div class="field"><label for="pool-approved-by">Accepted by</label><input type="text" id="pool-approved-by" name="approved_by" maxlength="200" placeholder="J. Smith, Authorizing Official" required></div>
+    <div class="field"><label for="pool-reference">Recorded in</label><input type="text" id="pool-reference" name="reference" maxlength="200" placeholder="AO memo 2026-014, eMASS artifact"></div>
+    <div class="field"><label for="pool-approved-on">Accepted on</label>{{ accepted_on }}</div>
+    <div class="field"><label for="pool-expires-on">Expires</label>{{ expires_on }}<span class="help">Last day it is in effect. Empty: until it is removed.</span></div>
+    <div class="field wide"><label for="pool-justification">Justification</label><textarea id="pool-justification" name="justification" rows="3" placeholder="Why the risk is acceptable for these rules as a whole, as the decision states it. The justification written beside each rule is added below it." required></textarea></div>
+  </div>
+  <div class="form-actions"><button class="btn btn-primary">{% icon "scale" %}Risk accept</button></div>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

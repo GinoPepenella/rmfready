@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ benchmark.short_title }} · STIG library{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'stigs' %}">STIG posture</a> / <a href="{% url 'stig_library' %}">STIG library</a> /</div>
+    <h1>{{ benchmark.short_title }}</h1>
+    <p class="lede">{% if benchmark.is_disa %}<span class="badge tone-muted">DISA</span>{% else %}<span class="badge tone-accent">{{ benchmark.origin_label }}</span>{% endif %}
+      {{ benchmark.title }}{% if benchmark.latest_label %} · newest release seen {{ benchmark.latest_label }}{% endif %}{% if benchmark.latest_release_info %} ({{ benchmark.latest_release_info }}){% endif %}</p></div>
+  <div class="actions no-print">
+    <a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>
+    {% if can_edit and row.mapped %}<a class="btn" href="{% url 'capability_import' %}?benchmark={{ benchmark.pk }}">{% icon "network" %}Use as capability</a>{% endif %}
+    {% if can_edit %}<form class="inline-form" method="post">{% csrf_token %}
+      {% if included %}<button class="btn" name="action" value="exclude" data-confirm="Take {{ benchmark.short_title }} out of the metrics of {{ system.acronym }}? Its checklists stay on file and count in nothing.">{% icon "circle-slash" %}Exclude from metrics</button>
+      {% else %}<button class="btn btn-primary" name="action" value="include">{% icon "check" %}Include in metrics</button>{% endif %}</form>{% endif %}
+  </div>
+</div>
+{% if not included %}<div class="notice tone-warning">{% icon "circle-slash" %}<div><p><strong>Not counted for {{ system.acronym }}.</strong> This STIG has been taken out of the metrics: its {{ row.here }} checklist{{ row.here|pluralize }} stay{{ row.here|pluralize:"s," }} on file, and count{{ row.here|pluralize:"s," }} in nothing (not in STIG compliance, not against a control, not in the CAT I figures).</p></div></div>{% endif %}
+
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Rules</span><span class="tile-value">{{ row.rules|intcomma }}</span><span class="tile-sub">every release seen</span></div>
+  <a class="tile {% if row.unmapped %}warn{% else %}ok{% endif %}" href="?show={% if row.unmapped %}unmapped{% endif %}"><span class="tile-label">Mapped{% info "Rules that cite a CCI." %}</span><span class="tile-value">{% if row.mapped_pct is None %}–{% else %}{{ row.mapped_pct|pct:0 }}{% endif %}</span><span class="tile-sub">{{ row.mapped|intcomma }} of {{ row.rules|intcomma }}{% if row.unmapped %} · {{ row.unmapped }} cite none{% endif %}</span></a>
+  <a class="tile" href="?show=derived"><span class="tile-label">Derived{% info "Rules the benchmark gives no CCI for, mapped through the DISA SRG requirement or the control the rule names." %}</span><span class="tile-value">{{ row.derived|intcomma }}</span></a>
+  <div class="tile"><span class="tile-label">Controls reached</span><span class="tile-value">{{ control_count|intcomma }}</span><span class="tile-sub">SP 800-53 Rev {{ system.revision }}{% if families %} · {% for family, n in families|slice:":5" %}{{ family }} {{ n }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</span></div>
+  <div class="tile"><span class="tile-label">Checklists</span><span class="tile-value">{{ row.here }}</span><span class="tile-sub">in {{ system.acronym }} · {{ row.everywhere }} in all ATOs</span></div>
+</div>
+
+<div class="grid cols-2-1">
+  <div class="card">
+    <div class="card-head"><h2>Reading{% info "How the results of its rules are read against the controls." %}</h2></div>
+    <p>A result of one of these rules speaks to the controls in the right-hand column, through the CCIs the rule carries (DISA's CCI list, read against NIST SP 800-53 Revision {{ system.revision }} for {{ system.acronym }}). {% if not benchmark.is_disa %}This is not a DISA benchmark: it is read in exactly the same way, from the CCIs its own file cites.{% endif %}</p>
+    {% if row.derived %}<p class="muted">{{ row.derived }} rule{{ row.derived|pluralize }} {{ row.derived|pluralize:"is,are" }} given no CCI by the benchmark. {{ row.derived|pluralize:"It was,They were" }} mapped through the DISA SRG requirement or the control the rule names; the list marks {{ row.derived|pluralize:"it,them" }}.</p>{% endif %}
+    {% if row.unmapped %}<p class="notice tone-warning">{% icon "info" %}<span>{{ row.unmapped }} rule{{ row.unmapped|pluralize }} cite{{ row.unmapped|pluralize:"s," }} no CCI, SRG requirement or control. {{ row.unmapped|pluralize:"Its,Their" }} results count toward STIG compliance but cannot be read against a control. <a href="?show=unmapped">Which</a></span></p>{% endif %}
+    <dl class="kv" style="margin-top: 12px">
+      <dt>Identifier</dt><dd class="mono">{{ benchmark.stig_id }}</dd>
+      {% if benchmark.publisher %}<dt>Publisher, as the file says</dt><dd>{{ benchmark.publisher }}</dd>{% endif %}
+    </dl>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Checklists</h2></div>
+    {% if checklists %}<p>In {{ system.acronym }}: {% for c in checklists %}<a class="tag" href="{% url 'asset_detail' c.asset_id %}">{{ c.asset.hostname }}</a> {% endfor %}</p>{% endif %}
+  </div>
+</div>
+
+<div class="card flush section" id="rules">
+  <div class="card-head"><h2>Rules</h2><span class="sub">{{ page.paginator.count|intcomma }} rule{{ page.paginator.count|pluralize }}</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    <select name="show" data-autosubmit aria-label="Mapping"><option value="">Every rule</option><option value="unmapped"{% if show == "unmapped" %} selected{% endif %}>Without a CCI</option><option value="derived"{% if show == "derived" %} selected{% endif %}>Derived</option></select>
+    <select name="cat" data-autosubmit aria-label="Category"><option value="">Any category</option><option value="1"{% if cat == "1" %} selected{% endif %}>CAT I</option><option value="2"{% if cat == "2" %} selected{% endif %}>CAT II</option><option value="3"{% if cat == "3" %} selected{% endif %}>CAT III</option></select>
+    <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Rule, Vuln ID, SRG requirement or title…" aria-label="Search rules"></div>
+    <button class="btn">{% icon "search" %}Search</button>
+  </form>
+  {% include "partials/pager.html" with at="top" anchor="rules" %}
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Rule</th><th>CAT</th><th>Requirement</th><th>CCIs</th><th>Controls <span class="faint">Rev {{ system.revision }}</span></th></tr></thead>
+    <tbody>{% for r in page %}<tr>
+      <td class="nowrap"><a class="primary mono" href="{% url 'stig_rule' r.pk %}">{{ r.ref }}</a><span class="sub">{{ r.vuln_num }}</span></td>
+      <td class="nowrap">{% cat_badge r.severity %}</td>
+      <td class="title">{{ r.title|truncatechars:150 }}{% if r.retired %} <span class="badge tone-muted" title="The newest release of this benchmark on file no longer has this rule. It stays here because older checklists still report on it.">not in the newest release</span>{% endif %}{% if r.group_title %}<span class="sub mono">{{ r.group_title|truncatechars:60 }}</span>{% endif %}</td>
+      <td class="small">{% if r.ccis %}<span class="mono">{{ r.ccis|join:", " }}</span>{% if r.cci_source %}<span class="sub"><span class="badge tone-accent">{{ source_label|dict_get:r.cci_source }}</span></span>{% endif %}{% else %}<span class="badge tone-warning">none</span>{% endif %}</td>
+      <td>{% for c in r.controls %}<a class="tag" href="{% url 'control_detail' c %}">{{ c }}</a> {% empty %}<span class="zero">–</span>{% endfor %}</td>
+    </tr>{% empty %}<tr><td colspan="5" class="muted">No rule{% if show or cat or q %} matches{% endif %}.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="rules" %}
+</div>
+{% endblock %}

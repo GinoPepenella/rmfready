@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% load viz humanize charts %}
+{% block title %}Controls · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    
+    <h1>Controls</h1>
+  </div>
+  <div class="actions no-print">
+    <a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>
+  </div>
+</div>
+
+<div class="kpi-row">
+  <a class="tile" href="{% url 'control_set' %}"><span class="tile-label">Control set</span><span class="tile-value">{{ summary.total|intcomma }}</span><span class="tile-sub">{{ system.baseline_label }}</span></a>
+  <a class="tile ok" href="?status=satisfied"><span class="tile-label">Satisfied</span><span class="tile-value">{{ summary.satisfied|intcomma }}</span><span class="tile-sub">{% if summary.satisfied_pct is not None %}{{ summary.satisfied_pct|pct:0 }} of those with evidence{% endif %}</span></a>
+  <a class="tile partial" href="?status=partial#list"><span class="tile-label">Partial{% if summary.by_monitoring %}{% info "Partially satisfied: answered in part, by a capability or in the monitoring platform." %}{% else %}{% info "Partially satisfied: open on the hosts, and a capability answers the same requirement." %}{% endif %}</span><span class="tile-value">{{ summary.partial|intcomma }}</span></a>
+  <a class="tile {% if summary.poam %}warn{% endif %}" href="?status=poam"><span class="tile-label">On POA&amp;M{% info "Open, with a plan on the POA&M." %}</span><span class="tile-value">{{ summary.poam|intcomma }}</span></a>
+  <a class="tile {% if summary.open %}alert{% else %}ok{% endif %}" href="?status=open"><span class="tile-label">Not satisfied{% info "Open findings, and no POA&M item names the control." %}</span><span class="tile-value">{{ summary.open|intcomma }}</span></a>
+  {% if summary.accepted %}<a class="tile" href="?status=accepted#list">{% if summary.documented_controls %}<span class="tile-label">Accepted{% info "Nothing open: the findings are risk accepted or on the POA&M." %}</span><span class="tile-value">{{ summary.accepted|intcomma }}</span><span class="tile-sub">{{ summary.risk_accepted_controls|default:0 }} risk accepted · {{ summary.documented_controls }} on the POA&amp;M</span>{% else %}<span class="tile-label">Risk accepted{% info "Nothing open: a weakness is risk accepted." %}</span><span class="tile-value">{{ summary.accepted|intcomma }}</span>{% endif %}</a>{% endif %}
+  <a class="tile" href="?status=none"><span class="tile-label">No evidence{% info "Nothing on file speaks to them yet." %}</span><span class="tile-value">{{ summary.none|intcomma }}</span></a>
+  <div class="tile"><span class="tile-label">Coverage{% info "Controls with evidence, of the applicable controls." %}</span><span class="tile-value">{% if summary.coverage_pct is None %}–{% else %}{{ summary.coverage_pct|pct:0 }}{% endif %}</span><span class="tile-sub">{{ summary.evidenced }} of {{ summary.applicable }} controls</span></div>
+</div>
+
+{% if baseline_note %}<div class="notice tone-accent section">{% icon "info" %}<div><p><strong>Rev {{ system.revision }} · {{ system.baseline_short }}.</strong> {{ baseline_note }} <a href="{% url 'control_set' %}">Control set</a></p></div></div>{% endif %}
+
+<div class="card section">
+  <div class="card-head"><h2>Control wall</h2></div>
+  <div class="wall-legend legend">
+    <span class="key s-good-strong"><span class="swatch"></span><b>S</b> <b>C</b> <b>B</b>{% if summary.by_monitoring %} <b>{% if summary.monitoring_product|slice:":1"|upper == "Q" %}Q{% else %}M{% endif %}</b>{% endif %} Satisfied{% if summary.by_monitoring %}{% info "S: by STIG results. C: by a capability. B: by both. Q or M: as the monitoring platform has it." %}{% else %}{% info "S: by STIG results. C: by a capability. B: by both." %}{% endif %}</span>
+    <span class="key s-good-soft"><span class="swatch"></span><b>½</b> Partial{% if summary.by_monitoring %}{% info "Open on the hosts, and a capability answers the same requirement; or partially compliant in the monitoring platform." %}{% else %}{% info "Open on the hosts, and a capability answers the same requirement." %}{% endif %}</span>
+    <span class="key s-accent"><span class="swatch"></span><b>A</b> Risk accepted</span>
+    <span class="key s-warning"><span class="swatch"></span><b>P</b> On POA&amp;M</span>
+    <span class="key s-critical"><span class="swatch"></span><b>!</b> Not satisfied</span>
+    <span class="key s-muted"><span class="swatch"></span>No evidence</span>
+  </div>
+  <div class="wall" role="list">
+    {% for row in families %}
+    <div class="wall-row" role="listitem">
+      <a class="wall-family" href="?family={{ row.family }}" title="{{ row.name }}"><b>{{ row.family }}</b><span>{{ row.name }}</span><small>{{ row.satisfied }} of {{ row.total }} satisfied</small></a>
+      <div class="wall-tiles">
+        {% for c in row.controls %}<a class="wall-tile st-{{ c.status }}" href="{% url 'control_detail' c.control_id %}" data-tip-title="{{ c.control_id }} {{ c.title }}" data-tip="{{ c.label }}{% if c.by_monitoring %} as {{ c.monitoring_product }} has it{% elif c.source_label %} by {{ c.source_label|lower }}{% endif %}{% if c.open_total %}&#10;{{ c.open_total }} open finding{{ c.open_total|pluralize }}{% endif %}{% if c.offset %}&#10;{{ c.offset }} open finding{{ c.offset|pluralize }} a capability takes precedence over{% endif %}{% if c.accepted %}&#10;{{ c.accepted }} risk accepted{% endif %}{% if c.capabilities %}&#10;{{ c.capabilities|join:', ' }}{% endif %}" aria-label="{{ c.control_id }}: {{ c.label }}"><span class="wt-id">{{ c.control_id|cut:row.family|cut:"-" }}</span>{% if c.glyph %}<span class="wt-glyph">{{ c.glyph }}</span>{% endif %}</a>{% endfor %}
+      </div>
+    </div>
+    {% empty %}<div class="empty compact"><p>The control set is empty. <a href="{% url 'control_set' %}">Choose a control set</a>.</p></div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid cols-2-1">
+  <div class="card"><div class="card-head"><h2>Status by family</h2><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% echart spec 280 "Control status by family" %}</div>
+  <div class="card">
+    <div class="card-head"><h2>Satisfied by{% info "What the satisfied controls rest on: STIG results, a capability, or both." %}</h2></div>
+    {% segbar source_segments tall=True %}
+    <div class="legend">{% for s in source_segments %}<span class="key s-{{ s.tone }}"><span class="swatch"></span>{{ s.label }} <span class="val">{{ s.value|intcomma }}</span></span>{% endfor %}</div>
+    <dl class="kv" style="margin-top: 16px">
+      <dt>Capability takes precedence</dt><dd>{{ held_findings|intcomma }} open host finding{{ held_findings|pluralize }} {{ held_findings|pluralize:"is,are" }} on a requirement an applied capability answers{% if summary.partial %}: {{ summary.partial }} control{{ summary.partial|pluralize }} {{ summary.partial|pluralize:"is,are" }} partially satisfied (<a href="?status=partial#list">which</a>){% endif %}</dd>
+      {% if summary.accepted_findings %}<dt>{% if summary.documented_controls %}Accepted or on POA&amp;M{% else %}Risk accepted{% endif %}</dt><dd>{{ summary.accepted_findings|intcomma }} finding{{ summary.accepted_findings|pluralize }} on these controls {{ summary.accepted_findings|pluralize:"is,are" }} under a <a href="{% url 'risk' %}">risk acceptance</a> and not counted as open</dd>{% endif %}
+      <dt>Checks without a CCI</dt><dd>{{ summary.unmapped_checks|intcomma }}{% if summary.unmapped_checks %} (<a href="{% url 'stig_findings' %}?unmapped=1&amp;status=all">list</a>): counted in STIG compliance, not readable against a control{% endif %}</dd>
+      <dt>Outside the set</dt><dd>{{ outside_count }} control{{ outside_count|pluralize }} with evidence that {{ outside_count|pluralize:"is,are" }} not in the control set</dd>
+      {% if derived_refs %}<dt>Across revisions</dt><dd>{{ derived_refs|intcomma }} check result{{ derived_refs|pluralize }} cite a CCI that DISA places only in another revision of SP 800-53; they are read by control number.</dd>{% endif %}
+    </dl>
+  </div>
+</div>
+
+<div class="card flush section" id="list">
+  <div class="card-head"><h2>Controls</h2><span class="sub">{{ shown }} shown</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    <select name="status" data-autosubmit aria-label="Status"><option value="">Any status</option>{% for value, text in status_choices %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+    <select name="family" data-autosubmit aria-label="Family"><option value="">Any family</option>{% for row in families %}<option value="{{ row.family }}"{% if family == row.family %} selected{% endif %}>{{ row.family }} {{ row.name }}</option>{% endfor %}</select>
+    <select name="source" data-autosubmit aria-label="Satisfied by"><option value="">Any source</option>
+      <option value="stig"{% if source == "stig" %} selected{% endif %}>STIG only</option><option value="capability"{% if source == "capability" %} selected{% endif %}>Capability only</option>
+      <option value="both"{% if source == "both" %} selected{% endif %}>Both</option><option value="offset"{% if source == "offset" %} selected{% endif %}>Covered findings</option></select>
+    <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Control, title or capability…" aria-label="Search controls"></div>
+    <button class="btn">{% icon "search" %}Search</button>
+    {% if filtered %}<a class="btn btn-ghost" href="{% url 'controls' %}#list">Clear</a>{% endif %}
+  </form>
+  {% include "partials/pager.html" with at="top" anchor="list" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Control</th><th>Status</th>{% if overlay %}<th>Qmulos{% info "What the monitoring platform holds for the control, laid over the list. It is the status of a control nothing on file speaks to." %}</th>{% endif %}<th>Answered by</th><th class="num">CCIs{% info "CCIs of the control with evidence, of all its CCIs." %}</th><th class="num">Passing</th><th>Open <span class="faint">I / II / III</span></th><th>POA&amp;M</th></tr></thead>
+    <tbody>{% for c in page %}
+      <tr>
+        <td class="title"><a class="primary" href="{% url 'control_detail' c.control_id %}">{{ c.control_id }}</a> {{ c.title }}</td>
+        <td class="nowrap">{% control_badge c.status %}</td>
+        {% if overlay %}<td class="nowrap">{% with o=overlay|dict_get:c.control_id %}{% if o %}<a class="badge tone-{{ o.tone }}" href="{% url 'control_detail' c.control_id %}#qmulos" title="{{ o.product }}{% if o.raw %}: “{{ o.raw }}”{% endif %}">{{ o.label }}</a>{% else %}<span class="zero">–</span>{% endif %}{% endwith %}</td>{% endif %}
+        <td>{% if c.by_monitoring %}<span class="tag cap" title="Its status is the one {{ c.monitoring_product }} gives it">{{ c.monitoring_product }}</span> {% endif %}{% if c.by_stig %}<span class="tag">STIG results</span> {% endif %}{% for name in c.capabilities %}<span class="tag cap">{{ name }}</span> {% endfor %}{% if c.offset %}<span class="sub">{{ c.offset }} open finding{{ c.offset|pluralize }} answered by a capability</span>{% endif %}{% if c.accepted %}<span class="sub">{{ c.accepted }} finding{{ c.accepted|pluralize }} risk accepted</span>{% endif %}</td>
+        <td class="num">{{ c.ccis_evidenced }} <span class="faint">of {{ c.ccis_total }}</span></td>
+        <td class="num">{{ c.passing|zero_dash }}</td>
+        <td class="nowrap">{% if c.open_total %}{% if c.open|dict_get:1 %}<span class="badge cat1">{{ c.open|dict_get:1 }}</span>{% else %}0{% endif %} <span class="faint">/</span> {{ c.open|dict_get:2 }} <span class="faint">/</span> {{ c.open|dict_get:3 }}{% else %}<span class="zero">–</span>{% endif %}</td>
+        <td class="nowrap">{% if c.poam %}{{ c.poam|length }} item{{ c.poam|length|pluralize }}{% if c.poam_accepted %}<span class="sub">risk accepted</span>{% endif %}{% else %}<span class="zero">–</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="8"><div class="empty">{% icon "shield" %}<h3>No control matches</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="list" %}
+</div>
+
+{% if outside %}
+<div class="card section">
+  <div class="card-head"><h2>Outside the set{% info "Controls with evidence that are not in the control set." %}</h2><span class="sub">{{ outside_count }} control{{ outside_count|pluralize }} · not in {{ system.baseline_label }}</span></div>
+  <p class="muted">Not counted in the score. If the ATO is expected to answer them, add them through the <a href="{% url 'control_set' %}">control set</a>.</p>
+  <div class="tag-cloud">{% for c in outside %}<a class="tag st-{{ c.status }}" href="{% url 'control_detail' c.control_id %}" title="{{ c.title }}: {{ c.label }}">{{ c.control_id }}</a> {% endfor %}{% if outside_count > outside|length %}<span class="faint">and {{ outside_count|add:"-60" }} more</span>{% endif %}</div>
+</div>
+{% endif %}
+{% endblock %}

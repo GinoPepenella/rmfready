@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Inspection checklist · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Inspection checklist</h1>
+</div>
+  <div class="actions">
+    <a class="btn" href="{% url 'readiness_export' %}" title="The checklists of {{ system.acronym }} as a workbook, with the answers, the notes and what the data said">{% icon "download" %}Export</a>
+  </div>
+</div>
+
+{% if lists|length > 1 %}<nav class="rl-lists no-print" aria-label="Checklist">
+  {% for l in lists %}<a class="rl-list{% if l.on %} on{% endif %}" href="{{ checklist_url }}?list={{ l.key }}"{% if l.on %} aria-current="page"{% endif %} title="{{ l.long }}{% if l.hidden %}: read from a hidden tab of the workbook{% endif %}">
+    <span class="rl-list-name">{{ l.short }}{% if l.hidden %}<span class="tag" title="Read from a hidden tab of the workbook">hidden tab</span>{% endif %}</span>
+    <span class="rl-list-sub">{{ l.long }}</span>
+    <span class="rl-list-bar" role="img" aria-label="{{ l.answered }} of {{ l.total }} answered"><span style="width: {% widthratio l.answered l.total 100 %}%"></span></span>
+    <span class="rl-list-count">{{ l.answered }} of {{ l.total }} answered</span>
+  </a>{% endfor %}
+</nav>{% endif %}
+
+<div class="kpi-row">
+  <a class="tile {% if stats.todo %}warn{% else %}ok{% endif %}" href="{{ checklist_url }}?list={{ kind }}&amp;show=todo"><span class="tile-label">Answered</span><span class="tile-value">{{ stats.answered }}<span class="unit">of {{ stats.total }}</span></span><span class="tile-sub">{{ stats.yes }} Yes · {{ stats.no }} No · {{ stats.na }} N/A{% if stats.from_data %} · {{ stats.from_data }} from the data{% endif %}</span></a>
+  <a class="tile {% if stats.differs %}alert{% endif %}" href="{{ checklist_url }}?list={{ kind }}&amp;show=differs"><span class="tile-label">Differs from data{% info "Answered one way, measured another." %}</span><span class="tile-value">{{ stats.differs }}</span></a>
+  {% if stats.measured %}<a class="tile {% if stats.rating_tone == "good" or stats.rating_tone == "good-strong" %}ok{% elif stats.rating_tone == "warning" %}warn{% else %}alert{% endif %}" href="{{ checklist_url }}?list={{ kind }}&amp;show=short" title="The mean of the {{ stats.measured }} items whose result is a count (29 of 30 systems), on the rating scale of Scoring"><span class="tile-label">Measured{% info "How far the data on file bears the items out: the mean of the items whose result is a count, on the rating scale of Scoring." %}</span><span class="tile-value">{{ stats.score }}%<span class="unit">{{ stats.rating }}</span></span><span class="tile-sub">{{ stats.measured }} item{{ stats.measured|pluralize }} counted · {{ stats.short }} below 100%</span></a>
+  {% else %}<div class="tile"><span class="tile-label">Measured{% info "How far the data on file bears the items out: the mean of the items whose result is a count, on the rating scale of Scoring." %}</span><span class="tile-value">–</span><span class="tile-sub">nothing on file to count yet</span></div>{% endif %}
+  {% if sca_review %}<a class="tile {% if stats.nonconcur %}alert{% elif stats.unassessed %}warn{% endif %}" href="{{ checklist_url }}?list={{ kind }}&amp;show=unassessed"><span class="tile-label">SCA assessment</span><span class="tile-value">{{ stats.assessed }}<span class="unit">of {{ stats.answered }}</span></span><span class="tile-sub">{{ stats.concur }} concur · {{ stats.nonconcur }} do not</span></a>{% endif %}
+</div>
+
+<div class="card flush section rl-card{% if not sca_review %} no-sca{% endif %}">
+  <form class="filters no-print rl-filters" method="get">
+    <input type="hidden" name="list" value="{{ kind }}">
+    <div class="rl-shows" role="group" aria-label="Show">{% for key, label, count in shows %}<button name="show" value="{{ key }}" class="rl-show{% if show == key %} on{% endif %}"{% if show == key %} aria-pressed="true"{% endif %}>{{ label }}{% if key != "all" %} <b>{{ count }}</b>{% endif %}</button>{% endfor %}
+      {% if show_other %}<a class="rl-show on rl-show-other" href="{{ checklist_url }}?list={{ kind }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}" aria-current="true" title="Shown: {{ show_other }}. Click to show all.">{{ show_other }} <b>{{ show_other_count }}</b> <span aria-hidden="true">×</span></a>{% endif %}</div>
+    <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Find an item: words, a number, a control (AU-6)…" aria-label="Find an item"></div>
+  </form>
+
+  {% if manual_hidden %}<p class="rl-manual-note faint small no-print">{{ manual_hidden }} check{{ manual_hidden|pluralize }} the data cannot answer {{ manual_hidden|pluralize:"is,are" }} not listed.{% if is_admin %} <a href="{% url 'settings_page' %}#inspection">Show manual checks</a>{% endif %}</p>{% endif %}
+  {% if not sections %}<div class="empty compact">{% icon "list-checks" %}<h3>No item matches</h3><p><a href="{{ checklist_url }}?list={{ kind }}">Show all {{ stats.total }}</a>.</p></div>{% endif %}
+  {% for section in sections %}
+  <section class="rl-section" aria-labelledby="sec-{{ forloop.counter }}">
+    <header class="rl-section-head"><h2 id="sec-{{ forloop.counter }}">{{ section.title }}</h2><span class="sub">{{ section.answered }} of {{ section.total }} answered</span></header>
+    {% for group in section.groups %}
+    {% if group.title %}<h3 class="rl-group">{{ group.title }}</h3>{% endif %}
+    {% for row in group.rows %}
+    <details class="rl-item{% if row.differs %} differs{% endif %}" id="item-{{ row.item.pk }}"{% if row.opened %} open{% endif %}>
+      <summary>
+        <span class="rl-num" title="{{ row.item.ref }}{% for t in row.twins %}, {{ t.item.ref }}{% endfor %}">{{ row.label }}{% for t in row.twins %}<span class="rl-num-also" id="item-{{ t.item.pk }}">{{ t.label }}</span>{% endfor %}</span>
+        <span class="rl-q">
+          <span class="rl-text">{{ row.item.text }}</span>
+          <span class="rl-tags">
+            {% if row.map.mode != "auto" %}<span class="tag mode-{{ row.map.mode }}" title="{{ row.mode_label }}: {% for mode, label, about, n in modes %}{% if mode == row.map.mode %}{{ about }}{% endif %}{% endfor %}">{{ row.mode_label }}</span>{% endif %}
+            {% if row.item.mr %}<span class="tag" title="Also part of the Management Review (the MR column of the workbook)">MR</span>{% endif %}
+            {% if row.map.validate %}<span class="tag tag-validate" title="Decides whether a system is ready to deploy: it is on System health">Health</span>{% endif %}
+            {% for c in row.item.controls|slice:":4" %}<a class="tag tag-control" href="{% url 'control_detail' c %}">{{ c }}</a>{% endfor %}{% if row.item.controls|length > 4 %}<span class="tag tag-control" title="{{ row.item.controls|join:', ' }}">+{{ row.item.controls|length|add:"-4" }}</span>{% endif %}
+            {% if row.response.stale %}<span class="tag tag-warn" title="The question was reworded after it was answered: read it again">reworded since</span>{% endif %}
+          </span>
+        </span>
+        <span class="rl-data">{% if row.result %}{% include "readiness/_state.html" with result=row.result %}{% else %}<span class="faint small" title="Evidence a person holds: nothing on file speaks to it">Manual</span>{% endif %}</span>
+        <span class="rl-answer">
+          {% if row.can_answer %}<span class="rl-quick" role="group" aria-label="Answer item {{ row.label }}">
+            <button form="ans-{{ row.item.pk }}" name="answer" value="yes" class="rl-a yes{% if row.answer == 'yes' %} on{% if row.response.from_data %} data{% endif %}{% endif %}" title="Yes{% if row.answer == 'yes' and row.response.from_data %}: the data's answer{% endif %}">Yes</button>
+            <button form="ans-{{ row.item.pk }}" name="answer" value="no" class="rl-a no{% if row.answer == 'no' %} on{% if row.response.from_data %} data{% endif %}{% endif %}" title="No{% if row.answer == 'no' and row.response.from_data %}: the data's answer{% endif %}">No</button>
+            <button form="ans-{{ row.item.pk }}" name="answer" value="na" class="rl-a na{% if row.answer == 'na' %} on{% endif %}" title="Not applicable">N/A</button>
+          </span>{% elif row.answered %}<span class="badge tone-{{ row.answer_tone }}">{{ row.response.get_answer_display }}</span>{% else %}<span class="faint small">Not answered</span>{% endif %}
+          {% if row.response.from_data and row.answered %}<span class="rl-from-data" title="Applied from the data on file{% if row.response.answered_at %}, {{ row.response.answered_at|date:'j M Y H:i' }}{% endif %}. A person's answer replaces it.">from the data</span>{% endif %}
+        </span>
+        {% if sca_review %}<span class="rl-sca">{% if row.determination == "concur" %}<span class="badge tone-good" title="The SCA concurs{% if row.response.assessed_by %} ({{ row.response.assessed_by }}, {{ row.response.assessed_at|date:'j M Y' }}){% endif %}">Concur</span>{% elif row.determination == "nonconcur" %}<span class="badge tone-critical" title="The SCA does not concur: {{ row.response.assessor_note }}">Does not concur</span>{% elif row.answered %}<span class="faint small" title="Answered, and not yet assessed by the SCA">SCA: —</span>{% endif %}</span>{% endif %}
+      </summary>
+      <div class="rl-body">
+        <div class="rl-col">
+          {% if row.item.detail %}<pre class="rl-detail">{{ row.item.detail }}</pre>{% endif %}
+          {% for t in row.twins %}<p class="rl-twin"><b>{{ t.label }}</b> {{ t.item.text }}</p>{% if t.item.detail %}<pre class="rl-detail">{{ t.item.detail }}</pre>{% endif %}{% endfor %}
+          <dl class="rl-meta">
+            {% if row.item.reference %}<div><dt>Reference</dt><dd>{{ row.item.reference }}{% for t in row.twins %}{% if t.item.reference and t.item.reference != row.item.reference %}; {{ t.item.reference }}{% endif %}{% endfor %}</dd></div>{% endif %}
+            {% if row.map.evidence %}<div><dt>Evidence</dt><dd>{{ row.map.evidence }}</dd></div>{% endif %}
+            {% for a in row.aligned %}<div><dt>{% if a.same %}Same question{% else %}Related{% endif %}</dt><dd><a href="{{ checklist_url }}?list={{ a.item.kind }}&amp;open={{ a.item.number }}#item-{{ a.item.pk }}">{{ a.item.ref }}</a>: {{ a.item.text|truncatechars:160 }}
+              {% if a.response.answer %}<span class="badge tone-{% if a.response.answer == 'yes' %}good{% elif a.response.answer == 'no' %}critical{% else %}muted{% endif %}">{{ a.response.get_answer_display }}</span>{% else %}<span class="faint">not answered</span>{% endif %}
+</dd></div>{% endfor %}
+          </dl>
+          {% if row.verify %}<details class="fold rl-guide"><summary>{% icon "book-open" %}Verification</summary><pre class="rl-detail">{{ row.verify }}</pre></details>{% endif %}
+
+          {% if row.result %}
+          <div class="rl-evidence tone-{{ row.result.tone }}">
+            <div class="rl-evidence-head">{% if row.result.measured %}<span class="rl-share tone-{{ row.result.tone }}"><b>{{ row.result.percent }}%</b></span><strong>{{ row.result.rating }}</strong><span class="small">{{ row.result.count }}</span>{% if row.result.state == "no" %}<span class="badge tone-critical" title="Something on file fails it: the answer the data offers is No">{{ row.result.state_label }}</span>{% endif %}{% else %}<span class="rl-dot tone-{{ row.result.tone }} s-{{ row.result.state }}"></span><strong>{{ row.result.label }}</strong>{% endif %}{% if row.result.as_of %}<span class="faint small">· newest reading {{ row.result.as_of|date:"j M Y" }}</span>{% endif %}</div>
+            <p>{{ row.result.summary }}</p>
+            {% if row.result.deferred %}<p class="no-print"><a class="btn btn-sm" href="?{% if query %}{{ query }}&amp;{% endif %}work={{ row.result.key }}&amp;open={{ row.item.number }}#item-{{ row.item.pk }}" title="Reads every connection of the domain {{ system.acronym }} belongs to. The result is kept until the data changes.">{% icon "network" %}Evaluate now</a></p>{% endif %}
+            {% if row.result.facts %}<table class="rl-facts">{% for f in row.result.facts %}<tr><th scope="row">{{ f.label }}</th><td{% if f.tone %} class="tone-{{ f.tone }}-ink"{% endif %}>{{ f.value }}</td></tr>{% endfor %}</table>{% endif %}
+            {% if row.result.hosts %}<p class="rl-hosts"><span class="sub-h">Where</span>{% for h in row.result.hosts %}<span class="chip">{% if h.asset_id %}<a href="{% url 'asset_detail' h.asset_id %}">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %} <span class="faint">{{ h.why }}</span></span>{% endfor %}{% if row.result.more_hosts %}<span class="faint small">and {{ row.result.more_hosts }} more</span>{% endif %}</p>{% endif %}
+            <p class="rl-source small">{% if row.result.link %}<a href="{% if row.result.link == 'system_edit' %}{% url 'system_edit' system.pk %}{% else %}{% url row.result.link %}{{ row.result.query }}{% endif %}">{{ row.result.link_label|default:"Open the detail" }} {% icon "arrow-right" %}</a>{% endif %}<span class="faint">From: {{ row.result.sources|join:", " }}</span></p>
+          </div>
+          {% endif %}
+          {% if row.ties %}
+          <div class="rl-ties">
+            <h3 class="sub-h">STIG ties{% info "STIG results tied to the controls this item cites, through the CCIs each rule cites." %}</h3>
+            <table class="rl-facts">{% for t in row.ties %}<tr>
+              <th scope="row"><a href="{% url 'control_detail' t.id %}">{{ t.id }}</a> <span class="faint">{{ t.title }}</span></th>
+              <td><span class="rl-share tone-{{ t.tone }}"><b>{{ t.percent }}%</b></span> {{ t.met }} of {{ t.hosts }} host{{ t.hosts|pluralize }} pass all {{ t.rules|intcomma }} rule{{ t.rules|pluralize }}{% if t.open %} · <a href="{% url 'stig_findings' %}?control={{ t.id|urlencode }}">{{ t.open|intcomma }} open</a>{% endif %}{% if t.unreviewed %} · {{ t.unreviewed|intcomma }} not reviewed{% endif %}</td>
+            </tr>{% endfor %}</table>
+            <p class="faint small">{% if row.stig_counts %}Tied through the CCIs each rule cites. The results of the rules that ask this item's question count toward it, above.{% else %}Tied through the CCIs each rule cites, and shown for whoever answers the item: these rules ask something else of the same control{{ row.ties|pluralize }}, so they do not change what the data says of it.{% endif %}</p>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="rl-col">
+          {% if row.can_answer %}<form id="ans-{{ row.item.pk }}" method="post" action="{% url 'readiness_answer' row.item.pk %}" class="rl-form">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">{% else %}<div class="rl-form">{% endif %}
+            <h3 class="sub-h">Answer</h3>
+            {% if row.can_answer %}
+            <div class="field"><label for="note-{{ row.item.pk }}">Notes</label><textarea id="note-{{ row.item.pk }}" name="note" rows="3" placeholder="What was looked at, and what it showed">{{ row.note }}</textarea></div>
+            <div class="field"><label for="ev-{{ row.item.pk }}">Evidence location</label><input id="ev-{{ row.item.pk }}" name="evidence" type="text" maxlength="500" value="{{ row.evidence }}" placeholder="eMASS artifact, binder tab, share path, ticket…"></div>
+            <div class="form-actions rl-save">
+              <button class="btn btn-sm rl-a yes{% if row.answer == 'yes' %} on{% endif %}" name="answer" value="yes">Yes</button>
+              <button class="btn btn-sm rl-a no{% if row.answer == 'no' %} on{% endif %}" name="answer" value="no">No</button>
+              <button class="btn btn-sm rl-a na{% if row.answer == 'na' %} on{% endif %}" name="answer" value="na">N/A</button>
+              {% if row.answered %}<button class="btn btn-sm btn-primary" name="answer" value="{{ row.answer }}" title="Keep the answer and save the notes">Save</button>
+              {% if not row.response.from_data %}<button class="btn btn-sm btn-ghost" name="answer" value="clear" title="{% if row.result.suggests and row.map.mode == 'auto' %}Take your answer back: the data's answer applies again{% else %}Take the answer back{% endif %}">{% if row.result.suggests and row.map.mode == 'auto' %}Use data{% else %}Clear{% endif %}</button>{% endif %}{% endif %}
+            </div>
+            {% else %}
+            {% if row.note %}<p class="rl-note">{{ row.note|linebreaksbr }}</p>{% endif %}
+            {% if row.evidence %}<p class="small"><span class="faint">Evidence:</span> {{ row.evidence }}</p>{% endif %}
+            {% if not row.answered %}<p class="faint small">Not answered yet.</p>{% endif %}
+            {% endif %}
+            {% if row.answered and row.response.from_data %}<p class="faint small rl-by">{{ row.response.get_answer_display }}, from the data on file, {{ row.response.answered_at|date:"j M Y H:i" }}. It follows the data until somebody answers the item.</p>
+            {% elif row.answered %}<p class="faint small rl-by">{{ row.response.get_answer_display }}{% if row.response.carried_from %}, carried over from {{ row.response.carried_from.ref }}, which asks the same thing,{% endif %} by {{ row.response.answered_by|default:"somebody" }} on {{ row.response.answered_at|date:"j M Y H:i" }}{% if row.response.auto_state %}; the data then said: {{ row.response.auto_summary }}{% endif %}</p>{% endif %}
+            {% for t in row.disagreeing %}<div class="notice tone-warning">{% icon "triangle-alert" %}<div><p>{{ t.ref }} was answered <strong>{{ t.response.get_answer_display }}</strong> before the two lists became one. Answer here to settle both.</p></div></div>{% endfor %}
+            {% if row.differs %}<div class="notice tone-warning">{% icon "triangle-alert" %}<div><p>Answered <strong>{{ row.response.get_answer_display }}</strong>, and the data on file says <strong>{{ row.result.suggests|title }}</strong>. Say in the notes why, or change the answer.</p></div></div>{% endif %}
+          {% if row.can_answer %}</form>{% else %}</div>{% endif %}
+
+          {% if sca_review %}<div class="rl-assess">
+            <h3 class="sub-h">SCA assessment</h3>
+            {% if can_assess and row.answered %}
+            <form method="post" action="{% url 'readiness_assess' row.item.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <div class="field"><label for="an-{{ row.item.pk }}" class="sr-only">Assessor's comment</label><textarea id="an-{{ row.item.pk }}" name="assessor_note" rows="2" placeholder="Assessor's comment (required when you do not concur)">{{ row.response.assessor_note }}</textarea></div>
+              <div class="form-actions rl-save">
+                <button class="btn btn-sm rl-a yes{% if row.determination == 'concur' %} on{% endif %}" name="determination" value="concur">Concur</button>
+                <button class="btn btn-sm rl-a no{% if row.determination == 'nonconcur' %} on{% endif %}" name="determination" value="nonconcur">Do not concur</button>
+                {% if row.determination %}<button class="btn btn-sm btn-ghost" name="determination" value="">Clear</button>{% endif %}
+              </div></form>
+            {% elif row.determination %}<p><span class="badge tone-{% if row.determination == 'concur' %}good{% else %}critical{% endif %}">{{ row.response.get_determination_display }}</span> <span class="faint small">{{ row.response.assessed_by }}, {{ row.response.assessed_at|date:"j M Y" }}</span></p>{% if row.response.assessor_note %}<p class="rl-note">{{ row.response.assessor_note|linebreaksbr }}</p>{% endif %}
+            {% elif row.answered %}<p class="faint small">Not assessed yet.</p>
+            {% else %}<p class="faint small">Assessed once it is answered.</p>{% endif %}
+          </div>{% endif %}
+        </div>
+      </div>
+    </details>
+    {% endfor %}{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+
+<div class="card section rl-signoff" id="signoff">
+  <div class="card-head"><h2>{% icon "award" %}Sign-off</h2><span class="sub">{{ kind_label }} · {{ system.acronym }}</span></div>
+  <div class="rl-signs">
+    {% for s in signoffs %}{% if s.role != "validator" %}
+    <div class="rl-sign{% if s.signoff %} done{% endif %}">
+      <div class="rl-sign-role">{{ s.label }}</div>
+      {% if s.signoff %}<div class="rl-sign-who">{% icon "circle-check" %}{{ s.signoff.name|default:s.signoff.by }}</div><div class="faint small">{{ s.signoff.at|date:"j M Y H:i" }} · {{ s.signoff.summary.yes }} Yes, {{ s.signoff.summary.no }} No, {{ s.signoff.summary.na }} N/A{% if s.role == "sca" and s.signoff.summary.concur|add:s.signoff.summary.nonconcur %} · {{ s.signoff.summary.concur }} concur, {{ s.signoff.summary.nonconcur }} not{% endif %}</div>
+        {% if s.signoff.note %}<p class="rl-note small">{{ s.signoff.note }}</p>{% endif %}
+        {% if s.changed and not s.role == "sca" or s.changed and sca_review %}<p class="notice tone-warning small">{% icon "triangle-alert" %}<span>{{ s.changed }} {% if s.role == "sca" %}assessment{% else %}answer{% endif %}{{ s.changed|pluralize }} changed since this sign-off.</span></p>{% endif %}
+      {% else %}<div class="faint">Not signed off</div>{% endif %}
+      {% if s.role in can_sign %}<form method="post" action="{% url 'readiness_sign' %}" class="rl-sign-form">{% csrf_token %}<input type="hidden" name="list" value="{{ kind }}"><input type="hidden" name="role" value="{{ s.role }}"><input type="hidden" name="next" value="{{ request.get_full_path }}#signoff">
+        <input type="text" name="note" maxlength="300" placeholder="Note (optional)" aria-label="Note">
+        <button class="btn btn-sm{% if not s.signoff or s.changed %} btn-primary{% endif %}">{% icon "pencil" %}Sign off as {{ s.label }}</button></form>{% endif %}
+    </div>
+    {% endif %}{% endfor %}
+  </div>
+  <p class="card-foot">A sign-off records the checklist as it stood: who, when, and the counts. The ISSM signs once every item is answered; {% if sca_review %}the SCA once every answer is assessed{% else %}the SCA when satisfied{% endif %}. It is never altered afterwards; a change made later shows here.{% if catalog %} Checklist: {{ catalog.filename }}{% if not catalog.bundled %}, loaded {{ catalog.loaded_at|date:"j M Y" }}{% endif %}.{% endif %}</p>
+</div>
+{% endblock %}

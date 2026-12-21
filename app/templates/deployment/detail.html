@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ deployment.name }} · {{ system.acronym }}{% endblock %}
+{% block content %}
+{# A deployment on one page, in the order it is worked (5.2): the systems, the files, the checklist of each system, the ISSM's part. Where it stands is worked out from the lines (deployment/gate.py); nobody sets it. #}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'deployments' %}">New System Certification</a> / {{ system.acronym }}</div>
+    <h1>{{ deployment.name }} {% include "deployment/_status.html" with status=gate %}</h1>
+    <p class="lede">{{ gate.systems|length }} system{{ gate.systems|length|pluralize }} into {{ system.acronym }}{% if deployment.reference %} · CCB {{ deployment.reference }}{% endif %} · made {{ deployment.created_at|date:"j M Y" }} by {{ deployment.created_by|default:"somebody" }}.</p>
+  </div>
+  <div class="actions no-print">
+    <a class="btn" href="{% url 'deployment_history' deployment.pk %}">{% icon "history" %}History</a>
+    <a class="btn" href="{% url 'deployment_export' deployment.pk %}">{% icon "download" %}Record</a>
+    {% if foreman.asked and foreman.readable and can_manage %}<form method="post" action="{% url 'foreman_read' %}" class="inline-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn" title="{% if foreman.read %}Foreman was read {{ foreman.read|naturaltime }}{% else %}Foreman has not been read yet{% endif %}">{% icon "refresh" %}Read Foreman</button></form>{% endif %}
+  </div>
+</div>
+{% if deployment.cancelled %}<div class="notice tone-critical">{% icon "octagon-alert" %}<div><p><strong>Cancelled</strong> by {{ deployment.cancelled_by }} on {{ deployment.cancelled_at|date:"j M Y" }}{% if deployment.cancelled_reason %}: {{ deployment.cancelled_reason }}{% endif %}</p></div></div>{% endif %}
+
+{# ---- where it stands, in one line ------------------------------------------------------------------------------------ #}
+<div class="card dep-progress" id="gate">
+  <div class="dep-progress-top">
+    <div><span class="dep-progress-n">{{ lines_done }}</span> <span class="dep-progress-of">of {{ lines }} line{{ lines|pluralize }} done</span></div>
+    <p class="dep-progress-say">{% if not gate.systems %}Add the systems this deployment brings in. Each gets a short checklist.
+      {% elif gate.status == "approved" %}{% icon "circle-check" %}Authorized: every system of it is in the inventory of {{ system.acronym }}.
+      {% elif gate.eligible %}{% icon "circle-check" %}Every line is done. It is the ISSM's to authorize.
+      {% else %}{% for item in left %}<a href="{{ item.href }}">{{ item.n }} {{ item.what }}</a>{% if not forloop.last %} · {% endif %}{% empty %}<a href="#issm">See what is left</a>{% endfor %}{% endif %}</p>
+  </div>
+  {% meter lines_pct thick=True label="Lines done" %}
+</div>
+
+{# ---- 1. the systems -------------------------------------------------------------------------------------------------- #}
+{% if can_manage and not deployment.cancelled and gate.status != "approved" %}<section class="card section dep-step no-print" id="add" aria-labelledby="step-1">
+  <div class="card-head"><h2 id="step-1"><span class="dep-num">1</span>Systems{% info "Each becomes a record in the inventory, pending until the deployment is authorized." %}</h2></div>
+  <form method="post" action="{% url 'deployment_add' deployment.pk %}" class="dep-add-line">{% csrf_token %}<input type="hidden" name="how" value="one">
+    <div class="field"><label for="a-host">Host name</label><input type="text" id="a-host" name="hostname" maxlength="255" required autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="a-ip">IP address</label><input type="text" id="a-ip" name="ip_address" maxlength="64" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="a-os">Operating system</label><input type="text" id="a-os" name="operating_system" maxlength="255" list="dep-os" placeholder="Windows Server 2022"><datalist id="dep-os"><option>Windows Server 2022</option><option>Windows 11</option><option>Red Hat Enterprise Linux 9</option><option>VMware ESXi</option><option>Cisco IOS XE</option><option>Cisco NX-OS</option><option>PAN-OS</option></datalist></div>
+    <div class="field"><label for="a-type">Kind</label><select id="a-type" name="system_type"><option value="">Auto-detect</option>{% for value, label in types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+    <button class="btn btn-primary">{% icon "plus" %}Add</button>
+  </form>
+  <details class="fold"><summary>Several at once, or from a CSV file</summary>
+    <form method="post" action="{% url 'deployment_add' deployment.pk %}">{% csrf_token %}<input type="hidden" name="how" value="many">
+      <div class="field"><label for="a-rows">Systems (one per line)</label>
+        <textarea id="a-rows" name="rows" rows="5" spellcheck="false" placeholder="win-srv-01, 10.1.20.21, Windows Server 2022&#10;rhel-01, 10.1.20.31, Red Hat Enterprise Linux 9&#10;sw-01, 10.1.99.21, Cisco IOS XE"></textarea>
+        <span class="help">{{ columns|join:", " }}; only the host name is needed. Up to {{ max_rows }} lines.</span></div>
+      <div class="form-actions"><button class="btn">{% icon "plus" %}Add</button></div></form>
+    <form method="post" enctype="multipart/form-data" action="{% url 'deployment_add' deployment.pk %}" class="section">{% csrf_token %}<input type="hidden" name="how" value="file">
+      <div class="field"><label for="a-file">CSV file</label><input type="file" id="a-file" name="file" accept=".csv,.tsv,.txt,text/csv" required>
+        <span class="help"><a href="{% url 'deployment_csv_template' deployment.pk %}">A file to fill in</a>. A system that is on file in {{ system.acronym }} already is brought in as it is.</span></div>
+      <div class="form-actions"><button class="btn">{% icon "file-up" %}Add systems</button></div></form>
+  </details>
+</section>{% endif %}
+
+{# ---- 2. the files ---------------------------------------------------------------------------------------------------- #}
+{% if gate.systems or own %}
+{% if gate.systems %}<section class="card section dep-step" id="files" aria-labelledby="step-2">
+  <div class="card-head"><h2 id="step-2"><span class="dep-num">2</span>Files{% if gate.status != "approved" %}{% info "Upload each system's STIG checklist and scan, or scan the systems." %}{% endif %}</h2>
+    {% if artifact_count %}<div class="tools no-print"><a class="btn btn-ghost btn-sm" href="{% url 'deployment_evidence' %}?deployment={{ deployment.pk }}">All {{ artifact_count }} file{{ artifact_count|pluralize }} {% icon "arrow-right" %}</a></div>{% endif %}</div>
+  {% if can_evidence and not deployment.cancelled and gate.status != "approved" %}<form method="post" enctype="multipart/form-data" action="{% url 'deployment_evidence_upload' %}" class="dep-drop no-print">{% csrf_token %}
+    <input type="hidden" name="deployment" value="{{ deployment.pk }}"><input type="hidden" name="next" value="{{ request.path }}#checklist">
+    <label for="ev-files" class="dep-drop-label">{% icon "file-up" %}<span><strong>Choose the files</strong>, as many as you have. Each is matched to its system by the name inside it.</span></label>
+    <input type="file" id="ev-files" name="files" multiple required>
+    <button class="btn btn-primary" data-busy="Uploading…">{% icon "upload" %}Upload</button>
+  </form>{% endif %}
+  {% if recent %}<ul class="dep-files">{% for a in recent %}<li><a href="{% url 'artifact' a.pk %}">{{ a.name|truncatechars:44 }}</a>
+    <span class="small">{% include "artifacts/_of.html" %}</span>{% include "artifacts/_status.html" %}<span class="faint small" data-artifact-message="{{ a.pk }}">{{ a.message|truncatechars:110 }}</span></li>{% endfor %}</ul>
+  {% if reading %}<div hidden>{% for pk in reading %}<span data-artifact="{{ pk }}" data-status-url="{% url 'evidence_status' %}"></span>{% endfor %}</div>{% endif %}
+  {% else %}<p class="muted">Nothing uploaded yet. A <code>.ckl</code> or <code>.cklb</code> completes “STIG checklist on file”, a <code>.nessus</code> scan completes “Vulnerability scan on file”, for every system the file names.</p>{% endif %}
+  {# (5.7) the other way to fill the checklist: a host scan of the systems, set up from here with their addresses #}
+  {% if not deployment.cancelled and gate.status != "approved" %}<div class="dep-scan" id="scan">{% icon "radar" %}
+    <p><strong>Scan the systems.</strong> A host scan reads each one and fills in the lines of its checklist that a machine can answer.
+      <span class="dep-scan-state">{% if scan.read %}{{ scan.read }} of {{ scan.total }} read{% if scan.newest %}, last on {{ scan.newest|date:"j M Y" }}{% endif %}.{% else %}None of the {{ scan.total }} read yet.{% endif %}</span></p>
+    {% if scan.may %}<a class="btn no-print" href="{{ scan.url }}">{% icon "radar" %}Scan</a>{% else %}<span class="faint small">The ISSO launches it under Scans.</span>{% endif %}
+  </div>{% endif %}
+</section>{% endif %}
+
+{# ---- 3. the checklist, system by system ------------------------------------------------------------------------------- #}
+<section class="section dep-step" id="checklist" aria-labelledby="step-3">
+  <h2 class="dep-step-h" id="step-3"><span class="dep-num">3</span>Checklist{% info "A file uploaded completes the first lines. The rest are answered here, or read off the machine by a host scan." %}</h2>
+  {% if bulk and can_manage and not deployment.cancelled %}<details class="card fold dep-bulk no-print"><summary>Answer all <span class="faint">({{ bulk|length }} question{{ bulk|length|pluralize }})</span>{% info "The same answer for every system at once, for the questions several systems still wait for." %}</summary>
+    <ul class="dep-bulk-list">{% for q in bulk %}<li><div class="dep-line-what"><span class="dep-line-title">{{ q.title }}</span><span class="dep-line-why">{{ q.description }}</span></div>
+      <form method="post" action="{% url 'deployment_answer_all' deployment.pk %}" class="dep-answer">{% csrf_token %}<input type="hidden" name="key" value="{{ q.key }}">
+        <button class="dep-yn" name="answer" value="yes" title="Answer yes for the {{ q.n }} systems nobody has answered it for">Yes for all {{ q.n }}</button>
+        <button class="dep-yn no" name="answer" value="no" title="Answer no for the {{ q.n }} systems nobody has answered it for">No for all {{ q.n }}</button></form></li>{% endfor %}</ul>
+    <p class="small faint">Only a line nobody has answered takes it: one that is answered, or that a host scan read off the machine, stays as it is. Each answer is recorded for its system under your name.</p>
+  </details>{% endif %}
+  {% for row in systems %}{% with asset=row.asset %}
+  <details class="card dep-sys{% if row.done == row.lines and row.lines %} is-done{% endif %}" id="s{{ row.member.pk }}"{% if row.done != row.lines or not row.lines or systems|length == 1 %} open{% endif %}>
+    <summary class="dep-sys-head">
+      <h3>{{ asset.hostname }} <span class="dep-sys-sub">{% if asset.os_text %}{{ asset.os_text }} · {% endif %}{% if asset.ip_address %}{{ asset.ip_address }} · {% endif %}{% if row.member.template_version %}checklist: {{ row.member.template_version.template.name }}{% else %}no checklist yet{% endif %}</span></h3>
+      <span class="dep-sys-state"><span class="dep-count{% if row.done == row.lines and row.lines %} all{% endif %}">{{ row.done }} of {{ row.lines }}</span>
+        {% if row.locked %}<span class="badge tone-good">Approved</span>{% endif %}
+        <a class="btn btn-ghost btn-sm no-print" href="{% url 'deployment_system' deployment.pk row.member.pk %}">Details</a></span>
+    </summary>
+    <ul class="dep-lines">
+      {% for line in row.parts.evidence %}{% include "deployment/_line.html" %}{% endfor %}
+      {% for line in row.parts.answers %}{% include "deployment/_line.html" %}{% endfor %}
+      {% for line in row.parts.issm %}{% include "deployment/_line.html" %}{% endfor %}
+    </ul>
+    {% if not row.lines %}<p class="muted pad">No checklist fits this system yet: choose one under <a href="{% url 'deployment_system' deployment.pk row.member.pk %}#record">Details</a>.</p>{% endif %}
+  </details>
+  {% endwith %}{% empty %}<div class="card"><div class="empty compact"><p>No system yet. Add the first one above.</p></div></div>{% endfor %}
+  {% if own %}{% with row=own %}<details class="card dep-sys{% if row.done == row.lines %} is-done{% endif %}" id="own"{% if row.done != row.lines %} open{% endif %}>
+    <summary class="dep-sys-head"><h3>Whole deployment{% info "Asked once, of the deployment as a whole." %}</h3>
+      <span class="dep-sys-state"><span class="dep-count{% if row.done == row.lines %} all{% endif %}">{{ row.done }} of {{ row.lines }}</span></span></summary>
+    <ul class="dep-lines">{% for line in row.parts.evidence %}{% include "deployment/_line.html" %}{% endfor %}{% for line in row.parts.answers %}{% include "deployment/_line.html" %}{% endfor %}{% for line in row.parts.issm %}{% include "deployment/_line.html" %}{% endfor %}</ul>
+  </details>{% endwith %}{% endif %}
+</section>
+
+{# ---- 4. the ISSM ----------------------------------------------------------------------------------------------------- #}
+<section class="card section dep-step" id="issm" aria-labelledby="step-4">
+  <div class="card-head"><h2 id="step-4"><span class="dep-num">4</span>ISSM</h2></div>
+
+  {% if to_accept %}<h3 class="sub-h first">Left open{% info "Lines still open: each is fixed, or accepted by the ISSM with a reason." %}</h3>
+  <ul class="dep-issm">{% for row, line in to_accept %}
+    <li id="r-{{ line.pk }}"><div class="dep-issm-what"><span><strong>{{ row.name }}</strong> · {{ line.title }}</span>
+        <span class="small muted">{{ line.explanation|truncatechars:260 }}</span>
+        {% if line.shown %}<ul class="dep-open">{% for f in line.shown %}<li>{% if f.severity %}<span class="badge plain">{{ f.severity }}</span> {% endif %}<a href="{{ f.url }}">{{ f.label|truncatechars:150 }}</a></li>{% endfor %}{% if line.shown_more %}<li class="faint">and {{ line.shown_more }} more</li>{% endif %}</ul>{% endif %}</div>
+      {% if can_decide and not row.locked %}<form method="post" action="{% url 'deployment_requirement' deployment.pk line.pk %}" class="dep-accept no-print">{% csrf_token %}
+        <input type="hidden" name="action" value="accept"><input type="hidden" name="next" value="{{ request.path }}#issm">
+        {% if line.allow_exception %}<input type="text" name="reason" maxlength="600" required minlength="10" placeholder="Why it is accepted" aria-label="Why {{ line.title }} is accepted for {{ row.name }}">
+        <button class="btn btn-sm">{% icon "scale" %}Accept</button>
+        {% else %}<input type="hidden" name="override" value="1"><input type="text" name="reason" maxlength="600" required minlength="{{ min_override }}" placeholder="The checklist asks for this to be met: why it is accepted anyway" aria-label="Why {{ line.title }} is accepted for {{ row.name }} by override">
+        <button class="btn btn-sm btn-danger">{% icon "shield-alert" %}Accept by override</button>{% endif %}</form>
+      {% else %}<span class="badge tone-warning">Open</span>{% endif %}</li>{% endfor %}
+  </ul>{% endif %}
+
+  {% if accepted_all %}<h3 class="sub-h{% if not to_accept %} first{% endif %}">Accepted</h3>
+  <ul class="dep-issm">{% for item in accepted_all %}
+    <li><div class="dep-issm-what"><span><strong>{% if item.requirement.member_id %}{{ item.requirement.member.asset.hostname }}{% else %}The deployment{% endif %}</strong> · {{ item.requirement.title }}</span>
+        <span class="small muted">{{ item.get_kind_display }} by {{ item.decided_by }} on {{ item.decided_at|date:"j M Y" }}: {{ item.justification|truncatechars:240 }}</span></div>
+      {% if can_decide and not item.requirement.member.approved_at %}<form method="post" action="{% url 'deployment_requirement' deployment.pk item.requirement_id %}" class="no-print">{% csrf_token %}
+        <input type="hidden" name="action" value="take_back"><input type="hidden" name="disposition" value="{{ item.pk }}"><input type="hidden" name="next" value="{{ request.path }}#issm">
+        <button class="btn btn-ghost btn-sm">Undo</button></form>{% endif %}</li>{% endfor %}
+  </ul>{% endif %}
+
+  {% if said_na %}<h3 class="sub-h{% if not to_accept and not accepted_all %} first{% endif %}">Not applicable{% info "Answered not applicable. Authorizing accepts these." %}</h3>
+  <ul class="dep-issm">{% for row, line in said_na %}
+    <li><div class="dep-issm-what"><span><strong>{{ row.name }}</strong> · {{ line.title }}</span>
+        <span class="small muted">{{ line.answered_by }}: {{ line.answer_note|truncatechars:240 }}</span></div>
+      {% if can_manage and not row.locked %}<form method="post" action="{% url 'deployment_requirement' deployment.pk line.pk %}" class="no-print">{% csrf_token %}
+        <input type="hidden" name="action" value="answer"><input type="hidden" name="answer" value=""><input type="hidden" name="next" value="{{ request.path }}#{{ row.anchor }}">
+        <button class="btn btn-ghost btn-sm" title="Take the answer back: the line is open again">Reopen</button></form>{% endif %}</li>{% endfor %}
+  </ul>{% endif %}
+
+  {% if dispositions %}<h3 class="sub-h">Pending requests{% info "Requests for not applicable or an exception, awaiting a decision." %}</h3>
+  <ul class="dep-issm">{% for item in dispositions %}<li><div class="dep-issm-what"><span><strong>{% if item.requirement.member_id %}{{ item.requirement.member.asset.hostname }}{% else %}The deployment{% endif %}</strong> · {{ item.requirement.title }}</span>
+      <span class="small muted">{{ item.get_kind_display }} asked for by {{ item.requested_by }}: {{ item.justification|truncatechars:200 }}</span></div>
+    {% if can_decide %}<form method="post" action="{% url 'deployment_disposition' deployment.pk item.pk %}" class="dep-accept no-print">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}#issm">
+      <input type="text" name="note" maxlength="600" placeholder="A word on the decision" aria-label="A word on the decision">
+      {% if two_person and item.requested_by == user.username %}<input type="text" name="override_reason" maxlength="600" placeholder="You asked for this: why you approve it yourself" aria-label="Why the two-person rule is set aside">{% endif %}
+      <button class="btn btn-sm" name="action" value="approve">Approve</button><button class="btn btn-ghost btn-sm" name="action" value="reject">Reject</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+
+  {% if gate.status == "approved" %}
+    <p class="dep-verdict tone-good-ink">{% icon "circle-check" %} Every system of this deployment is approved and in the inventory of {{ system.acronym }}.</p>
+  {% elif not deployment.cancelled %}
+    <form method="post" action="{% url 'deployment_authorize' deployment.pk %}" class="dep-authorize" data-confirm="Authorize “{{ deployment.name }}”? Its systems enter the inventory of {{ system.acronym }} and their findings count with the ATO's from then on.">{% csrf_token %}
+      {% if gate.eligible %}<p class="dep-verdict tone-good-ink">{% icon "circle-check" %} Every line of every system is done or accepted. It can be authorized.</p>
+      {% elif gate.systems %}<p class="dep-verdict tone-critical-ink">{% icon "lock" %} Not yet{% if lines_open %}: {{ lines_open }} line{{ lines_open|pluralize }} of the checklist {{ lines_open|pluralize:"is,are" }} open{% endif %}.</p>
+        {% if also %}<ul class="dep-also">{% for item in also %}<li>{% if item.system %}<strong>{{ item.system }}</strong> · {% endif %}{% if item.url %}<a href="{{ item.url }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>{% endfor %}</ul>{% endif %}{% endif %}
+      <p class="dep-statement small">{{ statement }}</p>
+      {% if can_decide %}
+        <div class="field"><label for="auth-comments">Approval comments</label><textarea id="auth-comments" name="comments" rows="2" maxlength="4000" placeholder="What you looked at, and anything the record should say"{% if not gate.eligible and not partial %} disabled{% endif %}></textarea></div>
+        {% if partial %}<fieldset class="dep-partial"><legend>Ready systems{% info "The policy allows a part to be approved: the approval covers the ones selected, and no others." %}</legend>
+          <input type="hidden" name="scope" value="partial">
+          {% for m in gate.ready_members %}<label class="choice sm"><input type="checkbox" name="member" value="{{ m.pk }}"><span>{{ m.asset.hostname }}</span></label>{% endfor %}</fieldset>{% endif %}
+        <div class="form-actions">
+          <button class="btn btn-primary dep-authorize-btn"{% if not gate.eligible and not partial %} disabled aria-disabled="true" title="Every line has to be done or accepted first"{% endif %} data-busy="Authorizing…">{% icon "shield-check" %}{% if partial %}Approve selected{% else %}Authorize Deployment{% endif %}</button>
+          {% if not gate.eligible %}<span class="faint small">The server asks every line again when the decision is recorded: a form sent any other way changes nothing.</span>{% endif %}
+        </div>
+      {% else %}
+        <div class="form-actions"><button type="button" class="btn btn-primary dep-authorize-btn" disabled aria-disabled="true" title="An ISSM or an administrator authorizes a deployment">{% icon "shield-check" %}Authorize Deployment</button>
+          <span class="faint small">An ISSM or an administrator authorizes a deployment. {% if gate.eligible %}It is ready for them.{% endif %}</span></div>
+      {% endif %}
+    </form>
+    {% if can_decide and not gate.eligible and live_members %}<details class="fold dep-override no-print" id="override"><summary>Approve anyway, with a justification</summary>
+      <form method="post" action="{% url 'deployment_authorize' deployment.pk %}" class="dq-form" data-confirm="Approve by override? The approval is recorded as one the checklist did not allow, with your justification and what is outstanding now.">{% csrf_token %}
+        <input type="hidden" name="scope" value="override">
+        <p class="small muted">The approval is marked “by override” wherever it is shown, with your justification and what is outstanding now. No score, finding or line of the checklist changes.</p>
+        {% if live_members|length > 1 %}<fieldset class="dep-partial"><legend>Systems it approves</legend>{% for m in live_members %}<label class="choice sm"><input type="checkbox" name="member" value="{{ m.pk }}" checked><span>{{ m.asset.hostname }}</span></label>{% endfor %}</fieldset>
+        {% else %}{% for m in live_members %}<input type="hidden" name="member" value="{{ m.pk }}">{% endfor %}{% endif %}
+        <div class="field"><label for="override-why">Justification</label><textarea id="override-why" name="justification" rows="3" minlength="{{ min_override }}" maxlength="4000" required placeholder="Why it is approved before the checklist is done (at least {{ min_override }} characters)"></textarea></div>
+        <div class="form-actions"><button class="btn btn-danger btn-sm" data-busy="Approving…">{% icon "shield-alert" %}Approve by override</button></div>
+      </form></details>{% endif %}
+    {% if can_decide and not gate.eligible and gate.systems %}<details class="fold no-print"><summary>Return it for more work, with a note</summary>
+      <form method="post" action="{% url 'deployment_return' deployment.pk %}" class="dq-form">{% csrf_token %}<div class="field"><label for="return-comments">Required actions</label><textarea id="return-comments" name="comments" rows="2" maxlength="4000" required></textarea></div>
+        <div class="form-actions"><button class="btn btn-sm">Return</button></div></form></details>{% endif %}
+  {% endif %}
+  {% if gate.approvals %}<p class="card-foot">Decisions on record: {% for a in gate.approvals %}<a href="{% url 'deployment_approval' a.pk %}">{{ a.label }} by {{ a.decided_by }}, {{ a.decided_at|date:"j M Y" }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</section>
+
+{# ---- the Authorizing Official: somebody else's decision, recorded ------------------------------------------------------ #}
+<details class="card section fold" id="ao"{% if deployment.ao_decision %} open{% endif %}>
+  <summary>AO decision{% info "The Authorizing Official's decision: not RMF Ready's to take, recorded here as a copy." %}</summary>
+  <p>An approval on this page is RMF Ready's internal record that the systems met the checklist they were held to. It is not an authorization to operate and not a permission to connect to the network. Those are the Authorizing Official's.</p>
+  <dl class="kv"><dt>Recorded here</dt><dd>{% if deployment.ao_decision %}<strong>{{ deployment.get_ao_decision_display }}</strong>{% if deployment.ao_date %}, {{ deployment.ao_date|date:"j M Y" }}{% endif %}{% if deployment.ao_reference %} · {{ deployment.ao_reference }}{% endif %} <span class="faint">(entered by {{ deployment.ao_recorded_by }})</span>{% else %}<span class="faint">Nothing recorded</span>{% endif %}</dd></dl>
+  {% if can_decide and not deployment.cancelled %}<form method="post" action="{% url 'deployment_ao' deployment.pk %}" class="form-grid tight no-print">{% csrf_token %}
+    <div class="field"><label for="ao-decision">Decision</label><select id="ao-decision" name="decision"><option value="">Nothing recorded</option>{% for value, label in ao_choices %}<option value="{{ value }}"{% if deployment.ao_decision == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="ao-ref">Reference</label><input type="text" id="ao-ref" name="reference" maxlength="200" value="{{ deployment.ao_reference }}"></div>
+    <div class="field"><label for="ao-date">Date</label><input type="date" id="ao-date" name="date" value="{{ deployment.ao_date|date:'Y-m-d' }}"></div>
+    <div class="form-actions"><button class="btn btn-sm">Record</button></div></form>{% endif %}
+</details>
+
+<details class="card section fold" id="history"><summary>History <span class="faint">({{ event_count }} entr{{ event_count|pluralize:"y,ies" }})</span>{% info "Nothing in it is ever changed." %}</summary>
+  <ul class="dep-history">{% for e in events %}<li><span class="faint small nowrap">{{ e.at|date:"j M Y H:i" }}</span><span class="small muted">{{ e.by|default:"RMF Ready" }}</span><span>{{ e.text|truncatechars:240 }}</span></li>{% endfor %}</ul>
+  {% if event_count > events|length %}<p class="card-foot"><a href="{% url 'deployment_history' deployment.pk %}">All {{ event_count }} entries</a></p>{% endif %}
+</details>
+{% endif %}
+
+{% if can_manage and not deployment.cancelled and gate.status != "approved" %}<details class="fold section no-print"><summary>Cancel deployment</summary>
+  <form method="post" action="{% url 'deployment_cancel' deployment.pk %}" class="dq-form" data-confirm="Cancel “{{ deployment.name }}”? What it approved stays approved; the rest stays pending, in no deployment.">{% csrf_token %}
+    <div class="field"><label for="cancel-reason">Why</label><input type="text" id="cancel-reason" name="reason" maxlength="300" required></div>
+    <div class="form-actions"><button class="btn btn-sm btn-danger">Cancel deployment</button></div></form></details>{% endif %}
+{% endblock %}

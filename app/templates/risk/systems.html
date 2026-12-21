@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Systems · Risk Acceptance · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Risk-accepted systems</h1></div>
+  <div class="actions no-print">
+    {% if rows %}<a class="btn" href="{% qs format='csv' %}">{% icon "download" %}CSV</a>{% endif %}
+    {% if can_apply %}<a class="btn btn-primary" href="{% url 'risk_apply' %}">{% icon "plus" %}Apply</a>{% endif %}
+  </div>
+</div>
+
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Systems covered</span><span class="tile-value">{{ totals.systems|intcomma }}</span></div>
+  <a class="tile" href="{% url 'stig_findings' %}?status=risk_accepted"><span class="tile-label">STIG findings accepted</span><span class="tile-value">{{ totals.stig|intcomma }}</span></a>
+  <a class="tile" href="{% url 'vuln_findings' %}?state=risk_accepted"><span class="tile-label">Scan findings accepted</span><span class="tile-value">{{ totals.vuln|intcomma }}</span></a>
+  {% if on_poam.total %}<a class="tile" href="{% url 'stig_findings' %}?status=poam" title="Listed by an ongoing POA&amp;M item: not counted, and not risk accepted, so not in the list below"><span class="tile-label">On POA&amp;M{% info "Listed by an ongoing POA&M item: not counted, and not risk accepted, so not in the list below." %}</span><span class="tile-value">{{ on_poam.total|intcomma }}</span><span class="tile-sub">not counted · {{ on_poam.stig|intcomma }} STIG · {{ on_poam.vuln|intcomma }} scan</span></a>{% endif %}
+</div>
+
+<form method="get" class="filters section no-print">
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Host, address or operating system" aria-label="Search the systems"></div>
+  <select name="acceptance" data-autosubmit aria-label="Acceptance"><option value="">Any acceptance</option>{% for ra in acceptances %}<option value="{{ ra.pk }}"{% if chosen == ra.pk|stringformat:"s" %} selected{% endif %}>{{ ra.title|truncatechars:70 }}</option>{% endfor %}</select>
+  <button class="btn">Search</button>
+</form>
+
+<div class="card flush section">
+  {% if rows %}<div class="table-wrap"><table class="table">
+    <thead><tr><th>System</th><th>Operating system</th><th class="num">STIG findings</th><th class="num">Scan findings</th><th>Accepted under</th><th class="no-print"></th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <td class="title"><a class="primary mono" href="{% url 'asset_detail' row.asset.pk %}">{{ row.asset.hostname }}</a><span class="sub mono">{{ row.asset.ip_address }}</span></td>
+      <td class="small">{{ row.asset.os_label|default:row.asset.os_name|default:"–" }}</td>
+      <td class="num">{% if row.stig %}<a href="{% url 'stig_findings' %}?status=risk_accepted&amp;asset={{ row.asset.pk }}">{{ row.stig|intcomma }}</a>{% else %}–{% endif %}</td>
+      <td class="num">{% if row.vuln %}<a href="{% url 'vuln_findings' %}?state=risk_accepted&amp;asset={{ row.asset.pk }}">{{ row.vuln|intcomma }}</a>{% else %}–{% endif %}</td>
+      <td class="small">{% for reason in row.reasons %}<a href="{{ reason.url }}">{{ reason.label|truncatechars:60 }}</a> <span class="faint">{{ reason.n|intcomma }}</span>{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+      <td class="right nowrap no-print">{% if can_apply %}<a class="btn btn-sm btn-ghost" href="{% url 'risk_apply' %}?what=hosts&amp;host={{ row.asset.hostname|urlencode }}">Accept more</a>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="empty">{% icon "scale" %}<h3>No system has anything accepted</h3>{% if can_apply %}<p><a class="btn btn-primary" href="{% url 'risk_apply' %}">{% icon "plus" %}Risk accept</a></p>{% endif %}</div>{% endif %}
+</div>
+{% endblock %}

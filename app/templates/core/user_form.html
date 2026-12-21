@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{% if target %}Edit {{ target.username }}{% else %}New local user{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'users' %}">Users</a> /</div><h1>{% if target %}{{ target.username }}{% else %}New local user{% endif %}</h1>
+  {% if target and target.source == "ldap" %}<p class="lede">Directory account. Its name, e-mail and role are synchronised from Active Directory at every sign-in; here you can only deactivate it.</p>
+  {% elif not target %}<p class="lede">Local accounts work even when the directory is unreachable. Keep at least one local administrator as a break-glass account.</p>{% endif %}</div></div>
+<div class="card" style="max-width: 640px">
+  <form method="post" autocomplete="off">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid" style="grid-template-columns: 1fr">{% include "partials/form_fields.html" %}</div>
+    <div class="form-actions"><button class="btn btn-primary">{% if target %}Save{% else %}Create user{% endif %}</button><a class="btn btn-ghost" href="{% url 'users' %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

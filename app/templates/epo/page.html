@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Trellix ePO{% if system %} · {{ system.acronym }}{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>{% if system %}{% endif %}<h1>Trellix ePO</h1>
+</div>
+  <div class="actions">{% if servers and can_edit %}<form method="post" action="{% url 'epo_read' %}">{% csrf_token %}<button class="btn btn-primary">{% icon "refresh" %}Sync now</button></form>{% endif %}
+    {% if is_admin %}<a class="btn" href="{% url 'epo_connection' %}">{% icon "plug" %}Connection</a>{% endif %}
+    {% if rows %}<a class="btn" href="?format=csv&amp;scope={{ which }}&amp;show={{ show }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{% icon "download" %}CSV</a>{% endif %}</div>
+</div>
+
+{% if not servers %}
+<div class="card"><div class="empty">{% icon "shield" %}<h3>No ePO server is connected</h3>
+  <p>Give the address of the ePO console and a read-only account, and the systems it manages are read and tied to the assets on file. Until then, whether an agent is installed is known from the host scans alone, and whether it reaches ePO is not known.</p>
+  {% if is_admin %}<p><a class="btn btn-primary" href="{% url 'epo_connection' %}?server=new">{% icon "plug" %}Connect to ePO</a></p>{% else %}<p class="muted">An administrator sets the connection up.</p>{% endif %}</div></div>
+{% else %}
+{% for s in servers %}{% if s.stand_in %}<div class="notice">{% icon "info" %}<div><p><strong>{{ s.name }}</strong> is a stand-in: its systems were loaded (a lab or a demonstration), and nothing answers at its address. It is never contacted; what is shown is what was loaded.</p></div></div>{% endif %}{% endfor %}
+<div class="epo-servers">{% for s in servers %}<span class="badge {% if s.status == 'ok' %}tone-good{% elif s.status == 'failed' %}tone-critical{% else %}tone-muted{% endif %}" title="{{ s.message|default:s.base_url }}">{{ s.name }}: {% if s.status == "ok" %}read {{ s.synced_at|naturaltime|default:"never" }}{% if s.info.version %} · {{ s.info.version }}{% endif %}{% elif s.status == "failed" %}could not be read{% else %}not read yet{% endif %}</span>{% endfor %}
+  {% for s in servers %}{% if s.status == "failed" %}<div class="notice tone-critical">{% icon "octagon-alert" %}<div><p><strong>{{ s.name }}</strong>: {{ s.message }}</p></div></div>{% endif %}{% endfor %}</div>
+
+{% if system %}
+<div class="kpi-row">
+  <a class="tile {% if good == assets and assets %}ok{% endif %}" href="?scope=ato"><span class="tile-label">Communicating{% info "Computers whose ePO agent reports in." %}</span><span class="tile-value">{{ good }}<span class="unit">of {{ assets }}</span></span><span class="tile-sub">computers of {{ system.acronym }}</span></a>
+  <a class="tile {% if stale %}alert{% endif %}" href="?scope=ato&amp;show=stale"><span class="tile-label">Not communicating{% info "The ePO agent has gone quiet." %}</span><span class="tile-value">{{ stale }}</span></a>
+  <a class="tile {% if unmanaged %}alert{% endif %}" href="?scope=ato&amp;show=unmanaged"><span class="tile-label">Unmanaged{% info "Detected by ePO, but no agent manages it." %}</span><span class="tile-value">{{ unmanaged }}</span></a>
+  <a class="tile {% if unknown_count %}alert{% endif %}" href="#unknown"><span class="tile-label">Not in ePO{% info "Assets ePO holds no system for." %}</span><span class="tile-value">{{ unknown_count }}</span></a>
+  <a class="tile {% if old %}alert{% endif %}" href="?scope=ato&amp;show=old"><span class="tile-label">Old content{% info "Endpoint Security content (AMCore / DAT) older than 30 days." %}</span><span class="tile-value">{{ old }}</span><span class="tile-sub">AMCore / DAT</span></a>
+  <a class="tile {% if unencrypted %}alert{% endif %}" href="?scope=ato&amp;show=unencrypted"><span class="tile-label">Unencrypted{% info "Drives not encrypted, as ePO's encryption product reports." %}</span><span class="tile-value">{{ unencrypted }}</span></a>
+</div>
+{% endif %}
+
+{% if host_firewall %}{% with f=host_firewall %}
+<div class="card section" id="host-firewall">
+  <div class="card-head"><h2>Host firewall{% info "Which product the host firewall of this ATO is, and so where the firewall of its hosts is read." %}</h2></div>
+  <form method="post" action="{% url 'epo_firewall' %}">{% csrf_token %}
+    <div class="option-list">
+      {% for c in f.choices %}<label class="option{% if c.current %} current{% endif %}{% if not can_edit %} disabled{% endif %}"><input type="radio" name="product" value="{{ c.value }}"{% if c.current %} checked{% endif %}{% if not can_edit %} disabled{% endif %}>
+        <span><span class="primary">{{ c.label }}</span><span class="sub">{{ c.about }}</span></span></label>
+      {% endfor %}
+    </div>
+    {% if can_edit %}<div class="form-actions"><button class="btn btn-primary">Save</button></div>{% endif %}
+  </form>
+  <p class="card-foot">{% if f.uses_epo %}ePO lists the firewall module on <strong>{{ f.listed }}</strong> of the {{ f.held }} system{{ f.held|pluralize }} it holds for {{ system.acronym }}; {{ f.reporting }} of them report{{ f.reporting|pluralize:"s," }} to ePO.{% if f.listed < f.held %} <a href="?scope=ato&amp;show=nofirewall">Systems with no firewall module</a>.{% endif %} {{ f.presence }}{% else %}ePO lists the firewall module on {{ f.listed }} of the {{ f.held }} system{{ f.held|pluralize }} it holds for {{ system.acronym }}.{% endif %}
+    {% if f.by %}Chosen by {{ f.by }}{% if f.at %} on {{ f.at|date:"j M Y" }}{% endif %}.{% endif %} The choice says where the reading is taken from. It does not change what is read, and it is kept in the history.{% if not can_edit %} The program's ISSO sets it.{% endif %}</p>
+</div>
+{% endwith %}{% endif %}
+
+<div class="card flush section">
+  <div class="card-head"><h2>Systems in ePO</h2><span class="sub">{{ rows|length }} shown{% if more %} of {{ rows|length|add:more }}{% endif %}</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    <div class="seg-control">{% if system %}<a href="?scope=ato&amp;show={{ show }}"{% if which == "ato" %} class="on"{% endif %}>{{ system.acronym }} ({{ counts.ato }})</a>{% endif %}<a href="?scope=none&amp;show={{ show }}"{% if which == "none" %} class="on"{% endif %} title="Systems ePO manages that are an asset of no ATO on file">In no ATO ({{ counts.none }})</a><a href="?scope=all&amp;show={{ show }}"{% if which == "all" %} class="on"{% endif %}>Everything ({{ counts.all }})</a></div>
+    <input type="hidden" name="scope" value="{{ which }}">
+    <select name="show" data-autosubmit aria-label="Show">{% for key, label in shows %}<option value="{{ key }}"{% if show == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Name or address…" aria-label="Find a system"></div><button class="btn">{% icon "search" %}Find</button>
+  </form>
+  <div class="table-wrap"><table class="table compact checks">
+    <thead><tr><th>System</th><th>Asset</th><th>Agent</th><th>Last contact</th><th>Products</th><th>Content</th><th>Drive</th><th>System Tree</th></tr></thead>
+    <tbody>{% for r in rows %}{% with e=r.endpoint %}<tr>
+      <td class="title"><span class="primary">{{ e.name }}</span><span class="sub mono">{{ e.ip_address }}{% if e.os_type %} · {{ e.os_type }}{% endif %}</span></td>
+      <td>{% if e.asset %}<a href="{% url 'asset_detail' e.asset.pk %}">{{ e.asset.hostname }}</a><span class="sub">{{ e.system.acronym }} · by {{ e.matched_by }}</span>{% else %}<span class="badge tone-warning" title="ePO manages it and it is an asset of no ATO on file">No asset</span>{% endif %}</td>
+      <td>{% if e.agent_version %}<span class="mono">{{ e.agent_version }}</span>{% else %}<span class="faint">none</span>{% endif %}</td>
+      <td><span class="check-cell state-{{ r.agent.0 }} tone-{% if r.agent.0 == 'good' %}good{% elif r.agent.0 == 'bad' %}critical{% else %}warning{% endif %}" title="{% if e.last_update %}{{ e.last_update|date:'j M Y H:i' }}{% endif %}"><span class="check-dot state-{{ r.agent.0 }}"></span><span>{{ r.agent.1 }}</span></span></td>
+      <td class="small">{% for name, version in e.products.items %}<span class="chip" title="{{ name }}">{{ name|cut:"Endpoint Security "|truncatechars:22 }} <span class="mono">{{ version }}</span></span>{% empty %}<span class="faint">none listed</span>{% endfor %}</td>
+      <td><span class="check-cell state-{{ r.content.0 }} tone-{% if r.content.0 == 'good' %}good{% elif r.content.0 == 'bad' %}critical{% else %}muted{% endif %}" title="{% if e.dat_date %}{{ e.dat_version }} of {{ e.dat_date|date:'j M Y' }}{% endif %}"><span class="check-dot state-{{ r.content.0 }}"></span><span>{{ r.content.1 }}</span></span></td>
+      <td><span class="check-cell state-{{ r.drive.0 }} tone-{% if r.drive.0 == 'good' %}good{% elif r.drive.0 == 'bad' %}critical{% elif r.drive.0 == 'warn' %}warning{% else %}muted{% endif %}" title="{{ e.encryption_detail }}"><span class="check-dot state-{{ r.drive.0 }}"></span><span>{{ r.drive.1 }}</span></span></td>
+      <td class="small muted">{{ e.group_path|truncatechars:44 }}</td>
+    </tr>{% endwith %}{% empty %}<tr><td colspan="8"><div class="empty"><p>{% if last %}No system matches.{% else %}ePO has not been read yet.{% endif %}</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+{% if unknown %}<div class="card section" id="unknown">
+  <div class="card-head"><h2>Not in ePO{% info "Computers of this ATO that ePO holds no system for." %}</h2><span class="sub">{{ unknown_count }} computer{{ unknown_count|pluralize }}</span></div>
+  <p>{% for asset in unknown %}<a class="chip" href="{% url 'asset_detail' asset.pk %}">{{ asset.hostname }} <span class="faint">{{ asset.os_label|default:asset.get_kind_display }}</span></a>{% endfor %}{% if unknown_count > unknown|length %}<span class="faint small">and {{ unknown_count|add:"-200" }} more</span>{% endif %}</p>
+  <p class="card-foot">Either the agent was never installed, or ePO knows the machine by another name. A host scan says whether the agent is on it.</p>
+</div>{% endif %}
+{% endif %}
+{% endblock %}

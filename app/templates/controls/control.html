@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% load monitoring viz humanize %}
+{% block title %}{{ control.control_id }} · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'controls' %}">Controls</a> / <a href="{% url 'controls' %}?family={{ control.family }}#list">{{ control.family }} {{ control.family_name }}</a> /</div>
+    <h1>{{ control.control_id }} <span class="h1-sub">{{ control.title }}</span></h1>
+    <p class="lede">{% control_badge row.status %}{% if row.by_monitoring %} as {{ row.monitoring_product }} has it{% elif row.source == "stig" %} by STIG results{% elif row.source == "capability" %} by a capability{% elif row.source == "both" %} by STIG results and a capability{% endif %}
+      · NIST SP 800-53 Rev {{ system.revision }}{% if not in_scope %} · <span class="badge tone-muted">not in this ATO's control set</span>{% endif %}
+      {% if parent %} · enhancement of <a href="{% url 'control_detail' parent.control_id %}">{{ parent.control_id }}</a>{% endif %}</p>
+  </div>
+</div>
+
+<div class="grid cols-2-1">
+  <div class="card">
+    <div class="card-head"><h2>Status{% info "Why the control has this status, from the evidence on file." %}</h2></div>
+    {% if row.by_monitoring %}
+      <p>{% if row.evidence_status == "none" %}Nothing on file here speaks to this control{% else %}The evidence on file has this control as <em>{{ row.evidence_status|control_label }}</em>{% endif %}, and <strong>{{ row.monitoring_product }}</strong> has it as <em>{{ row.monitoring|reading_label }}</em>: that is what it is counted as.</p>
+      <p class="muted">{% if row.status == "open" %}A POA&amp;M item naming {{ control.control_id }} moves it to <em>On POA&amp;M</em>; it is satisfied when {{ row.monitoring_product }} has it compliant. {% elif row.status == "poam" %}An active POA&amp;M item names it ({{ row.poam|length }}). {% elif row.status == "partial" %}A partially satisfied control counts as {{ cfg.controls.partial_credit }} of a satisfied one. {% endif %}What {{ row.monitoring_product }} holds for it is below (<a href="{% url 'scoring' %}#m-controls">how it counts</a>).</p>
+    {% elif row.status == "na" %}
+      <p>Marked <strong>not applicable</strong> for {{ system.acronym }}{% if state.updated_by %} by {{ state.updated_by }} on {{ state.updated_at|date:"j M Y" }}{% endif %}.</p>
+    {% elif row.status == "satisfied" %}
+      <p>{{ row.ccis_evidenced }} of its {{ row.ccis_total }} CCI{{ row.ccis_total|pluralize }} {{ row.ccis_evidenced|pluralize:"has,have" }} evidence, and nothing on {{ row.ccis_evidenced|pluralize:"it,them" }} is left open:
+        {% if row.by_stig %}{{ row.passing|intcomma }} STIG check result{{ row.passing|pluralize }} pass{{ row.passing|pluralize:"es," }}{% endif %}{% if row.by_stig and row.by_capability %}, and {% endif %}{% if row.by_capability %}{{ row.capabilities|join:", " }} answer{{ row.capabilities|length|pluralize:"s," }} it{% endif %}.</p>
+    {% elif row.status == "partial" %}
+      <p><strong>{{ row.offset }} finding{{ row.offset|pluralize }} {{ row.offset|pluralize:"is,are" }} open on the hosts</strong> for this control, and {{ row.capabilities|join:", " }} answer{{ row.capabilities|length|pluralize:"s," }} the same requirement{{ held_ccis|length|pluralize }} ({% for c in held_ccis %}{{ c.cci_id }}{% if not forloop.last %}, {% endif %}{% endfor %}). The capability takes precedence, so the control is <strong>partially satisfied</strong> and not unsatisfied: the requirement is met at one layer and still owed at another.</p>
+      <p class="muted">The finding{{ row.offset|pluralize }} stay{{ row.offset|pluralize:"s," }} open under STIG posture and in the CAT I figures until {{ row.offset|pluralize:"it is,they are" }} fixed on the hosts. It becomes fully <em>Satisfied</em> when the hosts pass. A partially satisfied control counts as {{ cfg.controls.partial_credit|floatformat:"-2" }} of a satisfied one (<a href="{% url 'scoring' %}#m-controls">how the score is worked out</a>).</p>
+    {% elif row.status == "accepted" and row.poam and not row.poam_accepted %}
+      <p>Nothing on it is left open: <strong>{{ row.accepted }} finding{{ row.accepted|pluralize }}</strong> that map{{ row.accepted|pluralize:"s," }} to this control {{ row.accepted|pluralize:"is,are" }} listed by an ongoing <a href="{% url 'poam' %}">POA&amp;M item</a> and not counted, for or against. It reads <em>On POA&amp;M</em>: the weakness is documented, with a plan and a date, and is not risk accepted.</p>
+      <p class="muted"><a href="{% url 'stig_findings' %}?control={{ control.control_id }}&amp;status=poam">The finding{{ row.accepted|pluralize }} on the POA&amp;M</a></p>
+    {% elif row.status == "accepted" %}
+      <p>Nothing on it is left open, but <strong>{{ row.accepted }} finding{{ row.accepted|pluralize }}</strong> that map{{ row.accepted|pluralize:"s," }} to this control {{ row.accepted|pluralize:"is,are" }} carried under a <a href="{% url 'risk' %}">risk acceptance</a>. The control is not satisfied in the plain sense: the Authorizing Official has accepted the weakness, and it returns to <em>Not satisfied</em> the day the acceptance ends.</p>
+      <p class="muted"><a href="{% url 'stig_findings' %}?control={{ control.control_id }}&amp;status=accepted">The accepted finding{{ row.accepted|pluralize }}</a></p>
+    {% elif row.status == "open" %}
+      <p><strong>{{ row.open_total }} open finding{{ row.open_total|pluralize }}</strong> map{{ row.open_total|pluralize:"s," }} to this control
+        ({{ row.open|dict_get:1 }} CAT I, {{ row.open|dict_get:2 }} CAT II, {{ row.open|dict_get:3 }} CAT III) and no active POA&amp;M item names it.</p>
+      <p class="muted">It becomes satisfied when the findings are fixed. It becomes <em>partially satisfied</em> as soon as a capability applied to {{ system.acronym }} answers the requirement{{ open_ccis|length|pluralize }} the findings are on ({% for c in open_ccis|slice:":6" %}{{ c.cci_id }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if open_ccis|length > 6 %}…{% endif %}){% if suggestions %}: see <em>Suggested capabilities</em> below{% endif %}{% if offset_cats|length < 3 %}. A capability takes precedence over {% for c in offset_cats %}{{ c|cat_label }}{% if not forloop.last %} and {% endif %}{% empty %}no{% endfor %} findings only{% endif %}. A POA&amp;M item naming {{ control.control_id }} moves it to <em>On POA&amp;M</em>.</p>
+    {% elif row.status == "poam" %}
+      <p>{% if row.open_total %}<strong>{{ row.open_total }} open finding{{ row.open_total|pluralize }}</strong> map{{ row.open_total|pluralize:"s," }} to this control, and it{% else %}It{% endif %} is carried on the POA&amp;M ({{ row.poam|length }} active item{{ row.poam|length|pluralize }}{% if row.poam_accepted %}, risk accepted{% endif %}).</p>
+      {% if row.open_total %}<p class="muted">A capability applied to {{ system.acronym }} that answers the requirement{{ open_ccis|length|pluralize }} the findings are on ({% for c in open_ccis|slice:":6" %}{{ c.cci_id }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if open_ccis|length > 6 %}…{% endif %}) makes it partially satisfied{% if suggestions %}: see <em>Suggested capabilities</em> below{% endif %}.</p>{% endif %}
+    {% else %}
+      <p>Nothing speaks to this control yet: no STIG check in the uploaded checklists cites one of its {{ row.ccis_total }} CCI{{ row.ccis_total|pluralize }}, and no applied capability answers it.</p>
+      <p class="muted">Controls like this are usually answered by a network or enterprise capability, or by policy in the security plan.</p>
+    {% endif %}
+    {% if row.accepted and row.status != "accepted" %}<p class="muted">{{ row.accepted }} more finding{{ row.accepted|pluralize }} on this control {{ row.accepted|pluralize:"is,are" }} under a <a href="{% url 'risk' %}">risk acceptance</a> or on the POA&amp;M, and not counted here.</p>{% endif %}
+    {% if row.note %}<p class="prose note">{{ row.note }}</p>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Control</h2></div>
+    <div class="prose control-text">{{ control.text|default:"(no statement text)" }}</div>
+    {% if enhancements %}<p class="card-foot">Enhancements: {% for e in enhancements %}<a class="tag" href="{% url 'control_detail' e.control_id %}" title="{{ e.title }}">{{ e.control_id }}</a> {% endfor %}</p>{% endif %}
+  </div>
+</div>
+
+{% monitoring_reading system row %}
+
+<section class="card section" id="assessment" aria-labelledby="assess-h">
+  <div class="card-head"><h2 id="assess-h">Assessment{% info "What an assessor makes of this control. It stands beside what the evidence adds up to and never replaces it." %}</h2>
+    <div class="tools">{% if assessment %}<span class="badge tone-{{ assessment.tone }}">{{ assessment.get_determination_display }}</span>{% else %}<span class="badge tone-muted">Not assessed</span>{% endif %}</div></div>
+  {% if assessment %}
+    <p>{{ assessment.get_determination_display }}, by <strong>{{ assessment.assessed_name|default:assessment.assessed_by }}</strong>{% if assessment.assessed_role %} ({{ assessment.assessed_role|upper }}){% endif %} on {{ assessment.assessed_at|date:"j M Y H:i" }}.{% if assessment.note %} <span class="muted">“{{ assessment.note }}”</span>{% endif %}</p>
+    {% if assessment_moved %}<div class="notice tone-warning">{% icon "triangle-alert" %}<div><p><strong>The evidence has moved since.</strong> When this was assessed the evidence read “{{ assessed_as }}”{% if assessment.engine_summary %} ({{ assessment.engine_summary }}){% endif %}; it reads “{{ row.label }}” now. The assessment stands until somebody records a new one.</p></div></div>{% endif %}
+  {% else %}
+    <p class="muted">Nobody has recorded a determination on this control yet. What the evidence adds up to is above; the determination is the assessor's own.</p>
+  {% endif %}
+  {% if ws.can_assess_control and in_scope %}
+  <form method="post" action="{% url 'control_assess' control.control_id %}" class="assess-form no-print">{% csrf_token %}
+    <fieldset class="assess-choice"><legend class="sr-only">Determination</legend>
+      {% for value, label in determinations %}<label class="choice"><input type="radio" name="determination" value="{{ value }}" required{% if assessment and assessment.determination == value %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+    </fieldset>
+    <label class="sr-only" for="assess-note">Basis</label>
+    <textarea id="assess-note" name="note" rows="2" maxlength="2000" placeholder="What it rests on: the evidence looked at, the interview, the observation. Needed where the determination differs from what the evidence on file shows, and for not applicable."></textarea>
+    <div class="form-actions"><button class="btn btn-primary">{% icon "check" %}Save</button>
+      <span class="muted small">Recorded under your name. It does not change the status above, which is worked out from the evidence.</span></div>
+  </form>
+  {% elif not in_scope %}<p class="muted small">This control is not in {{ system.acronym }}'s control set, so it is not assessed for it.</p>
+  {% elif not ws.can_assess_control %}<p class="muted small">Recording a determination is for the SCA and the ISSM.</p>{% endif %}
+  {% if assessments|length > 1 %}
+  <details class="assess-history"><summary>Earlier assessments ({{ assessments|length|add:"-1" }})</summary>
+    <table class="table compact"><thead><tr><th>When</th><th>Determination</th><th>By</th><th>Evidence then{% info "What the evidence read when the assessment was made." %}</th><th>Basis</th></tr></thead>
+      <tbody>{% for a in assessments|slice:"1:" %}<tr><td class="nowrap">{{ a.assessed_at|date:"j M Y H:i" }}</td><td><span class="badge tone-{{ a.tone }}">{{ a.get_determination_display }}</span></td>
+        <td>{{ a.assessed_name|default:a.assessed_by }}</td><td class="small">{{ a.engine_summary|default:"–" }}</td><td class="small">{{ a.note|default:"–" }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+  {% endif %}
+</section>
+
+{% include "readiness/_control_ties.html" %}
+
+{% if tie and tie.kind != "none" %}
+<div class="card section" id="answers">
+  <div class="card-head"><h2>Answered by{% info "What answers this control around the hosts (the network, the directory and other services) and on the hosts themselves." %}</h2></div>
+  <div class="tie-list tie-single">
+    <div class="tie-head" aria-hidden="true"><span><span class="swatch s-1"></span>Around the hosts</span><span>Evidence</span><span><span class="swatch s-2"></span>On the hosts</span></div>
+    {% include "controls/_tie_row.html" with t=tie %}
+  </div>
+</div>
+{% endif %}
+
+{% if justifications %}
+<div class="card section">
+  <div class="card-head"><h2>Capabilities{% info "The capabilities applied to this ATO that answer this control." %}</h2></div>
+  {% for j in justifications %}
+  <div class="justification">
+    <div class="just-head"><a class="primary" href="{% url 'capability_detail' j.key %}">{{ j.capability }}</a> <span class="tag">{{ j.component }}</span>
+      {% if j.system %}<span class="badge tone-accent" title="Enforces the requirement for the whole authorization boundary">System-wide</span>{% else %}<span class="badge tone-muted" title="Met on the capability's own platform">The device itself</span>{% endif %}
+      {% if j.offsets %}<span class="badge has-icon tone-good-soft" title="Takes precedence over an open host finding on the same CCI: the control is then partially satisfied">{% icon "circle-dot" %}takes precedence over host findings</span>{% endif %}
+      {% if j.applied.provider %}<span class="faint">· {{ j.applied.provider }}</span>{% endif %}</div>
+    {% if j.applied.statement %}<p class="prose">{{ j.applied.statement }}</p>{% endif %}
+    {% if j.why %}<ul class="reasons">{% for w in j.why %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+    {% if j.requirements %}<details class="fold"><summary>DISA requirements behind this ({{ j.requirements|length }})</summary>
+      <ul class="req-list">{% for r in j.requirements %}<li><span class="mono">{{ r.0 }}</span> {% cat_badge r.2 %} {{ r.1 }}</li>{% endfor %}</ul></details>{% endif %}
+    <p class="faint small">CCIs: {{ j.ccis|join:", " }}</p>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card flush section">
+  <div class="card-head"><h2>CCIs with evidence{% info "Each CCI is one requirement DISA derives from this control." %}</h2><span class="sub">{{ evidenced|length }} of {{ row.ccis_total }}</span></div>
+  {% if evidenced %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>CCI</th><th>Requirement</th><th>Status</th><th>STIG checks</th><th>Capability</th></tr></thead>
+    <tbody>{% for c in evidenced %}
+      <tr>
+        <td class="nowrap"><span class="primary mono">{{ c.cci_id }}</span><span class="sub">{{ c.item }}{% if c.legacy %} <span title="DISA's CCI list places this CCI in Revision 3 of SP 800-53 only; a STIG still cites it, so it is read here by control number.">(Rev 3, by control number)</span>{% elif not c.native %} <span title="DISA's CCI list places this CCI only in the other revision of SP 800-53; it is read here by control number.">(by control number)</span>{% endif %}</span></td>
+        <td class="title">{{ c.definition }}
+          {% if c.rules %}<details class="fold"><summary>{{ c.rules|length }}{% if c.rules_more %} of {{ c.rules|length|add:c.rules_more }}{% endif %} STIG rule{{ c.rules|length|pluralize }}</summary>
+            <table class="table compact mini"><thead><tr><th>Rule</th><th>CAT</th><th>STIG</th><th class="num">Open</th><th class="num">Not reviewed</th><th class="num">Pass</th></tr></thead>
+              <tbody>{% for r in c.rules %}<tr><td class="nowrap"><a class="mono" href="{% url 'stig_rule' r.rule_id %}" title="{{ r.title }}">{{ r.ref }}</a></td><td>{% cat_badge r.cat %}</td><td>{{ r.benchmark|truncatechars:44 }}</td>
+                <td class="num">{% if r.O %}<a href="{% url 'stig_findings' %}?q={{ r.vuln_num }}&amp;status=O"><strong>{{ r.O }}</strong></a>{% else %}<span class="zero">0</span>{% endif %}</td><td class="num">{{ r.NR|zero_dash }}</td><td class="num">{{ r.NF|zero_dash }}</td></tr>{% endfor %}</tbody></table>
+            {% if c.rules_more %}<p class="faint small">{{ c.rules_more }} more rule{{ c.rules_more|pluralize }}: <a href="{% url 'stig_findings' %}?cci={{ c.cci_id }}&amp;status=all">all findings for {{ c.cci_id }}</a></p>{% endif %}</details>{% endif %}</td>
+        <td class="nowrap"><span class="badge tone-{{ c.tone }}">{{ c.label }}</span></td>
+        <td class="nowrap">{% if c.nf or c.open_total or c.offset_total or c.not_reviewed or c.accepted_total %}{% if c.open_total %}<strong>{{ c.open_total }} open</strong> · {% endif %}{% if c.offset_total %}<strong>{{ c.offset_total }} open</strong>, a capability takes precedence · {% endif %}{% if c.accepted_total %}{{ c.accepted_total }} risk accepted · {% endif %}{{ c.nf }} pass{% if c.not_reviewed %}<span class="sub">{{ c.not_reviewed }} not reviewed</span>{% endif %}{% else %}<span class="zero">–</span>{% endif %}</td>
+        <td>{% for cover in c.coverage %}<span class="tag cap" title="{{ cover.component }}{% if cover.scope == 'system' %}: system-wide{% else %}: the device itself{% endif %}">{{ cover.capability }}</span> {% empty %}<span class="zero">–</span>{% endfor %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="empty compact"><p>No CCI of this control has evidence.</p></div>{% endif %}
+  {% if silent %}<details class="fold" style="padding: 8px 18px 14px"><summary>{{ silent|length }} CCI{{ silent|length|pluralize }} with no evidence</summary>
+    <table class="table compact"><tbody>{% for c in silent %}<tr><td class="nowrap mono">{{ c.cci_id }}<span class="sub">{{ c.item }}</span></td><td>{{ c.definition }}</td></tr>{% endfor %}</tbody></table></details>{% endif %}
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><h2>POA&amp;M</h2></div>
+    {% if poam_items %}<ul class="plain-list">{% for item in poam_items %}<li><a class="primary" href="{% url 'poam_detail' item.pk %}">{{ item.emass_id|default:"Item" }}</a> {{ item.title|truncatechars:90 }}
+      <span class="sub">{{ item.get_status_display }}{% if item.scheduled_completion %} · due {{ item.scheduled_completion|date:"j M Y" }}{% endif %}{% if item.is_overdue %} · <strong>overdue</strong>{% endif %}</span></li>{% endfor %}</ul>
+    {% elif row.status == "satisfied" or row.status == "na" or row.status == "accepted" %}<p class="muted">None, and none is needed while the control is {{ row.label|lower }}.</p>
+    {% elif row.status == "partial" and not row.by_monitoring %}<p class="muted">None. The open finding{{ row.offset|pluralize }} on the hosts {{ row.offset|pluralize:"is,are" }} what a POA&amp;M item would carry: upload the eMASS POA&amp;M export on the <a href="{% url 'poam' %}">POA&amp;M</a> page.</p>
+    {% else %}<p class="muted">No active POA&amp;M item names {{ control.control_id }}. Upload the eMASS POA&amp;M export on the <a href="{% url 'poam' %}">POA&amp;M</a> page; an item that lists this control justifies it.</p>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Suggested capabilities{% info "Capabilities from the catalog that could answer this control, not applied to this ATO yet." %}</h2></div>
+    {% if suggestions %}
+    <p class="muted small">Apply the ones {{ system.acronym }} has. A capability that maps to a requirement with an open host finding takes precedence over it: the control then shows as partially satisfied instead of not satisfied.</p>
+    <ul class="plain-list">{% for s in suggestions %}<li><a class="primary" href="{% url 'capability_detail' s.key %}">{{ s.name }}</a>
+      {% if s.system %}<span class="badge tone-accent">System-wide</span>{% else %}<span class="badge tone-muted">The device itself</span>{% endif %}{% if s.answers_open %} <span class="badge has-icon tone-good-soft" title="It maps to a CCI this control has an open finding on">{% icon "circle-dot" %}answers what is open</span>{% endif %}<span class="sub">{{ s.category }} · {{ s.ccis }} of this control's CCIs</span></li>{% endfor %}</ul>
+    <p class="card-foot"><a href="{% url 'capabilities' %}">Whole catalog</a> · <a href="{% url 'capability_new' %}">Add your own</a></p>
+    {% elif row.status == "na" or row.status == "satisfied" or row.status == "accepted" %}<p class="muted">Nothing more is needed here: it is {{ row.label|lower }}.</p>
+    {% else %}<p class="muted">No catalog entry maps to this control's CCIs. <a href="{% url 'capability_new' %}">Add a capability of your own</a> that answers it.</p>{% endif %}
+  </div>
+</div>
+
+{% if can_edit %}
+<div class="card section">
+  <div class="card-head"><h2>Applicability</h2></div>
+  <form method="post" class="na-form">{% csrf_token %}
+    <label class="tailor-check"><input type="checkbox" name="not_applicable"{% if state.not_applicable %} checked{% endif %}> {{ control.control_id }} is not applicable to {{ system.acronym }}</label>
+    <label for="na-note">Reason</label>
+    <textarea id="na-note" name="note" rows="3" placeholder="e.g. Tailored out with AO approval: the system has no wireless capability.">{{ state.note }}</textarea>
+    <div class="form-actions"><button class="btn btn-primary">Save</button></div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

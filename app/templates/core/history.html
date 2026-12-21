@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Changes{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Changes</h1>
+  </div>
+</div>
+<p class="lede">Every upload and change, newest first. Undo puts back what one changed; an undo can be redone. Analysts and administrators can undo.</p>
+
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Undoable{% info "The most recent changes keep their saved state, and can be undone." %}</span><span class="tile-value">{{ keep }}</span></div>
+  <div class="tile"><span class="tile-label">Saved states{% info "The saved states on disk. Older ones are cleared automatically." %}</span><span class="tile-value">{{ used_mb }}<span class="unit">MB</span></span></div>
+</div>
+
+{% for job in jobs %}{% if not job.is_finished %}
+<div class="notice tone-accent section" data-job-watch="{{ job.pk }}" data-status-url="{% url 'import_status' %}">{% icon "hourglass" %}<div><p><strong>{{ job.label }}</strong> is running. This page refreshes when it has finished.</p></div></div>
+{% endif %}{% endfor %}
+
+<div class="card flush section" id="changes">
+  {% include "partials/pager.html" with at="top" anchor="changes" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>When</th><th>Who</th><th>ATO</th><th>Change</th><th>State</th><th></th></tr></thead>
+    <tbody>
+    {% for a in page %}
+      <tr{% if a.state == "undone" %} class="undone"{% endif %}>
+        <td class="nowrap">{{ a.ts|date:"j M Y H:i" }}<span class="sub">{{ a.ts|days_ago }}</span></td>
+        <td>{{ a.username|default:"–" }}</td>
+        <td>{% if a.system_label %}<span class="tag">{{ a.system_label }}</span>{% else %}<span class="faint">all</span>{% endif %}</td>
+        <td class="title"><span class="primary">{{ a.label }}</span>
+          {% for job in a.jobs.all %}{% if job.kind == "import" %}<span class="sub"><a href="{% url 'import_job' job.pk %}">What this upload changed</a></span>{% endif %}{% endfor %}</td>
+        <td class="nowrap">{% if a.state == "undone" %}<span class="badge has-icon tone-muted">{% icon "undo" %}Undone</span><span class="sub">{{ a.undone_at|date:"j M H:i" }}{% if a.undone_by %} by {{ a.undone_by }}{% endif %}</span>
+          {% else %}<span class="badge tone-good">In effect</span>{% endif %}</td>
+        <td class="nowrap right">
+          {% if can_edit %}
+            {% if a.undoable %}<form class="inline-form" method="post" action="{% url 'undo' %}" data-confirm="Undo: {{ a.label }}?">{% csrf_token %}<input type="hidden" name="action" value="{{ a.pk }}"><button class="btn btn-sm" data-busy="Undoing…">{% icon "undo" %}Undo</button></form>
+            {% elif a.redoable %}<form class="inline-form" method="post" action="{% url 'redo' %}">{% csrf_token %}<input type="hidden" name="action" value="{{ a.pk }}"><button class="btn btn-sm" data-busy="Redoing…">{% icon "redo" %}Redo</button></form>
+            {% elif a.state == "applied" %}<span class="faint small" title="{{ a.undo_reason }}">{{ a.undo_reason|truncatechars:60 }}</span>{% endif %}
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6"><div class="empty">{% icon "history" %}<h3>Nothing has been changed yet</h3><p>Uploads, capabilities and ATO edits appear here.</p></div></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="changes" %}
+</div>
+{% endblock %}

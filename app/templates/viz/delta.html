@@ -1,0 +1,1 @@
+{% load viz %}{% if value is not None %}<span class="delta {{ state }}">{% if direction == "up" %}{% icon "arrow-up-right" %}{% elif direction == "down" %}{% icon "arrow-down-right" %}{% else %}{% icon "minus" %}{% endif %}{{ text }}</span>{% if label %} <span class="faint">{{ label }}</span>{% endif %}{% endif %}

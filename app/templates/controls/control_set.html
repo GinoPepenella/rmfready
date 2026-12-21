@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Control set · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Control set</h1>
+</div>
+</div>
+{% if baseline_note %}<div class="notice tone-accent">{% icon "info" %}<div><p>{{ baseline_note }}</p></div></div>{% endif %}
+<div class="grid cols-2 section">
+  <div class="card">
+    <div class="card-head"><h2>Choose a set</h2><span class="sub">by who issues it</span></div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="baseline">
+      {% for g in groups %}
+      <h3 class="option-group">{{ g.title }}</h3>
+      <div class="option-list">
+      {% for o in g.rows %}
+        <label class="option{% if o.current %} current{% endif %}{% if o.disabled %} disabled{% endif %}"><input type="radio" name="baseline" value="{{ o.value }}"{% if o.current %} checked{% endif %}{% if o.disabled or not can_edit %} disabled{% endif %}>
+          <span><span class="primary">{{ o.label }}</span><span class="sub">{% if o.why %}{{ o.why }}{% elif o.says %}{{ o.says }}{% elif o.follows %}follows the evidence{% elif o.value == "library" %}{{ library|length }} set{{ library|length|pluralize }} on file for Revision {{ system.revision }}{% elif o.value == "cnssi" %}{{ o.count }} controls for {{ system.categorization_label }}; any of the 27 categorizations{% else %}{{ o.count }} controls{% endif %}</span>
+          {% if o.value == "cnssi" and not o.disabled %}<span class="option-more" data-shows-for="baseline:cnssi">
+            {% for part in cnssi_levels %}<label class="mini">{{ part.label }} <select name="cat_{{ part.letter }}"{% if not can_edit %} disabled{% endif %}>{% for value, name in level_choices %}<option value="{{ value }}"{% if part.value == value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>{% endfor %}</span>{% endif %}
+          {% if o.value == "library" and library %}<span class="option-more" data-shows-for="baseline:library"><label class="mini">Set <select name="control_set"{% if not can_edit %} disabled{% endif %}>{% for row in library %}<option value="{{ row.set.pk }}"{% if system.control_set_id == row.set.pk %} selected{% endif %}>{{ row.set.name }} ({{ row.count }})</option>{% endfor %}</select></label></span>{% endif %}
+          </span></label>
+      {% endfor %}
+      </div>
+      {% endfor %}
+      {% if can_edit %}<div class="form-actions"><button class="btn btn-primary">Apply</button></div>{% endif %}
+    </form>
+    <p class="card-foot">{% if system.revision == "5" %}CNSSI and DCSA sets under Revision 5 are read from {{ cnssi_source }}; the Isolated LAN, MUSA and SUSA overlays then take out the controls the DCSA overlay does not select, by control number ({{ overlay_source }}).{% else %}DCSA sets under Revision 4: {{ overlay_source }}. {{ overlay_note }}{% endif %}
+      FedRAMP's and CMS's baselines and NIST's privacy baseline are the lists those bodies publish as OSCAL profiles ({% for name, text in issuers.items %}{{ text }}{% if not forloop.last %}; {% endif %}{% endfor %}): the controls they select, not their parameter values.</p>
+  </div>
+  <div>
+  <div class="card">
+    <div class="card-head"><h2>Load a list</h2></div>
+    <p class="muted">Export the system's controls from eMASS or Xacta, or take the baseline an agency publishes: an <strong>OSCAL profile or catalog</strong> (JSON or XML, as NIST, FedRAMP, CMS and others publish theirs), or any spreadsheet or text file with a column of control numbers such as <code>AC-2</code>, <code>AC-2(1)</code>. {% if custom_count %}A custom list of {{ custom_count }} controls is on file for this ATO.{% endif %}</p>
+    {% if can_edit %}
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="upload">
+      <div class="field"><label for="cs-file">File (.json, .xml, .xlsx, .csv or .txt)</label><input id="cs-file" type="file" name="file" accept=".json,.xml,.xlsx,.xlsm,.csv,.txt"></div>
+      <div class="field" style="margin-top: 10px"><label for="cs-text">Control numbers</label><textarea id="cs-text" name="controls" rows="3" placeholder="AC-1, AC-2, AC-2(1), AC-3 …"></textarea></div>
+      <div class="field" style="margin-top: 10px"><label for="cs-name">Library name <span class="faint">(optional)</span></label><input id="cs-name" type="text" name="library_name" maxlength="120" placeholder="e.g. DHS 4300A High, IRS Pub 1075, Program X tailored set">
+        <span class="help">With a name, the list is kept for every ATO of Revision {{ system.revision }} to choose. Without one, it is this ATO's custom list only.</span></div>
+      <div class="form-grid tight" style="margin-top: 10px">
+        <div class="field"><label for="cs-issuer">Issued by <span class="faint">(optional)</span></label><input id="cs-issuer" type="text" name="library_issuer" maxlength="120" placeholder="the agency or program"></div>
+        <div class="field"><label for="cs-source">Source <span class="faint">(optional)</span></label><input id="cs-source" type="text" name="library_source" maxlength="300" placeholder="document, version, date"></div>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary">{% icon "upload" %}Load and use</button></div>
+    </form>
+    {% endif %}
+  </div>
+  <div class="card flush section">
+    <div class="card-head"><h2>Library</h2><span class="sub">control sets kept by name, for Revision {{ system.revision }}{% if library_other %} · {{ library_other }} more for the other revision{% endif %}</span></div>
+    {% if library %}
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Control set</th><th>Issued by</th><th class="num">Controls</th><th>Used by</th><th></th></tr></thead>
+      <tbody>{% for row in library %}<tr>
+        <td class="title"><span class="primary">{{ row.set.name }}</span><span class="sub">{{ row.set.source|default:"" }}{% if row.set.source %} · {% endif %}loaded {{ row.set.created_at|date:"j M Y" }}{% if row.set.created_by %} by {{ row.set.created_by }}{% endif %}</span></td>
+        <td>{{ row.set.issuer|default:"" }}</td><td class="num">{{ row.count }}</td>
+        <td>{% for acronym in row.used_by %}<span class="tag">{{ acronym }}</span> {% empty %}<span class="muted">no ATO</span>{% endfor %}</td>
+        <td class="right">{% if user.role == "admin" and not row.used_by %}<form class="inline-form" method="post" data-confirm="Remove {{ row.set.name }} from the library?">{% csrf_token %}<input type="hidden" name="action" value="library_delete"><input type="hidden" name="control_set" value="{{ row.set.pk }}"><button class="btn btn-sm btn-ghost" title="Remove from the library">{% icon "trash" %}<span class="sr-only">Remove</span></button></form>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="empty">Nothing in the library yet. A list loaded above with a name is kept here.</p>{% endif %}
+  </div>
+  </div>
+</div>
+<div class="card section">
+  <div class="card-head"><h2>Current set</h2><span class="sub">{{ system.baseline_label }}{% if current is not None %} · {{ current|length }}{% endif %}</span></div>
+  {% if current is None %}<p class="muted">This set has no fixed list: a control is counted as soon as a checklist, a capability or a POA&amp;M item speaks to it.</p>
+  {% else %}<div class="tag-cloud">{% for cid in current %}<a class="tag" href="{% url 'control_detail' cid %}">{{ cid }}</a> {% endfor %}</div>{% endif %}
+</div>
+{% endblock %}

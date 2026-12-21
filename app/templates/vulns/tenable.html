@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Tenable.sc{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Tenable.sc</h1>
+</div>
+  <div class="actions no-print">
+    {% if connection %}<form class="inline-form" method="post" action="{% url 'tenable_refresh' %}">{% csrf_token %}<button class="btn btn-primary" data-busy="Looking…">{% icon "refresh" %}Refresh</button></form>{% endif %}
+    {% if is_admin %}<a class="btn" href="{% url 'tenable_connection' %}">{% icon "plug" %}{% if connection %}Connection{% else %}Connect{% endif %}</a>{% endif %}
+  </div>
+</div>
+
+{% if not connection %}
+<div class="card"><div class="empty">{% icon "radar" %}<h3>No Tenable.sc is connected yet</h3>
+  <p>Give its address and a pair of API keys: its active scans and their results are listed here, and the ones you choose are pulled. Scan files exported by hand (.nessus, or results as .csv) are still taken on the <a href="{% url 'imports' %}">Import</a> page.</p>
+  {% if is_admin %}<p><a class="btn btn-primary" href="{% url 'tenable_connection' %}">{% icon "plug" %}Connect to Tenable.sc</a></p>{% else %}<p class="muted">An administrator connects it.</p>{% endif %}
+</div></div>
+{% else %}
+
+{% if connection.status == "failed" %}<div class="notice tone-critical">{% icon "octagon-alert" %}<div><p><strong>{{ connection.name }} did not answer the last time.</strong> {{ connection.message }}</p><p class="muted">What is listed below is as it was {% if connection.listed_at %}on {{ connection.listed_at|date:"j M Y H:i" }}{% else %}before{% endif %}.</p></div></div>{% endif %}
+
+<div class="kpi-row">
+  <div class="tile {% if connection.status == 'ok' %}ok{% elif connection.status == 'failed' %}alert{% endif %}"><span class="tile-label">{% icon "plug" %}{{ connection.name }}</span><span class="tile-value tile-when">{% if connection.status == "ok" %}Connected{% elif connection.status == "failed" %}Not answering{% else %}Not checked{% endif %}</span><span class="tile-sub">{% if info.version %}version {{ info.version }} · {% endif %}{% if info.username %}{{ info.username }}{% if info.organization %}, {{ info.organization }}{% endif %}{% endif %}</span></div>
+  <a class="tile" href="{% qs scans='followed' page=None %}#scans"><span class="tile-label">{% icon "radar" %}Followed{% info "Active scans whose newest results are pulled." %}</span><span class="tile-value">{{ followed|intcomma }}<span class="unit">of {{ total_scans|intcomma }}</span></span></a>
+  <a class="tile {% if counts.held %}warn{% endif %}" href="{% qs results='held' page=None %}#results"><span class="tile-label">{% icon "archive" %}Held{% info "Results pulled, but applied to no ATO yet." %}</span><span class="tile-value">{{ counts.held|intcomma }}</span></a>
+  <a class="tile" href="{% qs results='applied' page=None %}#results"><span class="tile-label">{% icon "circle-check" %}Applied{% info "Results imported into an ATO." %}</span><span class="tile-value">{{ counts.applied|intcomma }}</span></a>
+  <div class="tile"><span class="tile-label">{% icon "clock" %}Listed</span><span class="tile-value tile-when">{% if connection.listed_at %}{{ connection.listed_at|timesince }}{% else %}–{% endif %}</span><span class="tile-sub">{% if connection.listed_at %}ago · {% endif %}{{ connection.schedule_label|lower }}</span></div>
+</div>
+
+<div class="card flush section" id="scans">
+  <div class="card-head"><h2>Active scans{% info "The scans set up in Tenable.sc." %}</h2><span class="sub">{{ scan_rows|length }} of {{ total_scans }}</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    <div class="seg-control">
+      <a href="{% qs scans=None %}#scans"{% if not only %} class="on"{% endif %}>All</a>
+      <a href="{% qs scans='followed' %}#scans"{% if only == "followed" %} class="on"{% endif %}>Followed ({{ followed }})</a>
+      <a href="{% qs scans='free' %}#scans"{% if only == "free" %} class="on"{% endif %}>Not followed</a>
+    </div>
+    {% if only %}<input type="hidden" name="scans" value="{{ only }}">{% endif %}
+    <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Scan name, repository, owner, addresses…" aria-label="Find a scan"></div>
+    <button class="btn">{% icon "search" %}Find</button>
+    {% if q or only %}<a class="btn btn-ghost" href="{% url 'tenable' %}#scans">Clear</a>{% endif %}
+  </form>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Scan</th><th>Repository</th><th>Schedule</th><th>Newest result</th><th>Sent to</th></tr></thead>
+    <tbody>{% for row in scan_rows %}<tr>
+      <td class="title"><span class="primary">{{ row.scan.name }}</span><span class="sub">{% if row.scan.policy %}{{ row.scan.policy }}{% endif %}{% if row.scan.owner %} · {{ row.scan.owner }}{% endif %}</span>
+        {% if row.scan.targets %}<span class="sub mono" title="{{ row.scan.targets }}">{{ row.scan.targets|truncatechars:70 }}</span>{% endif %}</td>
+      <td>{{ row.scan.repository|default:"–" }}</td>
+      <td class="nowrap">{{ row.scan.schedule|default:"–" }}</td>
+      <td class="nowrap">{% if row.latest %}<a href="{% qs scan=row.scan.pk results=None page=None %}#results">{% if row.latest.finished_at %}{{ row.latest.finished_at|date:"j M Y H:i" }}{% else %}{{ row.latest.status }}{% endif %}</a><span class="sub">{{ row.latest.status }}{% if row.latest.scanned_ips is not None %} · {{ row.latest.scanned_ips|intcomma }} host{{ row.latest.scanned_ips|pluralize }}{% endif %}</span>{% else %}<span class="faint">none listed</span>{% endif %}</td>
+      <td class="routes">
+        {% for route in row.routes %}<form class="inline-form" method="post" action="{% url 'tenable_route' row.scan.pk %}">{% csrf_token %}<input type="hidden" name="remove" value="{{ route.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><span class="tag route" title="{% if route.hosts %}Only: {{ route.hosts }}{% else %}Every host of the scan{% endif %}"><strong>{{ route.system.acronym }}</strong>{% if route.hosts %} · some hosts{% endif %}<button class="link-btn" aria-label="Stop sending {{ row.scan.name }} to {{ route.system.acronym }}" title="Stop sending it there">×</button></span></form> {% endfor %}
+        {% if row.scan.hold %}<form class="inline-form" method="post" action="{% url 'tenable_route' row.scan.pk %}">{% csrf_token %}<input type="hidden" name="remove" value="hold"><input type="hidden" name="next" value="{{ request.get_full_path }}"><span class="tag route" title="Its results are pulled and held until they are applied to an ATO">Held<button class="link-btn" aria-label="Stop holding the results of {{ row.scan.name }}" title="Stop pulling it to hold">×</button></span></form> {% endif %}
+        <details class="fold assign"><summary>{% if row.routes or row.scan.hold %}Add{% else %}Follow{% endif %}</summary>
+          <form method="post" action="{% url 'tenable_route' row.scan.pk %}" class="assign-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <select name="system" aria-label="Where the results of {{ row.scan.name }} go"><option value="hold">Hold them: no ATO yet</option>{% for system in systems %}<option value="{{ system.pk }}">{{ system.acronym }}</option>{% endfor %}</select>
+            <input type="text" name="hosts" placeholder="Every host, or only: 10.1.2.0/24, web-*" aria-label="Only these hosts" spellcheck="false">
+            <button class="btn btn-sm" data-busy="Saving…">Save</button>
+          </form></details>
+      </td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty compact">{% icon "radar" %}<h3>{% if q or only %}No scan like that{% else %}Tenable.sc lists no active scan these keys may use{% endif %}</h3>{% if not q and not only %}<p>Results of scans that were run by hand are below: any of them can be pulled.</p>{% endif %}</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad">A scan of a whole network can go to several ATOs: add each, and name its hosts (addresses, ranges such as 10.1.2.10-40, networks such as 10.1.2.0/24, names, or names with a star). Left empty, every host of the scan goes to the ATO.</p>
+</div>
+
+<div class="card flush section" id="results">
+  <div class="card-head"><h2>Scan results</h2><span class="sub">{% if chosen %}of {{ chosen.name }} · <a href="{% qs scan=None page=None %}#results">all results</a>{% else %}of the last {{ connection.days_back }} days, newest first{% endif %}</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    <div class="seg-control">
+      <a href="{% qs results=None page=None %}#results"{% if not state %} class="on"{% endif %}>All ({{ counts.all }})</a>
+      <a href="{% qs results='held' page=None %}#results"{% if state == "held" %} class="on"{% endif %}>Held ({{ counts.held }})</a>
+      <a href="{% qs results='applied' page=None %}#results"{% if state == "applied" %} class="on"{% endif %}>Applied ({{ counts.applied }})</a>
+      <a href="{% qs results='new' page=None %}#results"{% if state == "new" %} class="on"{% endif %}>Not pulled ({{ counts.new }})</a>
+    </div>
+    {% if state %}<input type="hidden" name="results" value="{{ state }}">{% endif %}{% if chosen %}<input type="hidden" name="scan" value="{{ chosen.pk }}">{% endif %}
+    <div class="grow"><input type="search" name="rq" value="{{ rq }}" placeholder="Result or scan name, repository, owner…" aria-label="Find a result"></div>
+    <button class="btn">{% icon "search" %}Find</button>
+  </form>
+  {% include "partials/pager.html" with page=results at="top" anchor="results" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Result</th><th>Finished</th><th class="num">Hosts</th><th>Here</th><th>Apply</th></tr></thead>
+    <tbody>{% for r in results %}<tr>
+      <td class="title"><span class="primary">{{ r.name|default:r.scan_name|default:r.remote_id }}</span><span class="sub">{% if r.scan_name and r.scan_name != r.name %}{{ r.scan_name }} · {% endif %}{{ r.repository }}{% if r.owner %} · {{ r.owner }}{% endif %}</span></td>
+      <td class="nowrap">{% if r.finished_at %}{{ r.finished_at|date:"j M Y H:i" }}{% else %}<span class="faint">–</span>{% endif %}<span class="sub">{{ r.status }}{% if r.import_status and r.import_status != "Finished" %} · import: {{ r.import_status }}{% endif %}</span></td>
+      <td class="num">{% if r.hosts is not None %}{{ r.hosts|intcomma }}<span class="sub">in the file</span>{% elif r.scanned_ips is not None %}{{ r.scanned_ips|intcomma }}{% if r.total_ips %}<span class="sub">of {{ r.total_ips|intcomma }}</span>{% endif %}{% else %}–{% endif %}</td>
+      <td>{% for a in r.applied.all %}<a class="badge tone-good" href="{% if a.job_id %}{% url 'import_job' a.job_id %}{% else %}#{% endif %}" title="Imported {{ a.applied_at|date:'j M Y H:i' }}{% if a.hosts %} · only: {{ a.hosts }}{% endif %}">{{ a.system.acronym }}</a> {% empty %}{% if r.pulled %}<span class="badge tone-warning">Held</span>{% elif r.pull_error %}<span class="badge tone-critical" title="{{ r.pull_error }}">Pull failed</span>{% elif not r.finished %}<span class="badge tone-muted">{{ r.status|default:"Not finished" }}</span>{% elif not r.downloadable %}<span class="badge tone-muted" title="Tenable.sc no longer has this result's file">No file left</span>{% else %}<span class="faint">Not pulled</span>{% endif %}{% endfor %}
+        {% if r.pulled %}<span class="sub">pulled {{ r.pulled_at|date:"j M H:i" }}{% if r.size %} · {{ r.size|filesizeformat }}{% endif %}</span>{% elif r.pull_error %}<span class="sub tone-critical-ink">{{ r.pull_error|truncatechars:110 }}</span>{% endif %}</td>
+      <td>{% if r.finished and r.downloadable or r.pulled %}
+        <form method="post" action="{% url 'tenable_apply' r.pk %}" class="assign-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          {% if systems %}<select name="system" aria-label="The ATO to apply {{ r.name }} to">{% for system in systems %}<option value="{{ system.pk }}">{{ system.acronym }}</option>{% endfor %}</select>
+          <input type="text" name="hosts" placeholder="Every host, or only…" aria-label="Only these hosts" spellcheck="false">
+          <button class="btn btn-sm" data-busy="Applying…">Apply</button>{% endif %}
+          {% if not r.pulled %}<button class="btn btn-sm{% if not systems %} btn-primary{% endif %}" formaction="{% url 'tenable_pull' r.pk %}" data-busy="Pulling…" title="Download its file and hold it">{% icon "download" %}Pull{% if not systems %} and hold{% endif %}</button>{% endif %}
+        </form>{% if not systems %}<span class="sub">No ATO is on file yet: pulled results are held until one is.</span>{% endif %}
+      {% else %}<span class="faint small">{% if not r.finished %}when it has finished{% else %}its file is gone{% endif %}</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty compact">{% icon "archive" %}<h3>{% if state or rq or chosen %}No result like that{% else %}Tenable.sc lists no result of the last {{ connection.days_back }} days{% endif %}</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with page=results anchor="results" %}
+  <p class="card-foot pad">Applying a result imports its scan file into the ATO, as an upload of it would: its hosts become assets there, findings it no longer reports are closed, and the import is listed under <a href="{% url 'imports' %}">Import</a>, where it can be undone. The same result can be applied to more than one ATO.</p>
+</div>
+{% endif %}
+{% endblock %}

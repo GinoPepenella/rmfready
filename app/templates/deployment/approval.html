@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{{ approval.label }} · {{ deployment.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'deployment_approvals' %}">Approvals</a> / <a href="{% url 'deployment_detail' deployment.pk %}">{{ deployment.name }}</a> /</div>
+    <h1>{{ approval.label }} <span class="badge tone-{% if approval.override %}critical{% elif approval.decision == 'approved' %}good-strong{% else %}warning{% endif %}">{{ approval.decided_at|date:"j M Y H:i" }}</span></h1>
+    <p class="lede">The decision as it was recorded, with what it rested on as that stood. Nothing on this page changes afterwards.</p></div>
+  <div class="actions no-print"></div>
+</div>
+
+{% if approval.override %}<div class="notice tone-critical section dep-override-note">{% icon "shield-alert" %}<div><p><strong>Approved by override</strong> — {{ approval.decided_name|default:approval.decided_by }} — {{ approval.override_reason }}</p>
+  <p class="small">The checklist did not allow this approval when it was taken. What was outstanding on the systems it covers is listed below, as it stood.</p></div></div>{% endif %}
+<div class="notice tone-accent section">{% icon "landmark" %}<div><p><strong>What this is.</strong> {{ approval.statement }}</p></div></div>
+
+<div class="grid cols-2 section">
+  <div class="card"><div class="card-head"><h2>Decision</h2></div>
+    <dl class="kv"><dt>Decision</dt><dd>{{ approval.label }}</dd>{% if approval.override %}<dt>Justification</dt><dd>{{ approval.override_reason|linebreaksbr }}</dd>{% endif %}<dt>Deployment</dt><dd>{{ deployment.name }} · {{ deployment.get_scenario_display }}</dd><dt>ATO</dt><dd>{{ system.acronym }} ({{ system.name }})</dd>
+      <dt>Scope</dt><dd>{% if approval.decision == "approved" %}{{ approval.get_scope_display }}: {{ approval.systems|length }} system{{ approval.systems|length|pluralize }}{% else %}Nothing was approved{% endif %}</dd>
+      <dt>Decided by</dt><dd>{{ approval.decided_name|default:approval.decided_by }} ({{ approval.decided_by }}){% if approval.decided_role %}, {{ approval.decided_role }}{% endif %}</dd><dt>Date and time</dt><dd>{{ approval.decided_at|date:"j M Y H:i:s T" }}</dd>
+      <dt>Comments</dt><dd>{{ approval.comments|linebreaksbr|default:"–" }}</dd></dl></div>
+  <div class="card"><div class="card-head"><h2>Gate{% info "The conditions as they were evaluated when the decision was taken." %}</h2><span class="sub">{{ met }} of {{ approval.gate.conditions|length }} conditions met</span></div>
+    <ul class="dep-conditions">{% for c in approval.gate.conditions %}<li class="{% if c.met %}met{% else %}unmet{% endif %}">{% if c.met %}{% icon "circle-check" %}{% else %}{% icon "circle-x" %}{% endif %}<span><strong>{{ c.label }}</strong><span class="why">{{ c.detail }}</span></span></li>{% endfor %}</ul>
+    <p class="small faint">Evaluated {{ approval.gate.evaluated_at|slice:":19" }} from the records as they then were (data version {{ approval.gate.data_version }}).</p></div>
+</div>
+
+{% if approval.systems %}<div class="card flush section">
+  <div class="card-head pad-head"><h2>Systems{% info "The systems the approval covers, and no others." %}</h2><span class="sub">{{ approval.systems|length }}</span></div>
+  <div class="table-wrap"><table class="table compact"><thead><tr><th>System</th><th>Type</th><th>Checklist</th><th class="num">Satisfied</th><th class="num">Excepted</th><th class="num">Not applicable</th></tr></thead><tbody>
+    {% for s in approval.systems %}<tr><td><a class="primary" href="{% url 'asset_detail' s.asset %}">{{ s.hostname }}</a><span class="sub">{{ s.ip }}{% if s.os %} · {{ s.os }}{% endif %}{% if s.owner %} · {{ s.owner }}{% endif %}</span></td><td class="small">{{ s.type|default:"–" }}</td>
+      <td class="small">{{ s.template }}{% if s.version %} v{{ s.version }}{% endif %}</td><td class="num">{{ s.satisfied }} of {{ s.applies }}</td><td class="num">{{ s.exception|zero_dash }}</td><td class="num">{{ s.na|zero_dash }}</td></tr>
+    <tr class="dep-approval-reqs"><td colspan="6"><details class="fold"><summary>Requirements ({{ s.requirements|length }}){% info "As they stood at the decision." %}</summary>
+      <table class="table compact"><tbody>{% for r in s.requirements %}<tr><td class="small">{{ r.title }}{% if not r.mandatory %} <span class="faint">(not mandatory)</span>{% endif %}</td><td class="small nowrap">{{ r.status|title }}</td><td class="small muted">{{ r.why }}</td></tr>{% endfor %}</tbody></table></details></td></tr>{% endfor %}
+  </tbody></table></div></div>{% endif %}
+
+{% if approval.exceptions %}<div class="card flush section">
+  <div class="card-head pad-head"><h2>Exceptions and N/A{% info "Lines accepted, and lines answered not applicable." %}</h2></div>
+  <div class="table-wrap"><table class="table compact"><thead><tr><th>System</th><th>Line</th><th>Kind</th><th>Reason</th><th>Asked by</th><th>Accepted by</th></tr></thead><tbody>
+    {% for e in approval.exceptions %}<tr><td class="small">{{ e.system|default:"the deployment" }}</td><td class="small">{{ e.requirement }}</td><td class="small nowrap">{{ e.kind }}{% if e.expires %}<span class="sub">until {{ e.expires }}</span>{% endif %}</td>
+      <td class="small">{{ e.justification }}{% if e.reference %}<span class="sub">{{ e.reference }}</span>{% endif %}</td><td class="small">{{ e.requested_by }}</td><td class="small">{{ e.decided_by }}<span class="sub">{{ e.decided_at|slice:":10" }}</span></td></tr>{% endfor %}
+  </tbody></table></div></div>{% endif %}
+
+{% if approval.evidence %}<div class="card flush section">
+  <div class="card-head pad-head"><h2>Evidence{% info "On file at the decision, each artifact named by its SHA-256." %}</h2><span class="sub">{{ approval.evidence|length }} artifact{{ approval.evidence|length|pluralize }}</span></div>
+  <div class="table-wrap"><table class="table compact"><thead><tr><th>File</th><th>Kind</th><th>System</th><th>Processing</th><th>Review</th><th>SHA-256</th><th>Uploaded</th></tr></thead><tbody>
+    {% for e in approval.evidence %}<tr><td class="small"><a href="{% url 'artifact' e.artifact %}">{{ e.name|truncatechars:50 }}</a></td><td class="small">{{ e.kind }}</td><td class="small">{{ e.system|default:"–" }}</td><td class="small">{{ e.status }}</td>
+      <td class="small">{{ e.review }}</td><td class="mono small" title="{{ e.sha256 }}">{{ e.sha256|slice:":16" }}…</td><td class="small nowrap">{{ e.uploaded_at|slice:":10" }}<span class="sub">{{ e.uploaded_by }}</span></td></tr>{% endfor %}
+  </tbody></table></div></div>{% endif %}
+
+{% if approval.overridden %}<div class="card flush section" id="overridden">
+  <div class="card-head pad-head"><h2>Overridden{% info "Set aside by the override: outstanding on the systems it approved, at the moment of the decision." %}</h2></div>
+  <ul class="dep-out-list">{% for item in approval.overridden %}<li class="blocks"><span class="badge tone-critical">{{ item.system|default:"Deployment" }}</span><span class="what">{{ item.text }}</span></li>{% endfor %}</ul></div>{% endif %}
+
+{% if approval.gate.outstanding and not approval.override %}<div class="card flush section">
+  <div class="card-head pad-head"><h2>Outstanding{% if approval.decision == "approved" and approval.scope == "partial" %}{% info "At the moment of the decision, on the systems the approval does not cover." %}{% else %}{% info "At the moment of the decision." %}{% endif %}</h2></div>
+  <ul class="dep-out-list">{% for item in approval.gate.outstanding %}<li{% if item.blocks %} class="blocks"{% endif %}><span class="badge tone-{% if item.blocks %}critical{% else %}muted{% endif %}">{{ item.system|default:"Deployment" }}</span><span class="what">{{ item.text }}</span></li>{% endfor %}</ul></div>{% endif %}
+{% endblock %}

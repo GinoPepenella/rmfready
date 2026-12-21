@@ -1,13 +1,15 @@
 #!/bin/bash
-# deploy.sh - everything RMF Ready needs besides `docker compose`. Safe to run again: settings and data are kept.
+# deploy.sh - sets RMF Ready up and starts it. Safe to run again: the settings and the data are kept.
 #
-#   ./deploy.sh                          get this machine ready: load the images, write the settings (.env). No network
-#   docker compose up -d                 turn it on
-#   docker compose down                  turn it off
-#
-#   ./deploy.sh bundle                   write dist/rmfready-<version>-offline.tar, all that a machine without a network
-#                                        needs: carry it over, unpack it, run ./deploy.sh there
-#   ./deploy.sh build                    build the images again from this folder's source (needs internet access)
+#   sudo ./deploy.sh                     load the images, write the settings (.env), start, and wait until it answers
+#   sudo ./deploy.sh build               only build the images from this folder (needs internet access); what runs is left
+#                                        alone until the next  sudo ./deploy.sh
+#   sudo ./deploy.sh bundle              write rmfready-<version>.zip: all that a machine without a network needs
+#   sudo ./deploy.sh status              what runs, and whether it answers
+#   sudo ./deploy.sh stop                turn it off (the data stays)
+#   sudo ./deploy.sh manage COMMAND...   a management command of the application, e.g.
+#                                          ./deploy.sh manage stig_library /import/U_SRG-STIG_Library.zip
+#                                        (a file it reads goes into the folder import/ first)
 #
 #   --hostname NAME                      the name or address people type in the browser
 #   --port 8443                          the HTTPS port
@@ -16,19 +18,21 @@
 #   --ad-domain none                     local accounts only
 #   --cert FILE --key FILE               serve this certificate instead of the self-signed one
 #
-# Run it with sudo (as root) unless you know that you want rootless containers, and docker compose the same way.
+# Needs podman (or Docker) and a compose command: podman-compose (dnf install podman-compose) or Docker Compose.
+# An installation of 5.x is taken over where it is: its data, its settings and its certificate stay.
 set -euo pipefail
 umask 077
 cd "$(dirname "${BASH_SOURCE[0]}")"
 VERSION="$(cat VERSION)"
+PROJECT=rmfready                       # the compose project: its containers are rmfready-*, its volumes rmfready_*
 say() { printf '%s\n' "$*"; }
 warn() { printf '  ! %s\n' "$*" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 ACTION=deploy
-case "${1:-}" in bundle|build) ACTION="$1"; shift; [ $# -eq 0 ] || die "./deploy.sh $ACTION takes no options" ;; esac
+case "${1:-}" in build|bundle|status|stop) ACTION="$1"; shift ;; manage) ACTION=manage; shift ;; esac
 HOSTNAME_GIVEN=""; PORT_GIVEN=""; AD_GIVEN=""; CERT=""; KEY=""
-while [ $# -gt 0 ]; do
+while [ "$ACTION" != manage ] && [ $# -gt 0 ]; do
     case "$1" in
         --hostname) HOSTNAME_GIVEN="${2:?--hostname needs a name}"; shift 2 ;;
         --port) PORT_GIVEN="${2:?--port needs a number}"; shift 2 ;;
@@ -42,94 +46,17 @@ done
 case "$HOSTNAME_GIVEN$AD_GIVEN" in *[!A-Za-z0-9.-]*) die "a host name or domain has letters, digits, dots and hyphens only" ;; esac
 case "$PORT_GIVEN" in *[!0-9]*) die "--port needs a number" ;; esac
 
-# ---- the container engine ------------------------------------------------------------------------------------------
+# ---- podman or Docker, and a compose command ------------------------------------------------------------------------
 ENGINE=""
-for candidate in docker podman; do if "$candidate" info >/dev/null 2>&1; then ENGINE=$candidate; break; fi; done
-[ -n "$ENGINE" ] || die "neither docker nor podman can be used by $(id -un). Install podman (dnf install podman), or run this with sudo."
-COMPOSE="$ENGINE compose"          # (what a person types; below, podman is called by its own name, which says less)
+for candidate in podman docker; do if "$candidate" info >/dev/null 2>&1; then ENGINE=$candidate; break; fi; done
+[ -n "$ENGINE" ] || die "neither podman nor docker can be used by $(id -un). Install podman (dnf install podman), or run this with sudo."
 PODMAN=""; if "$ENGINE" --version 2>/dev/null | grep -qi podman; then PODMAN=1; ENGINE=podman; fi
+COMPOSE=""; export PODMAN_COMPOSE_WARNING_LOGS=false
+for candidate in "$ENGINE compose" podman-compose docker-compose; do
+    if $candidate version >/dev/null 2>&1; then COMPOSE="$candidate"; break; fi
+done
 
-# ---- the images ----------------------------------------------------------------------------------------------------
-# images.tar.gz holds the three images of this release. It is what is loaded here, and what a bundle carries.
-IMAGES=("localhost/rmfready-app:$VERSION" "localhost/rmfready-db:$VERSION" "localhost/rmfready-nginx:$VERSION")
-loaded() { local image; for image in "${IMAGES[@]}"; do "$ENGINE" image inspect "$image" >/dev/null 2>&1 || return 1; done; }
-archived() {  # images.tar.gz is there, whole, and of this release
-    local tags image
-    [ -f images.tar.gz ] && tags="$(tar -xzOf images.tar.gz manifest.json 2>/dev/null)" || return 1
-    for image in "${IMAGES[@]}"; do case "$tags" in *"\"$image\""*) ;; *) return 1 ;; esac; done
-}
-fetch() {  # LOCK FILE: download what LOCK names (URL, SHA256) to FILE, unless it is there already
-    local url sum; url="$(sed -n 's/^URL=//p' "$1")"; sum="$(sed -n 's/^SHA256=//p' "$1")"
-    if echo "$sum  $2" | sha256sum -c --status 2>/dev/null; then return 0; fi
-    if curl -fsSL --max-time 900 -o "$2.part" "$url" && echo "$sum  $2.part" | sha256sum -c --status; then mv -f "$2.part" "$2"; return 0; fi
-    rm -f "$2.part"; return 1
-}
-save_images() {
-    say "Writing images.tar.gz (a minute or two)"
-    "$ENGINE" save ${PODMAN:+--multi-image-archive} "${IMAGES[@]}" | gzip > images.tar.gz.new
-    chmod 0644 images.tar.gz.new; mv -f images.tar.gz.new images.tar.gz
-}
-build_images() {
-    local image lock=deploy/compose/app/trivy.lock
-    [ -f deploy/compose/app/Containerfile ] || die "the images of release $VERSION are not here, and this folder has no source to build them from. On a machine that has them, run ./deploy.sh bundle and carry its archive here."
-    say "Building the images (needs internet access; a few minutes)"
-    fetch "$lock" "deploy/compose/build-trivy/$(sed -n 's/^FILE=//p' "$lock")" || warn "Trivy could not be downloaded: the application is built without it"
-    for image in app db nginx; do
-        say "  rmfready-$image"
-        # (label=disable: with SELinux, podman's build steps could otherwise read this folder only where it is under /opt or /usr)
-        "$ENGINE" build ${PODMAN:+--security-opt=label=disable} -f "deploy/compose/$image/Containerfile" -t "localhost/rmfready-$image:$VERSION" . > .build.log 2>&1 \
-            || { tail -n 25 .build.log >&2; die "the image $image did not build (all of it: .build.log)"; }
-    done
-    rm -f .build.log
-    save_images
-}
-if [ "$ACTION" = build ]; then build_images
-elif archived; then
-    if [ "$ACTION" = deploy ]; then say "Loading the images (a minute or two)"; "$ENGINE" load -q -i images.tar.gz >/dev/null; fi
-elif ! loaded; then build_images
-elif [ "$ACTION" = bundle ]; then save_images
-fi
-
-if [ "$ACTION" = build ]; then
-    say "Built. To run them here:  $COMPOSE down && $COMPOSE up -d       For a machine without a network:  ./deploy.sh bundle"
-    exit 0
-fi
-if [ "$ACTION" = bundle ]; then
-    # Only what is named here goes in: no settings, no secret, no data of this installation.
-    FILES=(deploy.sh docker-compose.yml VERSION README.md NOTICE docs images.tar.gz)
-    newer="$(find app deploy requirements.txt -type f ! -name '*.pyc' -newer images.tar.gz -print -quit 2>/dev/null || true)"
-    [ -z "$newer" ] || warn "the source changed after the images were built ($newer): to take that along, ./deploy.sh build first"
-    if [ -f tools/docker-compose.NOTICE ] && fetch tools/docker-compose.NOTICE tools/docker-compose; then
-        chmod 0755 tools/docker-compose; FILES+=(tools/docker-compose tools/docker-compose.NOTICE)
-    else warn "Docker Compose could not be downloaded: the other machine needs a compose tool of its own"; fi
-    OUT="rmfready-$VERSION-offline.tar"
-    say "Writing dist/$OUT"
-    mkdir -p dist
-    tar -cf "dist/$OUT.new" --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' --transform='s|^|rmfready/|' "${FILES[@]}"
-    mv -f "dist/$OUT.new" "dist/$OUT"
-    (cd dist && sha256sum "$OUT" > "$OUT.sha256"; chmod 0644 "$OUT" "$OUT.sha256")
-    say ""
-    say "dist/$OUT ($(du -h "dist/$OUT" | cut -f1)) is all that the other machine needs, besides podman or Docker."
-    say "Carry it and dist/$OUT.sha256 over, then there:"
-    say "  sha256sum -c $OUT.sha256"
-    say "  tar -xf $OUT && cd rmfready"
-    say "  ./deploy.sh && docker compose up -d"
-    exit 0
-fi
-loaded || die "images.tar.gz was loaded, and the images of release $VERSION are still not on this machine"
-
-# ---- the compose command --------------------------------------------------------------------------------------------
-USERCTL="--user"; [ "$(id -u)" != 0 ] || USERCTL=""
-if ! "$ENGINE" compose version >/dev/null 2>&1; then
-    [ -f tools/docker-compose ] || die "'$ENGINE compose' does not work here, and this folder carries no compose tool. Install podman-compose or the Docker Compose plugin."
-    plugins=/usr/local/lib/docker/cli-plugins; [ "$(id -u)" = 0 ] || plugins="$HOME/.docker/cli-plugins"
-    (umask 022; mkdir -p "$plugins"; install -m 0755 tools/docker-compose "$plugins/docker-compose")
-    [ -z "$PODMAN" ] || systemctl $USERCTL enable --now podman.socket >/dev/null 2>&1 || true
-    "$ENGINE" compose version >/dev/null 2>&1 || die "'$ENGINE compose' does not work, even with the Docker Compose that was put into $plugins."
-    say "Docker Compose installed in $plugins (this machine had no compose tool)"
-fi
-
-# ---- the settings --------------------------------------------------------------------------------------------------
+# ---- helpers ---------------------------------------------------------------------------------------------------------
 get() {  # KEY -> its value in .env
     [ -f .env ] || return 0
     local value; value="$(sed -n "s/^$1=//p" .env | head -n 1)"
@@ -145,7 +72,11 @@ put() {  # KEY VALUE: change its line in .env, or add one
 }
 add() { grep -q "^$1=" .env || put "$1" "$2"; }       # only where there is no such line yet
 random() { LC_ALL=C tr -dc "${2:-A-Za-z0-9}" < /dev/urandom | head -c "$1" || true; }
-
+as_root() {  # IMAGE VOLUME COMMAND...: a short command as root in a container that sees the volume at /v, and no network
+    local image="$1" volume="$2"; shift 2
+    "$ENGINE" run --rm --user 0 --network none --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
+        -v "$volume:/v" --entrypoint /bin/sh "$image" -c "$@"
+}
 guess_hostname() {
     local name; name="$(hostname -f 2>/dev/null || hostname)"
     case "$name" in ""|localhost*) name="$(hostname -I 2>/dev/null | awk '{print $1}')" ;; esac
@@ -163,11 +94,83 @@ domain_controllers() {  # DOMAIN -> up to three ldaps:// addresses, from the dom
     printf '%s\n' "$found" | sed 's/\.$//; /^$/d' | head -n 3 | sed 's|^|ldaps://|' | paste -sd ' '
 }
 
+# ---- the images -----------------------------------------------------------------------------------------------------
+# images.tar.gz holds the three images of this release. It is what is loaded here, and what a bundle carries.
+IMAGES=("localhost/rmfready-app:$VERSION" "localhost/rmfready-db:$VERSION" "localhost/rmfready-nginx:$VERSION")
+loaded() { local image; for image in "${IMAGES[@]}"; do "$ENGINE" image inspect "$image" >/dev/null 2>&1 || return 1; done; }
+save_images() {
+    say "Writing images.tar.gz (a minute or two)"
+    "$ENGINE" save ${PODMAN:+--multi-image-archive} "${IMAGES[@]}" | gzip > images.tar.gz.new
+    chmod 0644 images.tar.gz.new; mv -f images.tar.gz.new images.tar.gz
+}
+build_images() {
+    local pair secret=() bundle pull=--pull         # (the newest base images: podman says it as --pull=always)
+    [ -z "$PODMAN" ] || pull=--pull=always
+    [ -f build/app/Dockerfile ] || die "this folder has no source to build the images from"
+    # A network that re-signs TLS is trusted during the build as far as this machine trusts it; nothing of it stays in the images.
+    for bundle in /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem /etc/ssl/certs/ca-certificates.crt; do
+        if [ -r "$bundle" ]; then secret=(--secret "id=ca,src=$bundle"); break; fi
+    done
+    say "Building the images from the official Alpine images of Python, PostgreSQL and nginx (needs internet access; a few minutes)"
+    # (no layer of an earlier build is used: Alpine's newest fixes are the reason to build again)
+    for pair in "app:-f build/app/Dockerfile ." "db:build/db" "nginx:build/web"; do
+        say "  rmfready-${pair%%:*}"
+        # shellcheck disable=SC2086 - the build arguments are the words written just above
+        "$ENGINE" build --no-cache "$pull" "${secret[@]}" -t "localhost/rmfready-${pair%%:*}:$VERSION" ${pair#*:} > .build.log 2>&1 \
+            || { tail -n 25 .build.log >&2; die "the image rmfready-${pair%%:*} did not build (all of it: .build.log)"; }
+    done
+    rm -f .build.log
+    save_images
+}
+case "$ACTION" in
+    build) build_images ;;
+    bundle) loaded || build_images ;;
+    deploy)
+        if [ -f images.tar.gz ] && ! loaded; then say "Loading the images (a minute or two)"; "$ENGINE" load -q -i images.tar.gz >/dev/null; fi
+        loaded || build_images ;;
+esac
+
+if [ "$ACTION" = build ]; then say "The images of $VERSION are built. Nothing was started or replaced: sudo ./deploy.sh does that."; exit 0; fi
+if [ "$ACTION" = bundle ]; then
+    # Only what is named here goes in: no settings, no secret, no data of this installation, no tests.
+    command -v zip >/dev/null || die "the command zip is needed (dnf install zip)"
+    [ -f images.tar.gz ] || save_images
+    newer="$(find app build requirements.txt -type f ! -name '*.pyc' ! -path 'app/tests/*' -newer images.tar.gz -print -quit 2>/dev/null || true)"
+    [ -z "$newer" ] || warn "the source changed after the images were saved ($newer): to take that along, ./deploy.sh build first"
+    OUT="rmfready-$VERSION.zip"; work="$(mktemp -d)"
+    mkdir "$work/rmfready"
+    cp -r deploy.sh docker-compose.yml .dockerignore VERSION README.md NOTICE requirements.in requirements.txt app build docs security images.tar.gz "$work/rmfready/"
+    rm -rf "$work/rmfready/app/tests" "$work/rmfready/app/staticfiles" "$work/rmfready/app/var"
+    find "$work/rmfready" \( -name __pycache__ -o -name '*.pyc' -o -name '.env' -o -name '*.log' \) -prune -exec rm -rf {} +
+    chmod -R u+rwX,go+rX,go-w "$work/rmfready"
+    rm -f "$OUT"; (cd "$work" && zip -qr -X - rmfready) > "$OUT"; rm -rf "$work"
+    chmod 0644 "$OUT"; sha256sum "$OUT" > "$OUT.sha256"
+    say "$OUT ($(du -h "$OUT" | cut -f1)) is all that the other machine needs, besides podman (or Docker) and a compose command."
+    say "Carry it and $OUT.sha256 over, then there:  sha256sum -c $OUT.sha256 && unzip $OUT && cd rmfready && sudo ./deploy.sh"
+    exit 0
+fi
+loaded || die "the images of release $VERSION are not on this machine, and they could not be loaded or built"
+[ -n "$COMPOSE" ] || die "no compose command works here. Install podman-compose (dnf install podman-compose) or the Docker Compose plugin, then run this again."
+
+case "$ACTION" in
+    status) $COMPOSE ps; exec curl -fsSk --max-time 5 -o /dev/null -w 'it answers: HTTP %{http_code}\n' "https://127.0.0.1:$(get RMF_HTTPS_PORT)/healthz" ;;
+    stop) exec $COMPOSE down ;;
+    manage) [ $# -gt 0 ] || die "./deploy.sh manage needs a command (./deploy.sh manage help lists them)"
+            # The commands that store a credential read it from these, never from an argument (no process list or
+            # history holds it): read -rs RMFREADY_SCAN_PASSWORD; export it; sudo --preserve-env=RMFREADY_SCAN_PASSWORD ./deploy.sh manage …
+            pass=()
+            for name in RMFREADY_SCAN_PASSWORD RMFREADY_EPO_PASSWORD RMFREADY_EPO_API_KEY RMFREADY_ADMIN_PASSWORD; do
+                if [ -n "${!name:-}" ]; then pass+=(-e "$name"); fi
+            done
+            exec "$ENGINE" exec -i "${pass[@]}" "$PROJECT-app" /usr/local/bin/rmfready-entrypoint manage "$@" ;;
+esac
+
+# ---- the settings ---------------------------------------------------------------------------------------------------
 NEW=""
 if [ ! -f .env ]; then
     # The database keeps the password it was first made with; settings written anew would not open it.
-    if "$ENGINE" volume inspect rmfready_pgdata >/dev/null 2>&1 && "$ENGINE" run --rm --network none -v rmfready_pgdata:/data:ro --entrypoint /bin/sh "localhost/rmfready-db:$VERSION" -c '[ -s /data/pgdata/PG_VERSION ]'; then
-        die "this machine already holds RMF Ready's data (the volume rmfready_pgdata), and this folder has no .env for it. Copy the .env of that installation here. Or, to start over and DELETE that data: $ENGINE volume rm rmfready_pgdata rmfready_appdata"
+    if "$ENGINE" volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1 && as_root "localhost/rmfready-db:$VERSION" "${PROJECT}_pgdata" '[ -s /v/pgdata/PG_VERSION ]'; then
+        die "this machine already holds RMF Ready's data (the volume ${PROJECT}_pgdata), and this folder has no .env for it. Copy the .env of that installation here. Or, to start over and DELETE that data: $ENGINE volume rm ${PROJECT}_pgdata ${PROJECT}_appdata"
     fi
     NEW=1
     host="${HOSTNAME_GIVEN:-$(guess_hostname)}"
@@ -176,7 +179,7 @@ if [ ! -f .env ]; then
         case "$host" in *[!A-Za-z0-9.-]*) die "a host name has letters, digits, dots and hyphens only" ;; esac
     fi
     cat > .env <<TEXT
-# RMF Ready's settings. After a change:  docker compose down && docker compose up -d
+# RMF Ready's settings. After a change:  sudo ./deploy.sh
 # Keep this file private and keep a copy with your backups: the stored credentials cannot be read without it.
 
 RMF_HOSTNAME='$host'
@@ -213,12 +216,14 @@ add RMF_SECRETS_KEY "$(random 64)"
 add RMF_DB_SUPERUSER_PASSWORD "$(random 32)"
 add RMF_DB_PASSWORD "$(random 32)"
 add RMF_ADMIN_PASSWORD "$(random 6)-$(random 6)-$(random 2 a-z)$(random 2 2-9)A!"
+OLD="$(get RMF_VERSION)"
 put RMF_VERSION "$VERSION"
 [ -z "$HOSTNAME_GIVEN" ] || put RMF_HOSTNAME "$HOSTNAME_GIVEN"
 [ -z "$PORT_GIVEN" ] || put RMF_HTTPS_PORT "$PORT_GIVEN"
 HOST="$(get RMF_HOSTNAME)"; PORT="$(get RMF_HTTPS_PORT)"; PORT="${PORT:-8443}"
 URL="https://$HOST"; [ "$PORT" = 443 ] || URL="$URL:$PORT"
 put RMF_PUBLIC_URL "$URL"
+if grep -q '^RMF_NMAP_PRIVILEGED=' .env; then sed -i '/^RMF_NMAP_PRIVILEGED=/d' .env; fi     # (5.8: nmap is no longer part of it)
 
 # Active Directory: what was asked for, or (the first time) the domain this machine is joined to.
 DOMAIN="$AD_GIVEN"; [ -n "$DOMAIN" ] || [ -z "$NEW" ] || DOMAIN="$(joined_domain)"
@@ -231,52 +236,73 @@ elif [ -n "$DOMAIN" ]; then
     for role in admin issm isso validator sca viewer; do add "RMF_AD_${role^^}_GROUPS" "rmf-$role"; done
 fi
 
-# ---- the folders the containers read -------------------------------------------------------------------------------
+# ---- the folders the containers read --------------------------------------------------------------------------------
 mkdir -p import certs; chmod 0755 import certs
 # The domain controllers' certificate is checked against what this machine trusts, and the authorities put into certs/.
+# Only the certificates in them are copied: a private key left in certs/ never reaches the containers.
 for file in /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/certs/ca-certificates.crt certs/*.crt certs/*.pem; do
-    if [ -r "$file" ] && [ "$file" != certs/ad-ca.pem ]; then cat "$file"; echo; fi
+    if [ -r "$file" ] && [ "$file" != certs/ad-ca.pem ]; then awk '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/' "$file"; fi
 done > .ad-ca.new
 install -m 0644 .ad-ca.new certs/ad-ca.pem; rm -f .ad-ca.new
 
-# ---- the certificate -----------------------------------------------------------------------------------------------
+# ---- what ran here before -------------------------------------------------------------------------------------------
+if "$ENGINE" container inspect "$PROJECT-api" >/dev/null 2>&1; then
+    say "RMF Ready 6.0 runs here: its containers are replaced by $VERSION. Its data stays where it is (the volumes ${PROJECT}_database and ${PROJECT}_files) and is not carried over."
+    for name in web api worker db; do "$ENGINE" rm -f -t 60 "$PROJECT-$name" >/dev/null 2>&1 || true; done
+fi
+# Containers of an earlier release are replaced by the start below (same names). Before that, the volumes they leave
+# are given to the users of the new images: PostgreSQL's official image runs as uid 70 (5.x on UBI: 26), nginx's as
+# uid 101 (5.x: 1001; 6.0: 100). The application keeps uid 10001. Nothing in them is changed but the owner.
+for volume in pgdata tls; do
+    if "$ENGINE" volume inspect "${PROJECT}_$volume" >/dev/null 2>&1; then
+        case $volume in pgdata) image=db; owner=70:70 ;; tls) image=nginx; owner=101:101 ;; esac
+        if ! as_root "localhost/rmfready-$image:$VERSION" "${PROJECT}_$volume" "[ \"\$(stat -c %u:%g /v)\" = $owner ]"; then
+            if "$ENGINE" ps --format '{{.Names}}' | grep -Eq "^$PROJECT-"; then
+                say "Stopping RMF Ready${OLD:+ $OLD} to take over its data"; $COMPOSE down >/dev/null 2>&1 || true
+                for name in nginx web worker app api db; do "$ENGINE" rm -f -t 60 "$PROJECT-$name" >/dev/null 2>&1 || true; done
+            fi
+            as_root "localhost/rmfready-$image:$VERSION" "${PROJECT}_$volume" "chown -R $owner /v" || die "the volume ${PROJECT}_$volume could not be given to uid ${owner%%:*}"
+        fi
+    fi
+done
+
+# ---- the certificate ------------------------------------------------------------------------------------------------
 if [ -n "$CERT$KEY" ]; then
-    [ -r "$CERT" ] && [ -r "$KEY" ] || die "--cert and --key each need a file that can be read"
+    { [ -r "$CERT" ] && [ -r "$KEY" ]; } || die "--cert and --key each need a file that can be read"
     [ "$(openssl x509 -in "$CERT" -noout -pubkey)" = "$(openssl pkey -in "$KEY" -pubout)" ] || die "$KEY is not the key of $CERT"
-    "$ENGINE" volume inspect rmfready_tls >/dev/null 2>&1 \
-        || "$ENGINE" volume create --label com.docker.compose.project=rmfready --label com.docker.compose.volume=tls rmfready_tls >/dev/null
+    "$ENGINE" volume inspect "${PROJECT}_tls" >/dev/null 2>&1 \
+        || "$ENGINE" volume create --label "com.docker.compose.project=$PROJECT" --label com.docker.compose.volume=tls "${PROJECT}_tls" >/dev/null
     for pair in "server.crt:$CERT" "server.key:$KEY"; do
-        "$ENGINE" run --rm -i --network none -v rmfready_tls:/etc/nginx/tls --entrypoint /bin/sh "localhost/rmfready-nginx:$VERSION" \
+        "$ENGINE" run --rm -i --network none -v "${PROJECT}_tls:/etc/nginx/tls" --entrypoint /bin/sh "localhost/rmfready-nginx:$VERSION" \
             -c 'umask 077; cat > "/etc/nginx/tls/$1.new" && mv -f "/etc/nginx/tls/$1.new" "/etc/nginx/tls/$1"' sh "${pair%%:*}" < "${pair#*:}"
     done
-    say "Certificate installed: it is served from the next start on"
+    say "Certificate installed"
 fi
 
-# ---- after a restart of this machine -------------------------------------------------------------------------------
-# Docker brings back what was running by itself; podman does it with this service.
+# ---- start ----------------------------------------------------------------------------------------------------------
+say "Starting RMF Ready $VERSION (the first start loads the control catalogs and DISA's STIG library: a few minutes)"
+# (new containers every time: podman-compose would not notice a new image or a new certificate otherwise)
+$COMPOSE up -d --force-recreate --remove-orphans >/dev/null 2>.start.log </dev/null || { tail -n 20 .start.log >&2; die "it did not start (all of it: .start.log)"; }
+rm -f .start.log
 if [ -n "$PODMAN" ]; then
-    systemctl $USERCTL enable podman-restart.service >/dev/null 2>&1 || warn "podman-restart.service could not be switched on: after a restart of this machine, run $COMPOSE up -d"
-    [ -z "$USERCTL" ] || loginctl enable-linger >/dev/null 2>&1 || warn "rootless containers stop when you log out: sudo loginctl enable-linger $(id -un)"
+    # Docker brings back what was running by itself after a restart of this machine; podman does it with this service.
+    USERCTL="--user"; [ "$(id -u)" != 0 ] || USERCTL=""
+    systemctl $USERCTL enable podman-restart.service >/dev/null 2>&1 || warn "podman-restart.service could not be switched on: after a restart of this machine, run sudo ./deploy.sh"
+fi
+UP=""
+for _ in $(seq 200); do
+    if curl -fsk --max-time 3 -o /dev/null "https://127.0.0.1:$PORT/healthz"; then UP=1; break; fi
+    sleep 3
+done
+[ -n "$UP" ] || die "it does not answer at https://127.0.0.1:$PORT/ after ten minutes. What it says:  $COMPOSE logs app"
+if systemctl is-enabled --quiet rmfready-web.service 2>/dev/null; then
+    warn "an older RMF Ready is also installed here as a system service, with a database of its own. To keep it off: systemctl disable --now rmfready-web rmfready-worker"
 fi
 
-# ---- what to do next -----------------------------------------------------------------------------------------------
-RUNNING=""; if "$ENGINE" ps --format '{{.Names}}' | grep -qx rmfready-nginx; then RUNNING=1; fi
-if [ -z "$RUNNING" ]; then
-    for port in "$PORT" "$(get RMF_HTTP_PORT)"; do
-        if (exec 3<>"/dev/tcp/127.0.0.1/${port:-8080}") 2>/dev/null; then warn "port ${port:-8080} is in use by another program: stop that, or choose another port (RMF_HTTPS_PORT, RMF_HTTP_PORT in .env; then run ./deploy.sh again)"; fi
-    done
-fi
-if systemctl is-enabled --quiet rmfready-web.service 2>/dev/null || systemctl is-active --quiet rmfready-web.service 2>/dev/null; then
-    warn "an older RMF Ready is also installed here as a system service, with a database of its own, and starts with this machine. To keep it off: systemctl disable --now rmfready-web rmfready-worker"
-fi
 say ""
-say "RMF Ready $VERSION is ready."
-if [ -n "$RUNNING" ]; then say "  it is running; to take up what changed:  $COMPOSE down && $COMPOSE up -d"
-else say "  turn it on     $COMPOSE up -d       (the first start takes a minute or more)"; fi
-say "  turn it off    $COMPOSE down"
-say "  open           $URL/"
+say "RMF Ready $VERSION is running:  $URL/"
 if [ "$(get RMF_AD_ENABLED)" = true ]; then
-    say "  sign in        with an account of $(get RMF_AD_DOMAIN) (its AD groups give the role: RMF_AD_..._GROUPS in .env),"
-    say "                 or with a local account"
-else say "  sign in        with a local account (for Active Directory: ./deploy.sh --ad-domain your.domain)"; fi
+    say "  sign in        with an account of $(get RMF_AD_DOMAIN) (its AD groups give the role: RMF_AD_..._GROUPS in .env), or with a local account"
+else say "  sign in        with a local account (for Active Directory: sudo ./deploy.sh --ad-domain your.domain)"; fi
 [ -z "$NEW" ] || say "  first account  $(get RMF_ADMIN_USER)  /  $(get RMF_ADMIN_PASSWORD)   (changed at the first sign-in; also in .env)"
+say "  turn it off    sudo ./deploy.sh stop        turn it on again    sudo ./deploy.sh"

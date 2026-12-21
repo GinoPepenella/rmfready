@@ -1,0 +1,84 @@
+/* RMF Ready reports (5.4): a cover with the product's mark, contents, numbered chapters. One stylesheet for the
+   screen and for paper: printed (or saved as PDF by the browser), every chapter starts a page. */
+:root { --ink: #16181d; --ink-2: #4a4f59; --ink-3: #7b808a; --line: #dfe2e7; --band: #0f2747; --accent: #0b6bcb; --good: #0b8a2b; --warn: #b87400; --bad: #c22f2f; --paper: #ffffff; }
+* { box-sizing: border-box; }
+html { background: #eceef1; }
+body.report { margin: 0 auto; max-width: 8.5in; padding: 0 0 48px; font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+a { color: var(--accent); text-decoration: none; }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.9em; }
+.small { font-size: 0.88em; color: var(--ink-2); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.nowrap { white-space: nowrap; }
+.rp-marking { text-align: center; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; padding: 3px 8px; text-transform: uppercase; }
+.rp-marking.top { position: sticky; top: 0; z-index: 5; }
+.rp-bar { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 16px; padding: 10px 18px; margin-bottom: 18px; background: var(--band); color: #fff; }
+.has-marking .rp-bar { top: 22px; }
+.rp-bar a { color: #cfe0f7; font-weight: 600; }
+.rp-bar-title { flex: 1; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-print { font: inherit; font-weight: 650; padding: 6px 14px; border-radius: 8px; border: 0; background: #fff; color: var(--band); cursor: pointer; }
+.rp-cover, .rp-contents, .rp-chapter { background: var(--paper); margin: 0 0 18px; padding: 0.7in 0.75in; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.06); }
+.rp-cover { min-height: 10.2in; display: flex; flex-direction: column; border-top: 14px solid var(--band); }
+.rp-logo { width: 3.1in; height: auto; margin-bottom: 1.6in; }
+.rp-kind { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.rp-cover h1 { margin: 0 0 10px; font-size: 38px; line-height: 1.15; letter-spacing: -0.01em; }
+.rp-program { margin: 0 0 0.6in; font-size: 18px; color: var(--ink-2); }
+.rp-cover-facts { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 40px; padding-top: 22px; border-top: 2px solid var(--line); }
+.rp-cover-facts dt { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-3); }
+.rp-cover-facts dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; }
+.rp-foot { margin-top: auto; padding-top: 30px; font-size: 12px; color: var(--ink-3); }
+.rp-contents h2 { margin: 0 0 14px; font-size: 22px; }
+.rp-contents ol { list-style: none; margin: 0; padding: 0; }
+.rp-contents li a { display: flex; align-items: baseline; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 15px; }
+.rp-contents li span { flex: none; width: 26px; font-weight: 700; color: var(--accent); }
+.rp-head { display: flex; align-items: center; gap: 12px; margin: -0.7in -0.75in 22px; padding: 14px 0.75in; background: var(--band); color: #fff; }
+.rp-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 650; }
+.rp-num { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #fff; color: var(--band); font-weight: 800; }
+.rp-run { font-size: 12px; color: #c5d3e8; }
+.rp-chapter h3 { margin: 22px 0 8px; font-size: 15px; }
+.rp-score { display: grid; grid-template-columns: 2.3in 1fr; gap: 18px; align-items: stretch; margin-bottom: 14px; }
+.rp-score-main { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: 2px 8px; padding: 16px 18px; border: 1px solid var(--line); border-top: 5px solid var(--good); border-radius: 10px; }
+.rp-score-main.tone-warning, .rp-score-main.tone-warning-soft { border-top-color: var(--warn); }
+.rp-score-main.tone-critical { border-top-color: var(--bad); } .rp-score-main.tone-serious { border-top-color: #d9661f; }
+.rp-score-n { font-size: 46px; font-weight: 750; line-height: 1; letter-spacing: -0.02em; }
+.rp-score-of { color: var(--ink-3); }
+.rp-grade { justify-self: end; font-size: 22px; font-weight: 750; padding: 2px 12px; border-radius: 8px; background: #eef3f9; }
+.rp-score-main strong { grid-column: 1 / -1; margin-top: 8px; font-size: 16px; }
+.rp-score-main small { grid-column: 1 / -1; color: var(--ink-3); }
+.rp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.rp-tiles.four { grid-template-columns: repeat(4, 1fr); margin-bottom: 14px; }
+.rp-tile { display: grid; gap: 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; }
+.rp-tile.bad { border-left-color: var(--bad); } .rp-tile.warn { border-left-color: var(--warn); }
+.rp-tile small { font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-3); }
+.rp-tile b { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rp-tile span { font-size: 12px; color: var(--ink-2); }
+.rp-note { padding: 10px 14px; border-left: 4px solid var(--warn); background: #fff8ea; border-radius: 0 8px 8px 0; }
+.rp-small { font-size: 12px; color: var(--ink-3); }
+.rp-table { width: 100%; border-collapse: collapse; margin: 0 0 6px; font-size: 12.5px; }
+.rp-table th { text-align: left; padding: 7px 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); border-bottom: 2px solid var(--line); }
+.rp-table th.num { text-align: right; }
+.rp-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.rp-table td.bad { color: var(--bad); font-weight: 700; }
+.rp-none { text-align: center; color: var(--ink-3); padding: 18px 8px !important; }
+.rp-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; background: #eef0f3; color: var(--ink-2); }
+.rp-pill.good { background: #e3f4e7; color: var(--good); } .rp-pill.bad { background: #fbe6e6; color: var(--bad); } .rp-pill.warn { background: #fdf0d6; color: var(--warn); }
+.rp-pill.cat1, .rp-pill.sev4 { background: #fbe6e6; color: var(--bad); } .rp-pill.cat2, .rp-pill.sev3 { background: #fdebd9; color: #b45309; }
+.rp-pill.cat3, .rp-pill.sev2 { background: #fdf3cf; color: #8a6a00; } .rp-pill.sev1 { background: #e7f0fb; color: #2463a6; }
+.rp-meter { display: block; height: 8px; border-radius: 999px; background: #e9ecf0; overflow: hidden; margin-top: 5px; }
+.rp-meter i { display: block; height: 100%; border-radius: 999px; background: var(--good); min-width: 2px; }
+.rp-meter.plain i { background: var(--accent); }
+/* (5.6) an area's bar in the colour of its band on the grading scale: dark green, green, yellow, orange, red */
+.rp-meter.tone-good i { background: #3aa655; } .rp-meter.tone-warning i { background: #d9a400; } .rp-meter.tone-serious i { background: #d9661f; } .rp-meter.tone-critical i { background: var(--bad); }
+.rp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+@page { size: Letter; margin: 0.6in 0.65in; }
+@media print {
+  html { background: #fff; }
+  body.report { max-width: none; padding: 0; font-size: 11.5px; }
+  .no-print, .rp-bar { display: none !important; }
+  .rp-cover, .rp-contents, .rp-chapter { box-shadow: none; margin: 0; padding: 0; page-break-after: always; break-after: page; }
+  .rp-chapter:last-of-type { page-break-after: auto; break-after: auto; }
+  .rp-cover { min-height: 9.2in; padding-top: 0.3in; }
+  .rp-head { margin: 0 0 18px; padding: 10px 14px; border-radius: 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rp-pill, .rp-meter, .rp-meter i, .rp-tile, .rp-num, .rp-score-main, .rp-marking { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rp-table tr { break-inside: avoid; }
+  .rp-marking { position: fixed; left: 0; right: 0; } .rp-marking.top { top: 0; } .rp-marking.bottom { bottom: 0; }
+}

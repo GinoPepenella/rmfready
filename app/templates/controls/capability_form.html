@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{% if capability %}Edit {{ capability.name }}{% else %}Add a capability{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'capabilities' %}">Capabilities</a> /</div>
+  <h1>{% if capability %}Edit {{ capability.name }}{% else %}Add a capability{% endif %}</h1>
+</div></div>
+<div class="card" style="max-width: 980px">
+  <form method="post">{% csrf_token %}
+    <div class="form-grid">
+      <div class="field"><label for="c-name">Name *</label><input type="text" id="c-name" name="name" value="{{ values.name }}" maxlength="160" required></div>
+      <div class="field"><label for="c-vendor">Vendor</label><input type="text" id="c-vendor" name="vendor" value="{{ values.vendor }}" maxlength="120"></div>
+      <div class="field"><label for="c-category">Category</label><input type="text" id="c-category" name="category" value="{{ values.category }}" maxlength="80" list="c-categories">
+        <datalist id="c-categories">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist></div>
+      <div class="field wide"><label for="c-summary">Type</label><textarea id="c-summary" name="summary" rows="2">{{ values.summary }}</textarea></div>
+      <div class="field wide"><label for="c-system">Controls enforced boundary-wide</label><textarea id="c-system" name="system_items" rows="3" placeholder="SC-7, SC-7(5), AC-4, CM-7 b">{{ values.system_items }}</textarea>
+        <span class="help">System-wide: these also offset an open host finding on the same requirement. Write a control (<code>SC-7</code>), an enhancement (<code>SC-7(5)</code>), one lettered item (<code>CM-7 b</code>), a control with all its enhancements (<code>SC-7*</code>), or a CCI (<code>CCI-001109</code>).</span></div>
+      <div class="field wide"><label for="c-device">Controls met for itself</label><textarea id="c-device" name="device_items" rows="2" placeholder="AU-3, AU-12">{{ values.device_items }}</textarea>
+        <span class="help">Evidence that the requirement is met on this product: fills a gap, never offsets another component's finding.</span></div>
+      <div class="field wide"><label for="c-statement">Summary</label><input type="text" id="c-statement" name="statement" value="{{ values.statement }}" placeholder="filters all traffic between the lab network and the corporate LAN">
+        <span class="help">Used to draft the implementation statement when the capability is applied: “&lt;Name&gt; &lt;this text&gt;.”</span></div>
+      <div class="field wide"><label for="c-why">Justification</label><textarea id="c-why" name="why" rows="3" placeholder="How it answers these controls, as you would tell the assessor.">{{ values.why }}</textarea></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary">{% if capability %}Save{% else %}Add{% endif %}</button><a class="btn btn-ghost" href="{% if capability %}{% url 'capability_detail' capability.key %}{% else %}{% url 'capabilities' %}{% endif %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

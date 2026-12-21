@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Scan ports · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'ports_open' %}">Open ports</a> /</div>
+  <h1>Scan ports</h1>
+  <p class="lede">Ask the hosts which TCP ports accept a connection from here: a plain connection, closed at once. No login, nothing sent.</p></div></div>
+{% if running %}<div class="notice tone-warning section">{% icon "hourglass" %}<div><p>A port scan is running: <a href="{% url 'ports_scan' running.pk %}">{{ running.name }}</a>. One runs at a time.</p></div></div>{% endif %}
+<form method="post" autocomplete="off">{% csrf_token %}
+  <div class="card">
+    <div class="card-head"><h2>Hosts</h2></div>
+    <div class="form-grid">
+      <div class="field"><label for="ports-targets">Hosts to ask</label>
+        <select name="targets" id="ports-targets">
+          <option value="assets"{% if form.targets == "assets" %} selected{% endif %}>The systems of {{ system.acronym }} ({{ assets|length }})</option>
+          {% if scopes %}<option value="scope"{% if form.targets == "scope" %} selected{% endif %}>The targets of a host scan</option>{% endif %}
+          <option value="hosts"{% if form.targets == "hosts" %} selected{% endif %}>These hosts</option>
+        </select></div>
+      {% if scopes %}<div class="field" data-shows-for="ports-targets:scope"><label for="ports-scope">Host scan</label>
+        <select name="scope" id="ports-scope">{% for s in scopes %}<option value="{{ s.pk }}"{% if form.scope|stringformat:"s" == s.pk|stringformat:"s" %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>{% endif %}
+      <div class="field wide" data-shows-for="ports-targets:assets"><span class="help">{% icon "server" %} By the address on file, else by name.{% if not assets %} {{ system.acronym }} has no system on file yet: type the hosts.{% endif %}</span></div>
+      <div class="field wide" data-shows-for="ports-targets:hosts"><label for="ports-hosts">IP addresses / DNS names</label>
+        <textarea name="hosts" id="ports-hosts" rows="4" spellcheck="false" placeholder="10.1.2.0/24&#10;10.1.3.10-40&#10;ws01.example.mil">{{ form.hosts }}</textarea></div>
+    </div>
+  </div>
+  <div class="card section">
+    <div class="card-head"><h2>Ports</h2></div>
+    <div class="form-grid">
+      <div class="field"><label for="ports-set">Ports to ask</label>
+        <select name="port_set" id="ports-set">{% for value, label in port_sets %}<option value="{{ value }}"{% if form.port_set == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="field" data-shows-for="ports-set:list"><label for="ports-list">Ports</label>
+        <input type="text" name="port_list" id="ports-list" value="{{ form.port_list }}" placeholder="22, 443, 8000-8100" spellcheck="false"></div>
+      <div class="field wide"><span class="help">Every port of a host takes a few minutes; such a scan asks at most 64 hosts. With {{ tool.label }}.</span></div>
+    </div>
+  </div>
+  <div class="form-actions section"><button class="btn btn-primary"{% if running %} disabled{% endif %}>{% icon "radar" %}Scan</button> <a class="btn btn-ghost" href="{% url 'ports_open' %}">Cancel</a></div>
+</form>
+{% endblock %}

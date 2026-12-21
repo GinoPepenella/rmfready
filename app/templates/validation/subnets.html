@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Subnets · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Subnets</h1>
+</div>
+  <div class="actions">{% if can_validate %}<a class="btn btn-primary" href="{% url 'validation_subnet_new' %}">{% icon "plus" %}Add subnet</a>{% endif %}</div></div>
+{% if named %}
+<div class="card flush section" id="named">
+  <div class="card-head"><h2>From checklists{% info "Subnets the STIG checklists name that are not on file." %}</h2><span class="sub">{{ named|length }} subnet{{ named|length|pluralize }}</span>
+    {% if can_validate %}<div class="tools no-print"><form method="post" action="{% url 'validation_subnets_learn' %}" class="inline-form">{% csrf_token %}<button class="btn btn-primary btn-sm">{% icon "sparkles" %}Add</button></form></div>{% endif %}</div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Subnet</th><th>Network</th><th>Zone</th><th>Gateway</th><th class="num">Hosts{% info "The machines whose checklists name it." %}</th></tr></thead>
+    <tbody>{% for n in named %}<tr>
+      <td class="title"><span class="primary">{{ n.label }}</span>{% if n.guessed %}<span class="sub">no checklist names it: these machines' addresses share a /24</span>{% endif %}</td>
+      <td><span class="mono">{{ n.cidr }}</span>{% if n.vlan %}<span class="sub">VLAN {{ n.vlan }}</span>{% endif %}</td>
+      <td class="small">{{ n.zone|default:"–" }}</td>
+      <td><span class="mono">{{ n.gateway }}</span>{% if n.gateway_device %}<span class="sub">on {{ n.gateway_device }}</span>{% endif %}</td>
+      <td class="num">{{ n.hosts }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad small muted">Read from the asset block of the checklists: a line “Subnet: 10.1.20.0/24 (name)” in the target comment, with “VLAN”, “Gateway” and “Zone” beside it. A subnet that is on file is never changed from here.</p>
+</div>
+{% endif %}
+<div class="card flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Subnet</th><th>Network</th><th>Zone</th><th>Gateway</th><th class="num">Systems</th><th>Status</th>{% if can_validate %}<th><span class="sr-only">Edit</span></th>{% endif %}</tr></thead>
+    <tbody>{% for g in groups %}{% if g.subnet %}<tr>
+      <td class="title"><span class="primary">{{ g.subnet.name }}</span>{% if g.subnet.description %}<span class="sub">{{ g.subnet.description }}</span>{% endif %}</td>
+      <td><span class="mono">{{ g.subnet.cidr }}</span>{% if g.subnet.vlan %}<span class="sub">VLAN {{ g.subnet.vlan }}</span>{% endif %}</td>
+      <td>{{ g.subnet.get_zone_display }}{% if g.subnet.shared %} <span class="tag tag-shared">Shared</span>{% endif %}{% if g.subnet.created_by == "checklists" %} <span class="tag" title="Put on file from what the checklists of its machines say">From the checklists</span>{% endif %}</td>
+      <td class="mono">{{ g.subnet.gateway }}</td>
+      <td class="num">{{ g.summary.total }}</td>
+      <td class="small">{{ g.summary.ready }} healthy · {{ g.summary.blocked }} need{{ g.summary.blocked|pluralize:"s," }} attention · {{ g.summary.unverified }} not verified</td>
+      {% if can_validate %}<td class="nowrap"><a class="btn btn-sm" href="{% url 'validation_subnet' g.subnet.pk %}">{% icon "pencil" %}Edit</a>
+        <form method="post" action="{% url 'validation_subnet_delete' g.subnet.pk %}" class="inline-form" data-confirm="Remove {{ g.subnet.name }}? Its systems stay; they are on no subnet until another holds their address.">{% csrf_token %}<button class="btn btn-sm btn-ghost" title="Remove">{% icon "trash" %}<span class="sr-only">Remove</span></button></form></td>{% endif %}
+    </tr>{% endif %}{% empty %}{% endfor %}
+    {% if groups|length == 1 and not groups.0.subnet %}<tr><td colspan="7"><div class="empty">{% icon "network" %}<h3>No subnet has been entered</h3><p>All {{ total }} systems of {{ system.acronym }} are shown together until one is.</p></div></td></tr>{% endif %}</tbody>
+  </table></div>
+  {% if loose and groups|length > 1 %}<p class="card-foot pad">{{ loose }} of {{ total }} system{{ total|pluralize }} {{ loose|pluralize:"has,have" }} an address in none of these subnets, or no address on file.</p>{% endif %}
+</div>
+{% endblock %}

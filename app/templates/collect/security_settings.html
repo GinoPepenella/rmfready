@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Security settings · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Security settings</h1>
+    <p class="lede">What a scan read of each machine's own protection.</p>
+  </div>
+  <div class="actions">{% if can_edit %}<a class="btn btn-primary" href="{% url 'collect' %}">{% icon "radar" %}Scans</a>{% endif %}
+    {% if read %}<a class="btn" href="?format=csv{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if platform %}&amp;platform={{ platform }}{% endif %}">{% icon "download" %}CSV</a>{% endif %}</div>
+</div>
+
+{% if not read %}
+<div class="card"><div class="empty">{% icon "shield-check" %}<h3>No machine's security settings have been read yet</h3><p>A scan reads them with the hardware: disk encryption, the firmware and GRUB passwords, the ePO agent, time, log forwarding, the firewall, the last update and whether a restart is waiting. <a href="{% url 'collect' %}">Launch a scan</a>.</p></div></div>
+{% else %}
+<div class="kpi-row n{{ columns|length }}">
+  {% for c in columns %}{% if c.key == "reboot" %}<div class="tile {% if c.look %}warn{% elif c.read %}ok{% endif %}"><span class="tile-label">{{ c.label }}</span><span class="tile-value">{% if c.read %}{{ c.look }}<span class="unit">of {{ c.read }}</span>{% else %}–{% endif %}</span><span class="tile-sub">{% if c.look %}wait{{ c.look|pluralize:"s," }} for a restart after updates{% elif c.read %}none waits for a restart{% else %}not read yet{% endif %}</span></div>
+  {% elif c.key == "updates" %}<div class="tile {% if c.look %}warn{% elif c.read and c.good == c.read %}ok{% endif %}"><span class="tile-label">{{ c.label }}</span><span class="tile-value">{% if c.read %}{{ c.good }}<span class="unit">of {{ c.read }}</span>{% else %}–{% endif %}</span><span class="tile-sub">{% if c.look %}{{ c.look }} not updated in 35 days{% elif c.read %}updated in the last 35 days{% else %}not read yet{% endif %}</span></div>
+  {% else %}<div class="tile {% if c.bad %}alert{% elif c.asked and c.good == c.asked %}ok{% endif %}"><span class="tile-label">{{ c.label }}</span><span class="tile-value">{% if c.asked %}{{ c.good }}<span class="unit">of {{ c.asked }}</span>{% else %}–{% endif %}</span>{% if c.bad %}<span class="tile-sub">{{ c.bad }} not</span>{% elif not c.asked %}<span class="tile-sub">asked of no machine here</span>{% endif %}</div>{% endif %}{% endfor %}
+</div>
+{% if assets_without %}<p class="muted small" style="margin-top: 8px">{{ assets_without }} asset{{ assets_without|pluralize }} on file {{ assets_without|pluralize:"has,have" }} not been scanned: {{ assets_without|pluralize:"its,their" }} settings are not known.</p>{% endif %}
+
+<div class="card flush section" id="security">
+  <div class="card-head"><h2>Machines</h2><span class="sub">{{ shown|intcomma }} of {{ read|intcomma }} read{% if protection.unread %} · {{ protection.unread }} scanned without their settings{% endif %}</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    <div class="rl-shows" role="group" aria-label="Show">{% for key, label, count in shows %}<button name="show" value="{{ key }}" class="rl-show{% if show == key %} on{% endif %}"{% if show == key %} aria-pressed="true"{% endif %}>{{ label }}{% if key %} <b>{{ count }}</b>{% endif %}</button>{% endfor %}</div>{% info shows_about %}
+    <select name="platform" data-autosubmit aria-label="Platform"><option value="">Windows and Linux</option><option value="windows"{% if platform == "windows" %} selected{% endif %}>Windows</option><option value="linux"{% if platform == "linux" %} selected{% endif %}>Linux</option></select>
+    <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Name, model, address…" aria-label="Find a machine"></div>
+    <button class="btn">{% icon "search" %}Find</button></form>
+  <div class="table-wrap"><table class="table compact checks">
+    <thead><tr><th>Name</th>{% for label in protection.labels %}<th>{{ label }}</th>{% endfor %}{% if protection.splunk %}<th>Logs in Splunk</th>{% endif %}</tr></thead>
+    <tbody>{% for line in protection.lines %}<tr>
+      <td class="title"><span class="primary"><a href="{% url 'collect_host' line.row.pk %}#security" title="Every answer for this machine, in full">{{ line.row.shown_name }}</a></span><span class="sub">{{ line.row.platform|title }} · read {{ line.row.security_at|date:"j M Y" }}</span></td>
+      {% for a in line.cells %}<td>{% if a %}<span class="check-cell state-{{ a.state }} tone-{{ a.tone }}" title="{{ a.value }}{% if a.detail %}. {{ a.detail }}{% endif %}"><span class="check-dot state-{{ a.state }}"></span><span>{{ a.brief }}</span></span>{% endif %}</td>{% endfor %}
+      {% if protection.splunk %}<td>{% with a=line.splunk %}{% if a %}<span class="check-cell state-{{ a.state }} tone-{{ a.tone }}" title="{{ a.value }}{% if a.detail %}. {{ a.detail }}{% endif %}"><span class="check-dot state-{{ a.state }}"></span><span>{{ a.brief }}</span></span>{% endif %}{% endwith %}</td>{% endif %}
+    </tr>{% empty %}<tr><td colspan="{{ protection.labels|length|add:2 }}"><div class="empty"><p>No machine matches.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad">A filled dot is an answer: green as it should be, red not, amber worth a look. A ring could not be read or is not applicable; rest on it for why. A BIOS/UEFI password is asked of workstations: a virtual machine and a server read <em>Not applicable</em>. Last update and Reboot needed are read from the package history and the time the machine started (what <span class="mono">yum history</span> and <span class="mono">needs-restarting -r</span> show), without running either.{% if not protection.splunk %} Whether each machine's logs reach Splunk shows here once Splunk is connected (<a href="{% url 'conmon' %}">ConMon</a>).{% endif %}{% if protection.firewall.uses_epo %} Firewall: the host firewall of {{ system.acronym }} is {{ protection.firewall.name }}, so it is read from ePO (<a href="{% url 'epo' %}#host-firewall">Trellix ePO</a>).{% endif %}</p>
+</div>
+{% endif %}
+{% endblock %}

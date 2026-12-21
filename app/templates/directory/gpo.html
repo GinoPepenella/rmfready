@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load viz humanize directory_tags %}
+{% block title %}Group Policy · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Group Policy</h1>
+    <p class="lede">The Group Policy Objects that reach {{ system.acronym }}, where each is linked, and what each Windows host applies.</p></div>
+</div>
+{% with hosts_read=data.hosts|length %}{% include "directory/_source.html" %}{% endwith %}
+
+{% if not data.connection and not data.hosts %}
+<div class="card"><div class="empty">{% icon "scroll-text" %}<h3>No Group Policy has been read yet</h3><p>The GPOs come from Active Directory (Administration → Connections → Directory); what each Windows host applies, from a scan of its security settings (<a href="{% url 'collect' %}">Scans</a>).</p></div></div>
+{% else %}
+{% if data.facts %}
+<div class="card section dir-facts">
+  <div class="card-head"><h2>To review{% info "What to look at in Group Policy, each with what to do. None of this is part of the score." %}</h2>{% if show %}<a class="btn btn-ghost" href="?{% if every %}all=1{% endif %}">Show all</a>{% endif %}</div>
+  <ul class="plain-list">{% for f in data.facts %}<li><a href="?show={{ f.key }}{% if every %}&amp;all=1{% endif %}#{% if f.key == 'unlinked' or f.key == 'off' %}gpos{% else %}hosts{% endif %}"><strong>{{ f.count }}</strong> {{ f.label }}{% info f.about %}</a> <span class="muted small">To fix: {{ f.fix }}.</span></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="card flush section" id="gpos">
+  <div class="card-head"><h2>GPOs</h2><span class="sub">{{ rows|length }}{% if not every %} of {{ data.total }} in the domain{% endif %}{% if data.connection %} · {% if every %}<a href="?">only those that reach {{ system.acronym }}</a>{% else %}<a href="?all=1">every GPO</a>{% endif %}{% endif %}</span></div>
+  <div class="table-wrap dir-scroll"><table class="table compact dir-table">
+    <thead><tr><th>GPO</th><th>Status</th><th>Version</th><th>Changed</th><th>Linked to</th><th>Applied on</th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td class="title"><span class="primary">{{ r.gpo.name }}</span><span class="sub mono dir-guid">{{ r.gpo.guid }}</span>{% if r.gpo.wmi_filter %}<span class="sub">WMI filter: {{ r.gpo.wmi_filter }}</span>{% endif %}</td>
+      <td class="nowrap">{% if r.off %}<span class="badge tone-serious">{{ r.gpo.status }}</span>{% elif r.gpo.flags %}<span class="badge tone-muted">{{ r.gpo.status }}</span>{% else %}<span class="badge tone-good">Enabled</span>{% endif %}</td>
+      <td class="small nowrap">computer {{ r.gpo.computer_version }}<span class="sub">user {{ r.gpo.user_version }}</span></td>
+      <td class="small nowrap">{{ r.gpo.changed|date:"j M Y" }}</td>
+      <td class="small">{% for l in r.links %}<span class="dir-link{% if l.disabled %} off{% endif %}">{{ l.name }}{% if l.enforced %} <span class="tag">enforced</span>{% endif %}{% if l.disabled %} <span class="tag">link disabled</span>{% endif %}</span>{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="dir-late">linked nowhere</span>{% endfor %}</td>
+      <td class="small">{% if r.applied %}{{ r.applied|length }} host{{ r.applied|length|pluralize }}{% if r.older %}<span class="sub dir-late">{{ r.older|length }} with an older version</span>{% endif %}{% else %}<span class="faint">no host read applies it</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="6"><div class="empty compact"><p>{% if show %}None.{% elif data.connection %}No GPO reaches {{ system.acronym }}'s OUs or hosts.{% else %}No directory is connected: the hosts' lists are below.{% endif %}</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="card flush section" id="hosts">
+  <div class="card-head"><h2>Windows hosts</h2><span class="sub">{{ host_rows|length }} of {{ data.hosts|length }} read</span></div>
+  <div class="table-wrap dir-scroll"><table class="table compact dir-table">
+    <thead><tr><th>Host</th><th class="num">GPOs</th><th>Last applied</th><th>OU</th><th>To review</th></tr></thead>
+    <tbody>{% for h in host_rows %}<tr>
+      <td class="title"><span class="primary">{% if h.record.asset_id %}<a href="{% url 'asset_detail' h.record.asset_id %}">{{ h.record.shown_name }}</a>{% else %}<a href="{% url 'collect_host' h.record.pk %}">{{ h.record.shown_name }}</a>{% endif %}</span><span class="sub">read {{ h.record.security_at|date:"j M Y" }}{% if h.via == "powershell" %} over PowerShell{% elif h.via == "registry" %} from its registry{% endif %}</span></td>
+      <td class="num">{% if h.none %}<strong class="dir-late">0</strong>{% else %}<span title="{{ h.names|join:', ' }}">{{ h.count }}</span>{% endif %}</td>
+      <td class="small nowrap">{% if h.applied %}{% if h.stale %}<strong class="dir-late">{{ h.applied|date:"j M Y H:i" }}</strong>{% else %}{{ h.applied|date:"j M Y H:i" }}{% endif %}{% else %}<span class="faint">not read</span>{% endif %}</td>
+      <td class="small">{{ h.ou|ou_path|default:"" }}</td>
+      <td class="small">{% if h.none %}Applies no GPO. {% endif %}{% if h.stale %}Not applied in over {{ stale_days }} days. {% endif %}{% for n in h.older %}Older version of {{ n }}. {% endfor %}{% for n in h.unknown %}Applies {{ n }}, which the directory read does not hold. {% endfor %}</td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty compact"><p>{% if show %}None.{% else %}No Windows host's Group Policy has been read yet: a scan reads it with the security settings.{% endif %}</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad">What a host applies is read from its registry (Group Policy\State\Machine): the GPOs of its computer settings, their versions, and when it last applied them. A computer applies its policy about every 90 minutes.</p>
+</div>
+{% endif %}
+{% endblock %}

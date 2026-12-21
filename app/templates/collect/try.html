@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Test a credential · Credentials{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'collect_accounts' %}">Credentials</a> /</div>
+  <h1>Test a credential</h1>
+</div></div>
+<div class="card" style="max-width: 720px">
+  <form method="post">{% csrf_token %}
+    <div class="form-grid">
+      <div class="field"><label for="t-account">Credential</label><select id="t-account" name="account" required>{% for a in accounts %}<option value="{{ a.pk }}"{% if chosen and chosen.pk == a.pk %} selected{% endif %}>{{ a.name }} · {{ a.get_kind_display }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="t-host">Host</label><input id="t-host" type="text" name="host" value="{{ host }}" required placeholder="10.1.2.30 or ws01.example.mil" spellcheck="false"{% if not steps %} autofocus{% endif %}></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" data-busy="Logging in…"{% if not accounts %} disabled{% endif %}>{% icon "play" %}Test</button><a class="btn btn-ghost" href="{% url 'collect_accounts' %}">Back</a></div>
+  </form>
+</div>
+{% if steps %}
+<div class="card flush section" style="max-width: 720px">
+  <div class="card-head"><h2>{{ host }}</h2><span class="sub">with {{ chosen.name }}</span></div>
+  <div class="table-wrap"><table class="table"><tbody>{% for step in steps %}<tr>
+    <td class="nowrap">{% if step.ok is True %}<span class="badge tone-good">{% icon "check" %}</span>{% elif step.ok is False %}<span class="badge tone-critical">{% icon "x" %}</span>{% else %}<span class="badge tone-muted">{% icon "minus" %}</span>{% endif %}</td>
+    <td class="title"><span class="primary">{{ step.what }}</span></td><td>{{ step.detail }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ feed.name }} · Continuous monitoring{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'conmon' %}">Continuous monitoring</a> /</div><h1>{{ feed.name }}</h1>
+    <p class="lede">{{ feed.get_role_display }}, {% if feed.connection %}read from {{ feed.connection.name }}{% if feed.app %} ({{ feed.app }}){% endif %}{% else %}from exported files{% endif %}. These are the rows as they came{% if snapshot %}, {{ snapshot.fetched_at|date:"j M Y H:i" }}{% if snapshot.origin %} from <span class="mono">{{ snapshot.origin }}</span>{% endif %}{% endif %}.</p></div>
+  <div class="actions no-print">
+    {% if is_admin %}<a class="btn" href="{% url 'conmon_feed' feed.pk %}">{% icon "sliders" %}How it is read</a>{% endif %}
+    {% if snapshot %}<a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>{% endif %}
+  </div>
+</div>
+{% if not snapshot %}
+<div class="card"><div class="empty">{% icon "database" %}<h3>Nothing has been read yet</h3>{% if feed.last_message %}<p>{{ feed.last_message }}</p>{% endif %}</div></div>
+{% else %}
+<div class="card flush" id="rows">
+  <div class="card-head"><h2>{{ total|intcomma }} row{{ total|pluralize }}</h2>{% if snapshot.truncated %}<span class="badge tone-warning">cut at the feed's limit</span>{% endif %}
+    <div class="tools">
+      <form method="get" class="inline-form filter-form"><input type="search" name="q" value="{{ q }}" placeholder="Find in these rows…" aria-label="Find in these rows">{% if request.GET.snapshot %}<input type="hidden" name="snapshot" value="{{ request.GET.snapshot }}">{% endif %}<button class="btn btn-sm">Find</button></form>
+      {% if snapshots|length > 1 %}<form method="get" class="inline-form"><label class="sr-only" for="snapshot">Read on</label><select name="snapshot" id="snapshot" data-autosubmit>{% for s in snapshots %}<option value="{{ s.pk }}"{% if s.pk == snapshot.pk %} selected{% endif %}>{{ s.fetched_at|date:"j M Y H:i" }} · {{ s.rows|intcomma }} rows</option>{% endfor %}</select></form>{% endif %}
+    </div></div>
+  {% include "partials/pager.html" with at="top" anchor="rows" %}
+  <div class="table-wrap"><table class="table compact data-table">
+    <thead><tr>{% for column in columns %}<th>{{ column }}{% with part=parts|get:column %}{% if part %}<span class="badge tone-accent" title="Read as the {{ part }} column">{{ part }}</span>{% endif %}{% endwith %}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in table %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ columns|length|default:1 }}" class="muted">No row{% if q %} holds “{{ q }}”{% endif %}.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="rows" %}
+</div>
+{% endif %}
+{% endblock %}

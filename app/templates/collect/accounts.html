@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Credentials · Scans{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Credentials</h1>
+    <p class="lede">What scans log in with, for every program. Passwords are kept encrypted and never shown again.</p></div>
+  <div class="actions"><a class="btn btn-primary" href="{% url 'collect_account_new' %}">{% icon "plus" %}New credential</a></div>
+</div>
+<div class="card flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Credential</th><th>For</th><th>User name</th><th>Elevation{% info "How the credential runs as root on Linux: sudo, su, or su then sudo." %}</th><th>Scans</th><th>Last login</th><th></th></tr></thead>
+    <tbody>{% for row in rows %}{% with a=row.account %}<tr>
+      <td class="title"><a class="primary" href="{% url 'collect_account' a.pk %}">{{ a.name }}</a></td>
+      <td class="small">{{ a.get_kind_display }}</td>
+      <td class="small mono">{{ a.username }}{% if a.domain %}<span class="sub">domain {{ a.domain }}</span>{% endif %}{% if a.key_file %}<span class="sub">key {{ a.key_file }}</span>{% endif %}</td>
+      <td class="small">{% if a.kind == "windows" %}<span class="faint">—</span>{% elif a.elevation == "none" %}<span class="faint">None</span>{% else %}{{ a.elevation_label }}{% if not a.elevation_ready %} <span class="badge tone-warning" title="su asks for a password and none is stored">no su password</span>{% endif %}{% endif %}</td>
+      <td class="small">{{ row.scans }}{% if row.programs > 1 %}<span class="sub">{{ row.programs }} programs</span>{% endif %}</td>
+      <td class="small">{% if a.stopped %}<span class="badge tone-critical">Stopped</span><span class="sub">{{ a.stopped }}</span>
+        {% elif a.failures %}<span class="badge tone-warning">Refused {{ a.failures }} time{{ a.failures|pluralize }} in a row</span>{% if a.last_failed_at %}<span class="sub">{{ a.last_failed_at|date:"j M Y H:i" }}</span>{% endif %}
+        {% elif a.last_ok_at %}<span class="badge tone-good">Accepted</span> {{ a.last_ok_at|date:"j M Y H:i" }}{% else %}<span class="faint">not used yet</span>{% endif %}</td>
+      <td class="right nowrap">{% if a.stopped or a.failures %}<form class="inline-form" method="post" action="{% url 'collect_account_clear' a.pk %}" data-confirm="Use {{ a.name }} again without changing its password? Every refused login counts towards a lockout on the hosts.">{% csrf_token %}<button class="btn btn-sm">Use again</button></form>{% endif %}
+        <a class="btn btn-sm" href="{% url 'collect_try' %}?credential={{ a.pk }}">{% icon "play" %}Test</a>
+        <a class="btn btn-sm" href="{% url 'collect_account' a.pk %}" title="Edit">{% icon "pencil" %}<span class="sr-only">Edit {{ a.name }}</span></a></td>
+    </tr>{% endwith %}{% empty %}<tr><td colspan="7"><div class="empty">{% icon "key-round" %}<h3>No credential yet</h3><p>Say whether it is for Windows, Linux or both, then a user name and a password. On Linux it runs as root with sudo unless you choose otherwise.</p><p><a class="btn btn-primary" href="{% url 'collect_account_new' %}">{% icon "plus" %}New credential</a></p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad">{% if options.lockout %}Lockout protection is on: a credential stops after {{ options.stop_after }} refused login{{ options.stop_after|pluralize }} in a row.{% else %}Lockout protection is off.{% endif %} {% if options.reset_host %}Reset host: <span class="mono">{{ options.reset_hosts }}</span>.{% endif %} {% if is_admin %}<a href="{% url 'settings_page' %}#scanning">Settings</a>{% endif %}</p>
+</div>
+{% endblock %}

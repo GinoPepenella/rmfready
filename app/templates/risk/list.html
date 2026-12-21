@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Risk acceptance · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    
+    <h1>Risk acceptance</h1>
+  </div>
+  <div class="actions no-print">
+    <a class="btn" href="{% qs format='csv' %}">{% icon "download" %}CSV</a>
+    {% if can_edit %}<a class="btn btn-primary" href="{% url 'risk_new' %}">{% icon "plus" %}New acceptance</a>{% endif %}
+  </div>
+</div>
+
+<div class="kpi-row">
+  <div class="tile {% if summary.live %}ok{% endif %}"><span class="tile-label">In effect{% info "Risk acceptances in effect now." %}</span><span class="tile-value">{{ summary.live|default:0 }}</span><span class="tile-sub">{% if summary.poam_items %}plus {{ summary.poam_items }} from the POA&amp;M{% else %}acceptance{{ summary.live|pluralize }} entered here{% endif %}</span></div>
+  <a class="tile" href="{% url 'vuln_findings' %}?state=risk_accepted"><span class="tile-label">Scan findings accepted</span><span class="tile-value">{{ accepted_vuln.total|default:0|intcomma }}</span><span class="tile-sub">{{ accepted_vuln.critical|default:0 }} critical · {{ accepted_vuln.high|default:0 }} high · {{ accepted_vuln.medium|default:0 }} medium · {{ accepted_vuln.low|default:0 }} low</span></a>
+  <a class="tile" href="{% url 'stig_findings' %}?status=risk_accepted"><span class="tile-label">STIG findings accepted</span><span class="tile-value">{{ accepted_stig_total|intcomma }}</span><span class="tile-sub">{{ accepted_stig|dict_get:1 }} CAT I · {{ accepted_stig|dict_get:2 }} CAT II · {{ accepted_stig|dict_get:3 }} CAT III</span></a>
+  <a class="tile" href="{% url 'controls' %}?status=accepted#list"><span class="tile-label">Controls risk accepted{% info "Nothing open on them: every unresolved finding is under a risk acceptance." %}</span><span class="tile-value">{{ controls_accepted }}</span><span class="tile-sub">nothing open, a weakness accepted</span></a>
+  {% if documented.total %}<a class="tile" href="{% url 'stig_findings' %}?status=poam" title="Listed by an ongoing POA&amp;M item: a plan and a date stand behind them. They are not counted, for or against, and are not risk accepted."><span class="tile-label">On POA&amp;M{% info "Listed by an ongoing POA&M item: not counted, for or against, and not risk accepted." %}</span><span class="tile-value">{{ documented.total|intcomma }}</span><span class="tile-sub">not counted · {{ documented.stig|intcomma }} STIG · {{ documented.vuln|intcomma }} scan</span></a>{% endif %}
+  <div class="tile {% if summary.expired %}alert{% elif summary.expiring %}warn{% endif %}"><span class="tile-label">Expired</span><span class="tile-value">{{ summary.expired|default:0 }}</span><span class="tile-sub">{% if summary.expiring %}{{ summary.expiring }} more expire within {{ cfg.risk_acceptance.expiring_days }} days{% else %}none expiring within {{ cfg.risk_acceptance.expiring_days }} days{% endif %}</span></div>
+</div>
+
+{% if pool_count %}<div class="notice tone-accent section">{% icon "list-checks" %}<div><p><strong>{{ pool_count }} STIG rule{{ pool_count|pluralize }} {{ pool_count|pluralize:"is,are" }} waiting for a decision.</strong> Export the request, and record the decision when it is back. <a href="{% url 'risk_pool' %}">Open the pool</a></p></div></div>{% endif %}
+{% if summary.expired %}<div class="notice tone-critical section">{% icon "clock" %}<div><p><strong>{{ summary.expired }} acceptance{{ summary.expired|pluralize }} {{ summary.expired|pluralize:"has,have" }} expired.</strong> {{ summary.expired|pluralize:"It covers,They cover" }} nothing now: the findings count as open again. Renew {{ summary.expired|pluralize:"it,them" }} with the new decision, or remove {{ summary.expired|pluralize:"it,them" }}.</p></div></div>{% endif %}
+
+<form method="post" class="card flush section" id="os">{% csrf_token %}<input type="hidden" name="action" value="os">
+  <div class="card-head"><h2>Operating systems{% info "Detected by the scans and checklists. The box is a switch: select to risk accept, clear to count as open again." %}</h2><span class="sub">from the scans and checklists of {{ system.acronym }}</span></div>
+  {% if systems %}
+  <div class="table-wrap"><table class="table pick-table">
+    <thead><tr><th class="pick">Risk accept</th><th>Operating system</th><th class="num">Hosts</th><th>Open scan findings <span class="faint">C / H / M / L</span></th><th class="num">Open STIG findings</th><th class="num">Accepted now</th><th>Decision</th></tr></thead>
+    <tbody>{% for o in systems %}
+      <tr{% if o.risk_accepted %} class="picked"{% endif %}>
+        <td class="pick"><input type="hidden" name="shown" value="{{ o.token }}"><input type="checkbox" name="accepted" value="{{ o.token }}" id="ra-os-{{ forloop.counter }}" aria-label="Risk accept {{ o.name }}"{% if o.risk_accepted %} checked{% endif %}{% if not can_edit %} disabled{% endif %}{% if o.risk_accepted and not o.quick %} title="Clear to suspend the acceptance named on the right: it stays on file and the findings count as open again"{% elif o.suspended %} title="Select to put the suspended acceptance named on the right back in effect"{% endif %}></td>
+        <td class="title"><label class="primary" for="ra-os-{{ forloop.counter }}">{{ o.name }}</label>{% if o.whitelist %}<span class="sub">also on the <a href="{% url 'vuln_hosts' %}#os">whitelist</a></span>{% endif %}</td>
+        <td class="num">{{ o.hosts }}</td>
+        <td class="nowrap">{% if o.open|dict_get:4 %}<span class="badge tone-critical">{{ o.open|dict_get:4 }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ o.open|dict_get:3 }} <span class="faint">/</span> {{ o.open|dict_get:2 }} <span class="faint">/</span> {{ o.open|dict_get:1 }}</td>
+        <td class="num">{{ o.stig_open|zero_dash }}</td>
+        <td class="num"{% if o.documented or o.stig_documented %} title="{{ o.documented|add:o.stig_documented|intcomma }} more on the POA&amp;M: not counted, and not risk accepted"{% endif %}>{{ o.risk_accepted_now|zero_dash }}</td>
+        <td class="small">{% for ra in o.acceptances|slice:":3" %}<a href="{% url 'risk_detail' ra.pk %}">{{ ra.title|truncatechars:60 }}</a>{% if ra.quick %} <span class="badge tone-warning" title="Recorded with one select: who accepted the risk and why is still to be entered">details needed</span>{% endif %}{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="faint">Counted as open</span>{% endfor %}{% for ra in o.suspended|slice:":2" %}<br><a href="{% url 'risk_detail' ra.pk %}">{{ ra.title|truncatechars:60 }}</a> <span class="badge tone-muted" title="On file and switched off: select the box to put it back in effect">suspended</span>{% endfor %}{% for ra in o.lapsed|slice:":2" %}<br><a href="{% url 'risk_detail' ra.pk %}">{{ ra.title|truncatechars:60 }}</a> <span class="badge tone-critical" title="Past its last day: edit it with the renewed date">expired {{ ra.expires_on|date:"j M Y" }}</span>{% endfor %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if can_edit %}
+  <div class="pick-actions no-print">
+    <button class="btn btn-primary">{% icon "check" %}Save</button>
+    <label class="small" for="os-approved-by">Accepted by</label><input type="text" id="os-approved-by" name="approved_by" maxlength="200" placeholder="Name and role (optional)">
+    <label class="small" for="os-reference">Recorded in</label><input type="text" id="os-reference" name="reference" maxlength="200" placeholder="Memo, eMASS artifact (optional)">
+    <label class="small" for="os-expires">Expires</label>{{ os_expires }}
+    <span class="help" style="flex-basis: 100%">Ticking an operating system accepts the scan findings and the STIG findings of every host that runs it, now and in later uploads: the dashboard, the scores and every chart leave them out and list them as risk accepted. Clearing the select counts them as open again. A select on an operating system with no acceptance records one, to be completed with the decision's details, and clearing it removes that one; an acceptance that was written out is suspended instead, stays on file, and comes back with the next select. The risk is accepted for {{ system.acronym }} only: every ATO has its own boxes.</span>
+  </div>
+  {% endif %}
+  {% else %}<div class="empty compact"><p>No operating system has been detected yet. They appear here as soon as a scan or a checklist that names one is imported.</p></div>{% endif %}
+  {% if unidentified %}<p class="card-foot" style="padding: 0 18px 14px">{{ unidentified.hosts }} host{{ unidentified.hosts|pluralize }} report{{ unidentified.hosts|pluralize:"s," }} no operating system. To leave {{ unidentified.hosts|pluralize:"its,their" }} scan findings out, whitelist {{ unidentified.hosts|pluralize:"it,them" }} by name on <a href="{% url 'vuln_hosts' %}?os=~none#hosts">Hosts and whitelist</a>; to accept {{ unidentified.hosts|pluralize:"its,their" }} risk, <a href="{% url 'risk_new' %}">record an acceptance</a> that names the host{{ unidentified.hosts|pluralize }}.</p>{% endif %}
+</form>
+
+<div class="card flush section">
+  <div class="card-head"><h2>Acceptances</h2><span class="sub">{{ rows|length }} recorded for {{ system.acronym }}</span></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Risk accepted</th><th>Covers</th><th class="num">Scan findings</th><th class="num">STIG findings</th><th>Accepted by</th><th>Expires</th><th>State</th>{% if can_edit %}<th class="no-print"><span class="sr-only">Switch</span></th>{% endif %}</tr></thead>
+    <tbody>{% for r in rows %}
+      <tr{% if r.ra.state != "live" %} class="undone"{% endif %}>
+        <td class="title"><a class="primary" href="{% url 'risk_detail' r.ra.pk %}">{{ r.ra.title }}</a>{% if r.ra.quick %} <a class="badge tone-warning" href="{% url 'risk_edit' r.ra.pk %}">details needed</a>{% endif %}<span class="sub">{{ r.ra.get_scope_display }}{% if r.ra.max_severity != 4 %} · {{ r.ra.get_max_severity_display }}{% endif %}</span></td>
+        <td class="small">{% for label, value in r.covers %}<div><span class="faint">{{ label }}:</span> {{ value|truncatechars:90 }}</div>{% endfor %}</td>
+        <td class="num">{% if r.vuln %}<a href="{% url 'vuln_findings' %}?state=accepted&amp;acceptance={{ r.ra.pk }}">{{ r.vuln|intcomma }}</a>{% else %}<span class="zero">0</span>{% endif %}</td>
+        <td class="num">{% if r.stig %}<a href="{% url 'stig_findings' %}?status=accepted&amp;acceptance={{ r.ra.pk }}">{{ r.stig|intcomma }}</a>{% else %}<span class="zero">0</span>{% endif %}</td>
+        <td>{{ r.ra.approved_by }}{% if r.ra.reference %}<span class="sub">{{ r.ra.reference }}</span>{% endif %}</td>
+        <td class="nowrap">{% if r.ra.expires_on %}{{ r.ra.expires_on|date:"j M Y" }}{% if r.ra.is_live %}<span class="sub">{% if r.ra.days_left == 0 %}today{% else %}in {{ r.ra.days_left }} day{{ r.ra.days_left|pluralize }}{% endif %}</span>{% endif %}{% else %}<span class="faint">no date</span>{% endif %}</td>
+        <td class="nowrap"><span class="badge tone-{{ r.ra.state_tone }}">{{ r.ra.state_label }}</span>{% if r.expiring %} <span class="badge has-icon tone-warning">{% icon "clock" %}expiring</span>{% endif %}</td>
+        {% if can_edit %}<td class="right nowrap no-print">{% if r.ra.state != "expired" %}<form class="inline-form" method="post" action="{% url 'risk_toggle' r.ra.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'risk' %}"><button class="btn btn-sm" title="{% if r.ra.is_active %}Take it out of effect: the decision stays on file and its findings count as open again{% else %}Put it back in effect: its findings stop counting as open{% endif %}">{% if r.ra.is_active %}{% icon "circle-slash" %}Suspend{% else %}{% icon "play" %}Reinstate{% endif %}</button></form>{% else %}<a class="btn btn-sm" href="{% url 'risk_edit' r.ra.pk %}">{% icon "pencil" %}Renew</a>{% endif %}</td>{% endif %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="{% if can_edit %}8{% else %}7{% endif %}"><div class="empty">{% icon "scale" %}<h3>No risk acceptance recorded</h3>
+        <p>When the Authorizing Official has accepted a risk for this ATO (an operating system past end of life, a product that cannot be patched, a STIG setting the mission cannot run with), record it here so the findings it covers stop counting as open.</p>
+        {% if can_edit %}<p><a class="btn btn-primary" href="{% url 'risk_new' %}">{% icon "plus" %}New acceptance</a></p>{% endif %}</div></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="card flush section">
+  <div class="card-head"><h2>From the POA&amp;M</h2></div>
+  {% if not from_poam %}<p class="muted" style="padding: 0 18px 14px">POA&amp;M items in status Risk Accepted are tracked but accept nothing here.</p>{% endif %}
+  {% if poam_rows %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>POA&amp;M item</th><th>Checks</th><th class="num">Scan findings</th><th class="num">STIG findings</th><th>Accepted until</th><th></th></tr></thead>
+    <tbody>{% for r in poam_rows %}<tr>
+      <td class="title"><a class="primary" href="{% url 'poam_detail' r.item.pk %}">{{ r.item.emass_id|default:"Item" }}</a> {{ r.item.title|truncatechars:90 }}</td>
+      <td class="small">{% if r.names %}{{ r.item.security_checks|truncatechars:110 }}{% else %}<span class="faint">none by Vuln ID or plugin number: it accepts no specific finding. Record an acceptance for what it covers.</span>{% endif %}</td>
+      <td class="num">{{ r.vuln|zero_dash }}</td><td class="num">{{ r.stig|zero_dash }}</td>
+      <td class="nowrap">{% if r.item.risk_accepted_until %}{{ r.item.risk_accepted_until|date:"j M Y" }}{% if r.lapsed %} <span class="badge tone-critical">lapsed</span>{% endif %}{% else %}<span class="faint">no date</span>{% endif %}</td>
+      <td class="right nowrap">{% if can_edit and not r.names %}<a class="btn btn-sm" href="{% url 'risk_new' %}?poam={{ r.item.pk }}">Add details</a>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="empty compact"><p>The POA&amp;M has no item in status Risk Accepted.{% if from_poam %} When it has, the STIG checks and plugins the item lists are treated as accepted without entering them again.{% endif %}</p></div>{% endif %}
+</div>
+
+{% if whitelisted.hosts %}<p class="muted small section">Apart from these: {{ whitelisted.hosts }} whitelisted host{{ whitelisted.hosts|pluralize }} with {{ whitelisted.total|intcomma }} scan finding{{ whitelisted.total|pluralize }} left out of the counts. A whitelist is not a risk acceptance: it names no decision. <a href="{% url 'vuln_hosts' %}">Hosts and whitelist</a></p>{% endif %}
+<p class="muted small section">An accepted finding is left out of the open counts and of the score, and listed here: the acceptance is the Authorizing Official's decision. <a href="{% url 'scoring' %}#m-acceptance">How the score is worked out</a></p>
+{% endblock %}

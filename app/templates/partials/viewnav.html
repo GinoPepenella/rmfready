@@ -1,0 +1,5 @@
+{# (5.9) The pages of the open entry, as a row of tabs at the top of the page (core/context.py, build_nav). #}
+<nav class="viewnav no-print" aria-label="{{ nav_tabs.label }}">
+  <span class="viewnav-title">{{ nav_tabs.label }}</span>
+  {% for tab in nav_tabs.pages %}<a class="tab{% if tab.active %} on{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}
+</nav>

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{% if report %}{{ report.name }}{% else %}Tailor a report{% endif %} · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'reports' %}">Reports</a> /</div><h1>{% if report %}{{ report.name }}{% else %}{{ template.name }}{% endif %}</h1></div>
+</div>
+
+<form method="post" class="stack report-form" data-pick-form>{% csrf_token %}<input type="hidden" name="template" value="{{ template.key }}">
+  <section class="card">
+    <div class="card-head"><h2>Chapters</h2><span class="sub" data-pick-count="s" data-none="None chosen" data-one="1 chapter" data-many="{n} chapters">{{ chosen|length }} chapters</span>
+      <div class="tools"><label class="choice sm"><input type="checkbox" data-action="select-all" data-name="s"><span>All</span></label></div></div>
+    <div class="report-groups">
+      {% for group, sections in groups %}
+      <fieldset class="report-group"><legend>{{ group }}</legend>
+        {% for key, label in sections %}<label class="choice" data-pick-row><input type="checkbox" name="s" value="{{ key }}"{% if key in chosen %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+      </fieldset>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Cover</h2></div>
+    <div class="form-grid">
+      <div class="field wide"><label for="rp-title">Title</label><input type="text" id="rp-title" name="title" value="{{ options.title }}" maxlength="200"></div>
+      <div class="field"><label for="rp-by">Prepared by</label><input type="text" id="rp-by" name="prepared_by" value="{{ options.prepared_by }}" maxlength="200"></div>
+      <div class="field"><label for="rp-for">Prepared for</label><input type="text" id="rp-for" name="prepared_for" value="{{ options.prepared_for }}" maxlength="200"></div>
+      <div class="field"><label class="choice"><input type="checkbox" name="cover" value="1"{% if options.cover %} checked{% endif %}><span>Cover page</span></label></div>
+      <div class="field"><label class="choice"><input type="checkbox" name="contents" value="1"{% if options.contents %} checked{% endif %}><span>Table of contents</span></label></div>
+      {% if can_save %}<div class="field wide"><label for="rp-name">Save as <span class="faint">(optional)</span></label><input type="text" id="rp-name" name="name" value="{{ options.name }}" maxlength="160" placeholder="Monthly readiness brief"></div>{% endif %}
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" formmethod="get" formaction="{% url 'report_run' %}" formtarget="_blank">{% icon "file-text" %}Generate</button>
+      {% if can_save %}<button class="btn">{% icon "check" %}Save</button>{% endif %}
+      <a class="btn btn-ghost" href="{% url 'reports' %}">Back</a>
+    </div>
+  </section>
+</form>
+{% endblock %}

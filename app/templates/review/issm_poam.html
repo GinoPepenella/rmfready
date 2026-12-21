@@ -1,0 +1,65 @@
+{% extends "review/issm_base.html" %}
+{% load viz humanize charts %}
+{% block title %}POA&amp;M and risk · every ATO{% endblock %}
+{% block issm_content %}
+<div class="page-head"><div><h1>POA&amp;M and risk</h1>
+</div></div>
+
+<div class="kpi-row rv-kpis">
+  <div class="tile"><span class="tile-label">Open items</span><span class="tile-value">{{ data.open|intcomma }}</span><span class="tile-sub">{{ data.cat1 }} of them CAT I</span></div>
+  <div class="tile {% if data.overdue %}alert{% else %}ok{% endif %}"><span class="tile-label">Overdue{% info "Open items past their scheduled completion." %}</span><span class="tile-value">{{ data.overdue|intcomma }}</span><span class="tile-sub">each needs a new date or its closure</span></div>
+  <div class="tile {% if data.undated %}warn{% endif %}"><span class="tile-label">No date{% info "Open items with no scheduled completion." %}</span><span class="tile-value">{{ data.undated|intcomma }}</span><span class="tile-sub">an item without a date is not a plan</span></div>
+  <div class="tile ok"><span class="tile-label">Closed in 30 days</span><span class="tile-value">{{ data.closed_30|intcomma }}</span><span class="tile-sub">{{ data.closed_90|intcomma }} in 90 days</span></div>
+</div>
+
+{% if not data.total %}
+<div class="card section"><div class="empty">{% icon "list-checks" %}<h3>No POA&amp;M on file</h3><p>Import each ATO's POA&amp;M export from eMASS (Documentation &amp; Evidence → Import): the items, their dates and their milestones are read from it.</p></div></div>
+{% else %}
+<div class="grid cols-2 section">
+  <div class="card"><div class="card-head"><h2>Days late{% info "Open items past their scheduled completion, by how late." %}</h2></div>
+    <table class="table compact"><tbody>{% for row in data.by_age %}<tr><td>{{ row.label }}</td><td class="num"><strong>{{ row.count }}</strong></td></tr>{% endfor %}</tbody></table>
+    <div class="card-head" style="margin-top: 14px"><h2>Due soon{% info "Open items by their scheduled completion." %}</h2></div>
+    <table class="table compact"><tbody>{% for row in data.due %}<tr><td>{{ row.label }}</td><td class="num"><strong>{{ row.count }}</strong></td></tr>{% endfor %}</tbody></table></div>
+  <div class="card"><div class="card-head"><h2>By month{% info "Items scheduled to finish and items completed in each month, by the dates the items carry." %}</h2></div>
+    {% if spec.flow %}{% echart spec.flow 280 "POA&M items scheduled to finish and completed in each month" %}{% else %}<div class="empty compact"><p>The items on file carry no dates in the months shown.</p></div>{% endif %}</div>
+</div>
+
+<div class="card flush section">
+  <div class="card-head"><h2>By ATO</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>ATO</th><th class="num">Open</th><th class="num">CAT I</th><th class="num">Overdue</th><th class="num">Most late{% info "How far the latest item is past its date." %}</th><th class="num">No date</th><th class="num">Closed in 90 days</th></tr></thead>
+    <tbody>{% for r in data.per_ato %}<tr>
+      <td class="title"><span class="primary">{% include "review/_ato_link.html" with system=r.system to="/poam/" %}</span></td>
+      <td class="num">{{ r.open }}</td><td class="num">{{ r.cat1 }}</td><td class="num">{% if r.overdue %}<strong class="tone-text-critical">{{ r.overdue }}</strong>{% else %}0{% endif %}</td>
+      <td class="num">{% if r.oldest_late %}{{ r.oldest_late }} days{% else %}–{% endif %}</td><td class="num">{{ r.undated }}</td><td class="num">{{ r.closed_90 }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+{% if data.worst %}<div class="card flush section">
+  <div class="card-head"><h2>Most overdue</h2><span class="sub">the {{ data.worst|length }} furthest past their date</span></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>ATO</th><th>Item</th><th>CAT</th><th>Scheduled</th><th class="num">Days late</th><th>Office</th></tr></thead>
+    <tbody>{% for row in data.worst %}<tr>
+      <td class="nowrap">{% include "review/_ato_link.html" with system=row.item.system to="/poam/" %}</td>
+      <td class="title"><span class="primary">{{ row.item.title|truncatechars:110 }}</span>{% if row.item.emass_id %}<span class="sub mono">{{ row.item.emass_id }}</span>{% endif %}</td>
+      <td>{% cat_badge row.item.severity %}</td><td class="nowrap">{{ row.item.scheduled_completion|date:"j M Y" }}</td><td class="num"><strong>{{ row.days }}</strong></td><td class="small">{{ row.item.office|truncatechars:40 }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>{% endif %}
+{% endif %}
+
+<div class="card flush section">
+  <div class="card-head"><h2>Risk acceptances{% info "By when each acceptance ends, the soonest first." %}</h2></div>
+  {% if acceptances %}<div class="table-wrap"><table class="table">
+    <thead><tr><th>ATO</th><th>Acceptance</th><th>Accepted by</th><th>Ends</th><th></th></tr></thead>
+    <tbody>{% for row in acceptances %}<tr>
+      <td class="nowrap">{% include "review/_ato_link.html" with system=row.acceptance.system to="/risk/" %}</td>
+      <td class="title"><span class="primary">{{ row.acceptance.title }}</span>{% if row.acceptance.reference %}<span class="sub">{{ row.acceptance.reference }}</span>{% endif %}</td>
+      <td class="small">{{ row.acceptance.approved_by }}{% if row.acceptance.approved_on %}<span class="sub">{{ row.acceptance.approved_on|date:"j M Y" }}</span>{% endif %}</td>
+      <td class="nowrap">{% if row.ends %}{{ row.ends|date:"j M Y" }}{% else %}<span class="muted">no end date</span>{% endif %}</td>
+      <td>{% if not row.active %}<span class="badge tone-muted">Suspended</span>{% elif row.days is None %}<span class="badge tone-warning">Open-ended</span>{% elif row.days < 0 %}<span class="badge tone-critical">{% with gone=row.days|cut:"-" %}Ended {{ gone }} day{{ gone|pluralize }} ago{% endwith %}</span>{% elif row.days <= 30 %}<span class="badge tone-serious">{% if row.days == 0 %}Ends today{% else %}{{ row.days }} day{{ row.days|pluralize }} left{% endif %}</span>{% else %}<span class="badge tone-good">In effect</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>{% else %}<div class="empty compact"><p>No risk acceptance is on record for any ATO.</p></div>{% endif %}
+</div>
+{% endblock %}

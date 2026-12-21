@@ -1,0 +1,31 @@
+{% load viz humanize %}{# One control between what answers it around the hosts and what answers it on them (controls/answers.py Tie): `t`. #}
+<div class="tie-row k-{{ t.kind }}"{% if in_list %} role="listitem"{% endif %}>
+        <div class="tie-side net">
+          {% for s in t.network|slice:":4" %}{% include "controls/_source.html" %}{% endfor %}
+          {% if t.network|length > 4 %}<a class="src more" href="{% url 'control_detail' t.control.control_id %}#answers">+{{ t.network|length|add:"-4" }} more</a>{% endif %}
+          {% if not t.network %}<span class="tie-nothing">nothing on record around the hosts</span>{% endif %}
+        </div>
+        <div class="tie-mid">
+          <div class="tie-control"><a class="primary" href="{% url 'control_detail' t.control.control_id %}#answers">{{ t.control.control_id }}</a> <span>{{ t.control.title }}</span></div>
+          <div class="tie-proof">
+            {% if t.kind == "tied" and t.same %}<span class="badge has-icon tone-good-strong" title="At least one CCI of this control is answered around the hosts and on the hosts: the same requirement, met twice">{% icon "circle-check" %}Same CCI</span>
+              <span class="mono tie-ccis">{{ t.same|slice:":3"|join:", " }}{% if t.same|length > 3 %} +{{ t.same|length|add:"-3" }}{% endif %}</span>
+            {% elif t.kind == "tied" and t.own %}<span class="badge has-icon tone-good" title="Both sides answer this control through a CCI nearly every STIG rule cites (the configuration settings of CM-6, AC-3, CM-7): each side meets it for its own components, so it is not counted as one requirement met twice">{% icon "layers" %}Same control</span>
+              <span class="tie-ccis"><span class="mono">{{ t.own|slice:":2"|join:", " }}</span>, each side for its own components</span>
+            {% elif t.kind == "tied" %}<span class="badge has-icon tone-good" title="Both sides answer this control, through different CCIs of it">{% icon "layers" %}Same control</span>
+              <span class="tie-ccis">{{ t.ccis_network }} CCI{{ t.ccis_network|pluralize }} around the hosts, {{ t.ccis_host }} on them</span>
+            {% elif t.kind == "held" %}<span class="badge has-icon tone-good-soft" title="The hosts have only open checks on this control; a service around them answers it">{% icon "circle-dot" %}Held around the hosts</span>
+              {% if t.held %}<span class="mono tie-ccis">{{ t.held|slice:":3"|join:", " }}{% if t.held|length > 3 %} +{{ t.held|length|add:"-3" }}{% endif %}</span>{% endif %}
+            {% elif t.kind == "network" %}<span class="badge tone-muted">Around the hosts only</span>
+            {% else %}<span class="badge tone-muted">Hosts only</span>{% endif %}
+            {% if t.wide %}<span class="badge tone-accent" title="A capability enforces the requirement for the whole authorization boundary">Whole boundary</span>{% endif %}
+            {% if t.control.offset %}<span class="tie-ccis" title="Open host findings on a CCI an applied capability answers: the capability takes precedence">{{ t.control.offset|intcomma }} open finding{{ t.control.offset|pluralize }} answered</span>{% endif %}
+            {% control_badge t.control.status %}
+          </div>
+        </div>
+        <div class="tie-side host">
+          {% for s in t.hosts|slice:":4" %}{% include "controls/_source.html" %}{% endfor %}
+          {% if t.hosts|length > 4 %}<a class="src more" href="{% url 'control_detail' t.control.control_id %}#answers">+{{ t.hosts|length|add:"-4" }} more</a>{% endif %}
+          {% if not t.hosts %}<span class="tie-nothing">no host check speaks to it</span>{% endif %}
+        </div>
+      </div>

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Inspection workbook{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs">Administration / Configuration / <a href="{% url 'readiness' %}">Inspection checklist</a> /</div>
+  <h1>Inspection workbook</h1>
+</div></div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><h2>In use</h2></div>
+    {% with current=catalogs.0 %}{% if current %}<p><strong>{{ current.filename }}</strong><br><span class="muted small">{% if current.bundled %}Bundled with this release{% else %}Loaded by {{ current.loaded_by|default:"somebody" }}{% endif %} · {{ current.loaded_at|date:"j M Y H:i" }} · SHA-256 <span class="mono">{{ current.sha256|slice:":16" }}…</span></span></p>
+    <table class="table compact"><thead><tr><th>Tab</th><th>Read as</th><th class="num">Items</th></tr></thead><tbody>
+      {% for sheet in current.summary.sheets %}<tr><td>{{ sheet.sheet }}{% if sheet.hidden %} <span class="tag">hidden</span>{% endif %}</td><td>{% if sheet.kind == "issm" %}ISSM / ISSO inspection readiness{% elif sheet.kind == "it" %}IT self-inspection{% elif sheet.kind == "cpso" %}Program security (CPSO){% else %}<span class="faint">{{ sheet.skipped|default:"not a checklist" }}</span>{% endif %}{% if sheet.year %} <span class="faint">({{ sheet.year }})</span>{% endif %}</td><td class="num">{{ sheet.items }}</td></tr>{% endfor %}
+      {% for name in current.summary.reference %}<tr><td>{{ name }}</td><td colspan="2" class="muted">a reference sheet: one site's own notes, not loaded</td></tr>{% endfor %}
+    </tbody></table>{% else %}<p class="muted">No checklist is on file.</p>{% endif %}{% endwith %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Revised workbook</h2></div>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <div class="form-grid one">{% include "partials/form_fields.html" %}</div>
+      <div class="form-actions"><button class="btn{% if not preview %} btn-primary{% endif %}">{% icon "search" %}Preview changes</button></div>
+      {% if preview %}
+      <div class="notice tone-accent">{% icon "info" %}<div><p><strong>{{ preview.doc.filename }}</strong> holds {% for sheet in preview.doc.checklists %}{{ sheet.items|length }} items on “{{ sheet.sheet }}”{% if not forloop.last %}, {% endif %}{% endfor %}{% if preview.doc.skipped %}; not laid out as a checklist and left out: {{ preview.doc.skipped|join:", " }}{% endif %}.</p>
+        <p>{{ preview.added }} new item{{ preview.added|pluralize }}, {{ preview.reworded|length }} reworded, {{ preview.retired|length }} no longer in it. Nothing has been changed yet.</p></div></div>
+      {% if preview.reworded %}<details class="fold"><summary>Reworded ({{ preview.reworded|length }})</summary><ul class="small">{% for r in preview.reworded %}<li><b>{{ r.ref }}</b>: <del>{{ r.old|truncatechars:160 }}</del> → {{ r.new|truncatechars:160 }}</li>{% endfor %}</ul></details>{% endif %}
+      {% if preview.retired %}<details class="fold"><summary>No longer in it ({{ preview.retired|length }})</summary><ul class="small">{% for item in preview.retired %}<li><b>{{ item.ref }}</b>: {{ item.text|truncatechars:160 }}</li>{% endfor %}</ul></details>{% endif %}
+      <p class="help">Choose the same file again and confirm: a browser does not keep a chosen file from one page to the next.</p>
+      <div class="form-actions"><button class="btn btn-primary" name="confirm" value="1">{% icon "upload" %}Replace checklist</button></div>
+      {% endif %}
+    </form>
+  </div>
+</div>
+{% if catalogs|length > 1 %}<div class="card section"><div class="card-head"><h2>Earlier workbooks</h2></div><ul class="small">{% for c in catalogs|slice:"1:" %}<li>{{ c.filename }} · {{ c.loaded_at|date:"j M Y" }}{% if c.loaded_by %} · {{ c.loaded_by }}{% endif %} · {{ c.summary.added }} added, {{ c.summary.changed }} reworded, {{ c.summary.retired }} retired</li>{% endfor %}</ul></div>{% endif %}
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Evidence · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'deployments' %}">New System Certification</a> /{% if deployment %} <a href="{% url 'deployment_detail' deployment.pk %}">{{ deployment.name }}</a> /{% endif %}</div><h1>Evidence</h1>
+</div>
+  <div class="actions no-print">{% if deployments %}<form method="get" class="inline-form"><label class="sr-only" for="pick">Deployment</label>
+    <select id="pick" name="deployment" data-autosubmit>{% for d in deployments %}<option value="{{ d.pk }}"{% if deployment and deployment.pk == d.pk %} selected{% endif %}>{{ d.name }}{% if d.cancelled %} (cancelled){% endif %}</option>{% endfor %}</select></form>{% endif %}</div>
+</div>
+
+{% if not deployment %}
+<div class="card"><div class="empty">{% icon "file-up" %}<h3>{{ system.acronym }} has no deployment to hand evidence in for</h3><p>Evidence of the ATO itself, or of a system that is in its inventory, is uploaded under <a href="{% url 'evidence' %}">Documentation and evidence</a>.</p>
+  {% if can_manage %}<a class="btn btn-primary" href="{% url 'deployment_new' %}">{% icon "plus" %}New deployment</a>{% endif %}</div></div>
+{% else %}
+
+{% if can_evidence and not deployment.cancelled %}<div class="card section no-print" id="hand-in">
+  <div class="card-head"><h2>{% icon "file-up" %}Upload</h2><span class="sub">for “{{ deployment.name }}”</span></div>
+  <form method="post" enctype="multipart/form-data" action="{% url 'deployment_evidence_upload' %}">{% csrf_token %}
+    <input type="hidden" name="deployment" value="{{ deployment.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="form-grid">
+      <div class="field wide"><label for="ev-files">Files</label><input type="file" id="ev-files" name="files" multiple required>
+        <span class="help">Up to {{ max_files }} files of at most {{ max_mb }} MB each. Read by the application: STIG checklists (.ckl, .cklb), SCAP / XCCDF and ARF results, CINC Auditor / InSpec results, Nessus / Tenable scans (.nessus, or results exported as .csv), and a device's own output (Cisco IOS, IOS XE, NX-OS and ASA, Juniper, Palo Alto, Fortinet, Check Point). Kept for a reviewer: reports, diagrams, rule reviews, documents, pictures. Not kept: programs, scripts, archives.</span></div>
+      <div class="field"><label for="ev-member">System</label><select id="ev-member" name="member"><option value="">Auto-detect system</option>{% for m in members %}<option value="{{ m.pk }}"{% if preselect == m.pk|stringformat:"s" %} selected{% endif %}>{{ m.asset.hostname }}{% if m.approved %} (approved){% endif %}</option>{% endfor %}</select>
+        <span class="help">A checklist or a configuration names its host, and a scan its hosts: each is tied to the system of this deployment that it names. A file of a machine that is not part of the deployment is refused, by name.</span></div>
+      <div class="field"><label for="ev-kind">File type</label><select id="ev-kind" name="kind"><option value="">Auto-detect</option>{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+        <span class="help">A checklist, a scan and a recognised configuration say what they are. This is for the rest.</span></div>
+      <div class="field wide"><label for="ev-note">Notes</label><input type="text" id="ev-note" name="note" maxlength="300" placeholder="Optional: a line for whoever reviews it"></div>
+      <div class="field check wide"><input type="checkbox" id="ev-assume" name="assume" value="1"><label for="ev-assume">Assign files to the selected system</label>
+        <span class="help">Only with one system chosen, and only where its checklist or configuration names the machine differently than the inventory does.</span></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" data-busy="Uploading…">{% icon "upload" %}Upload</button>
+      <span class="faint small">The files are read in the background. This page says what became of each: you need not wait on it.</span></div>
+  </form>
+</div>{% endif %}
+
+<form class="filters no-print section" method="get"><input type="hidden" name="deployment" value="{{ deployment.pk }}">
+  <div class="seg-control"><a href="{% qs status='' page=None %}"{% if not status %} class="on"{% endif %}>All</a>
+    {% for value, label in statuses %}{% with n=counts|get:value %}{% if n %}<a href="{% qs status=value page=None %}"{% if status == value %} class="on"{% endif %}>{{ label }} {{ n }}</a>{% endif %}{% endwith %}{% endfor %}
+    <a href="{% qs status='review' page=None %}"{% if status == "review" %} class="on"{% endif %}>Awaiting review</a></div>
+  <select name="system" data-autosubmit aria-label="System"><option value="">Every system</option>{% for m in members %}<option value="{{ m.asset_id }}"{% if host == m.asset_id|stringformat:"s" %} selected{% endif %}>{{ m.asset.hostname }}</option>{% endfor %}</select>
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+</form>
+<div class="card flush" id="files">
+  {% if page %}{% include "partials/pager.html" with at="top" anchor="files" %}{% include "artifacts/_table.html" with show_deployment=False %}{% include "partials/pager.html" with anchor="files" %}
+  {% else %}<div class="empty">{% icon "archive" %}<h3>{% if status or host %}No artifact matches{% else %}Nothing has been uploaded for this deployment{% endif %}</h3>
+    {% if not status and not host %}<p>Each system's STIG checklist and its vulnerability scan are where most checklists start: uploaded here, they are read, tied to their systems, and the requirements that rest on them are worked out.</p>{% endif %}</div>{% endif %}
+</div>
+<p class="muted small section">What the words mean. <strong>Uploaded, queued, processing</strong>: kept, and waiting to be read or being read. <strong>Successfully parsed</strong>: read, and everything in it that the application reads was taken. <strong>Partially parsed</strong>: read, and something in it was not taken: the artifact's page says what. <strong>Processing failed</strong>: it could not be read: the page says why. <strong>Requires manual review</strong>: nothing here reads this kind of file; a reviewer looks at it and records what it shows. None of these says a system is compliant.</p>
+{% endif %}
+{% endblock %}

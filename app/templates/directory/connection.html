@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Directory connection{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'directory_users' %}">Users</a> /</div><h1>Directory connection</h1></div>
+  <div class="actions">{% if connections %}<a class="btn" href="?connection=new">{% icon "plus" %}Add directory</a>{% endif %}</div></div>
+{% if connections|length > 1 %}<div class="seg-control" style="margin-bottom: 14px">{% for c in connections %}<a href="?connection={{ c.pk }}"{% if current.pk == c.pk %} class="on"{% endif %}>{{ c.name }}</a>{% endfor %}</div>{% endif %}
+<div class="grid cols-2">
+<div class="card">
+  {% if current.stand_in %}<div class="notice" style="margin-bottom: 14px">{% icon "info" %}<div><p>{{ current.name }} is a stand-in: what it holds was loaded for the demonstration, and nothing answers at its address. It is never contacted.</p></div></div>{% endif %}
+  <form method="post" autocomplete="off">{% csrf_token %}
+    <input type="hidden" name="connection" value="{% if current %}{{ current.pk }}{% else %}new{% endif %}">
+    {{ form.non_field_errors }}
+    <div class="form-grid one">
+      {% for field in form.visible_fields %}
+      <div class="field{% if field.field.widget.input_type == 'checkbox' %} check{% endif %}">
+        {% if field.field.widget.input_type == 'checkbox' %}{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+        {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
+      {% endfor %}
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" name="then" value="save">Save and check</button><button class="btn" name="then" value="read">{% icon "refresh" %}Save and read</button><a class="btn btn-ghost" href="{% url 'directory_users' %}">Cancel</a></div>
+  </form>
+  <p class="card-foot">{% if secret_scheme == "ossl" %}The password is kept encrypted with this installation's key (AES-256, the operating system's OpenSSL).{% elif secret_scheme == "dpapi" %}The password is kept encrypted by Windows, for this account on this computer.{% else %}No key for stored credentials is configured (RMFREADY_SECRETS_KEY): the password is only kept out of plain sight in the database.{% endif %}</p>
+</div>
+<div class="stack">
+  {% if current %}<div class="card">
+    <div class="card-head"><h2>{{ current.name }}</h2><span class="sub">{{ current.domain }}</span></div>
+    <p><span class="badge {% if current.status == 'ok' %}tone-good{% elif current.status == 'failed' %}tone-critical{% else %}tone-muted{% endif %}">{% if current.status == "ok" %}Read{% elif current.status == "failed" %}Could not be read{% else %}Not read yet{% endif %}</span>
+      {% if current.synced_at %}<span class="faint small">read {{ current.synced_at|date:"j M Y H:i" }}</span>{% endif %}</p>
+    {% if current.message %}<div class="notice tone-critical">{% icon "octagon-alert" %}<div><p>{{ current.message }}</p></div></div>{% endif %}
+    {% if current.info.users is not None %}<p class="small muted">Last reading: {{ current.info.users }} accounts, {{ current.info.groups }} groups, {{ current.info.gpos }} GPOs.{% if current.every_hours %} Read again every {{ current.every_hours }} hour{{ current.every_hours|pluralize }}.{% else %} Read only when asked.{% endif %}</p>{% endif %}
+    {% if current.info.notes %}<ul class="small muted">{% for note in current.info.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+    <div class="form-actions">
+      <form method="post" action="{% url 'directory_connection_check' %}">{% csrf_token %}<input type="hidden" name="connection" value="{{ current.pk }}"><button class="btn">{% icon "play" %}Test login</button></form>
+      <form method="post" action="{% url 'directory_connection_delete' %}" data-confirm="Remove {{ current.name }} and what was read from it? Nothing is changed in the directory.">{% csrf_token %}<input type="hidden" name="connection" value="{{ current.pk }}"><button class="btn btn-danger">{% icon "trash" %}Remove</button></form>
+    </div>
+  </div>{% endif %}
+  <div class="card"><div class="card-head"><h2>Data read</h2></div>
+    <ul class="small">
+      <li>Searches only, with a read-only account, over LDAPS or StartTLS. Nothing is ever written to the directory.</li>
+      <li>User accounts: name, display name, enabled, password never expires, smart card required, locked, last logon (lastLogonTimestamp), password last set, created, groups.</li>
+      <li>Groups and their members; privileged groups by their well-known SID (Domain Admins, Enterprise Admins, Administrators, the Operators groups…), followed through nested groups.</li>
+      <li>Group Policy Objects: name, status, versions, changed, WMI filter, and every container each is linked to.</li>
+    </ul>
+    <p class="small muted">A new connection starts from the sign-in's directory settings, where there are any.</p></div>
+</div>
+</div>
+{% endblock %}

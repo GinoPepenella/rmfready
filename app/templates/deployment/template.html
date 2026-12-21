@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{{ template.name }} · checklist template{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'checklist_templates' %}">Checklist templates</a> /</div>
+    <h1>{{ template.name }}{% if version %} <span class="badge tone-{% if version.status == 'published' %}good{% elif version.status == 'draft' %}accent{% else %}muted{% endif %}">{{ version.label }} · {{ version.get_status_display }}</span>{% endif %}</h1>
+    <p class="lede">{{ template.description }}{% if template.level == "system" %} For: {{ template.system_types|join:", "|default:"any system type" }}{% if template.os_patterns %}, where the operating system matches {% for p in template.os_patterns %}<code>{{ p }}</code>{% if not forloop.last %} or {% endif %}{% endfor %}{% endif %}.{% else %} For: {{ template.get_scenario_display|lower }}.{% endif %}</p></div>
+  <div class="actions no-print">
+    {% if version %}<a class="btn" href="{% qs format='json' %}">{% icon "download" %}Export</a>{% endif %}
+    {% if can_edit %}{% if template.draft %}{% if not version or version.status != "draft" %}<a class="btn btn-primary" href="{% url 'checklist_template' template.pk %}?draft=1">{% icon "pencil" %}Open draft</a>{% endif %}
+      {% else %}<form method="post" action="{% url 'checklist_template_draft' template.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-primary">{% icon "pencil" %}Edit</button></form>{% endif %}{% endif %}
+  </div>
+</div>
+
+{% if version and version.status == "draft" %}
+<div class="notice tone-accent section">{% icon "pencil" %}<div><p><strong>Draft {{ version.label }}.</strong> It changes nothing until it is published. Publishing makes it the version that systems added from then on are held to; {% if held %}the systems that are on an earlier version stay on it until somebody moves them from each system's page{% else %}no system is held to this template yet{% endif %}.</p>
+  {% if can_edit %}<form method="post" action="{% url 'checklist_template_publish' template.pk %}" class="split no-print" data-confirm="Publish {{ template.name }} {{ version.label }}? It is then the version new systems are held to, and it can no longer be changed: a later change is a later version.">{% csrf_token %}
+    <input type="text" name="notes" maxlength="600" placeholder="What changed, for whoever reads the history" aria-label="What changed" style="flex: 1 1 320px">
+    <button class="btn btn-primary">{% icon "check" %}Publish {{ version.label }}</button></form>
+  <form method="post" action="{% url 'checklist_template_discard' template.pk %}" class="inline-form no-print" data-confirm="Discard the draft? What was changed in it is lost; the published version is untouched.">{% csrf_token %}<button class="btn btn-sm btn-ghost">Discard draft</button></form>{% endif %}
+</div></div>
+{% elif version and version.status == "retired" %}
+<div class="notice tone-muted section">{% icon "history" %}<div><p><strong>Superseded.</strong> {{ held_here }} system{{ held_here|pluralize }} {{ held_here|pluralize:"is,are" }} still held to this version, as {{ held_here|pluralize:"it was,they were" }} when {{ held_here|pluralize:"it was,they were" }} added. It is kept as it was published and is not changed. <a href="{% url 'checklist_template' template.pk %}">The version in force</a>.</p></div></div>
+{% elif version %}
+<p class="muted small">Published {{ version.published_at|date:"j M Y H:i" }} by {{ version.published_by }}. {{ held_here }} system{{ held_here|pluralize }} held to it. A published version is not changed: open a draft to make the next one.</p>
+{% endif %}
+
+<div class="card flush section">
+  <div class="card-head pad-head"><h2>Requirements</h2><span class="sub">{{ count }} in {{ version.label|default:"this template" }}</span>
+    <div class="tools no-print">{% if can_edit and version and version.status == "draft" %}<a class="btn btn-sm btn-primary" href="{% url 'checklist_requirement_new' template.pk %}">{% icon "plus" %}Add requirement</a>{% endif %}</div></div>
+  {% for section in sections %}<h3 class="sub-h pad">{{ section.label }}</h3>
+  <div class="table-wrap"><table class="table compact dep-template"><thead><tr><th>Requirement</th><th>Kind</th><th>Validated by</th><th>Evidence</th><th>Baseline</th>{% if can_edit and version.status == "draft" %}<th class="no-print"></th>{% endif %}</tr></thead><tbody>
+    {% for r in section.rows %}<tr id="q-{{ r.key }}"><td><span class="primary">{{ r.title }}</span><span class="sub">{{ r.description|truncatechars:200 }}</span><span class="sub mono">{{ r.key }}{% if r.system_types %} · asked of: {{ r.system_types|join:", " }}{% endif %}{% if r.scenario != "any" %} · {{ r.get_scenario_display|lower }}{% endif %}</span></td>
+      <td class="small nowrap">{% if not r.required %}<span class="badge tone-muted">Optional</span>{% elif r.mandatory %}<span class="badge tone-critical">Mandatory</span>{% else %}<span class="badge tone-warning">Required</span>{% endif %}<span class="sub">{{ r.get_severity_display }}</span>
+        <span class="sub">{% if r.allow_na %}N/A{% endif %}{% if r.allow_na and r.allow_exception %} · {% endif %}{% if r.allow_exception %}exception{% endif %}{% if r.allow_na or r.allow_exception %} with approval{% else %}no N/A, no exception{% endif %}</span></td>
+      <td class="small">{{ r.method_label }}{% if r.method == "config" %}<span class="sub">{{ r.params.rules|length }} rule{{ r.params.rules|length|pluralize }}</span>{% elif r.params %}<span class="sub mono">{% for key, value in r.params.items %}{{ key }}: {{ value }}{% if not forloop.last %}; {% endif %}{% endfor %}</span>{% endif %}{% if r.freshness_days %}<span class="sub">good for {{ r.freshness_days }} days</span>{% endif %}</td>
+      <td class="small">{{ r.evidence|default:"–" }}{% if r.evidence_kinds %}<span class="sub">{{ r.evidence_kinds|join:", " }}</span>{% endif %}</td><td class="small">{{ r.baseline_ref|default:"–" }}</td>
+      {% if can_edit and version.status == "draft" %}<td class="no-print nowrap right"><a class="btn btn-sm" href="{% url 'checklist_requirement' template.pk r.key %}">{% icon "pencil" %}Edit</a>
+        <form method="post" action="{% url 'checklist_requirement_remove' template.pk r.key %}" class="inline-form" data-confirm="Take “{{ r.title }}” out of the draft?">{% csrf_token %}<button class="btn btn-sm btn-ghost" title="Remove">{% icon "trash" %}<span class="sr-only">Remove</span></button></form></td>{% endif %}</tr>{% endfor %}
+  </tbody></table></div>{% empty %}<div class="empty compact">{% icon "list-checks" %}<h3>No requirement yet</h3>{% if can_edit and version and version.status == "draft" %}<a class="btn btn-sm btn-primary" href="{% url 'checklist_requirement_new' template.pk %}">{% icon "plus" %}Add</a>{% endif %}</div>{% endfor %}
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card flush">
+    <div class="card-head pad-head"><h2>Versions</h2></div>
+    <div class="table-wrap"><table class="table compact"><thead><tr><th>Version</th><th>State</th><th>Changes</th><th class="num">Systems</th></tr></thead><tbody>
+      {% for v in versions %}<tr{% if version and v.pk == version.pk %} class="is-current"{% endif %}><td class="nowrap"><a class="primary" href="{% if v.status == 'draft' %}{% url 'checklist_template' template.pk %}?draft=1{% else %}{% url 'checklist_template_version' template.pk v.number %}{% endif %}">{{ v.label }}</a></td>
+        <td class="small nowrap">{{ v.get_status_display }}<span class="sub">{% if v.published_at %}{{ v.published_at|date:"j M Y" }} · {{ v.published_by }}{% else %}opened by {{ v.created_by }}{% endif %}</span></td>
+        <td class="small">{{ v.notes|default:"" }}{% if v.changes.added or v.changes.removed or v.changes.changed %}<span class="sub">{% if v.changes.added %}{{ v.changes.added|length }} added{% endif %}{% if v.changes.removed %} · {{ v.changes.removed|length }} removed{% endif %}{% if v.changes.changed %} · {{ v.changes.changed|length }} changed{% endif %}</span>{% endif %}</td>
+        <td class="num">{{ held|get:v.number|default:"–" }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+  {% if can_edit %}<div class="card no-print">
+    <div class="card-head"><h2>Settings</h2></div>
+    <form method="post" action="{% url 'checklist_template_edit' template.pk %}">{% csrf_token %}
+      <div class="form-grid tight">
+        <div class="field wide"><label for="t-name">Name</label><input type="text" id="t-name" name="name" value="{{ template.name }}" maxlength="120" required></div>
+        <div class="field wide"><label for="t-desc">Description</label><textarea id="t-desc" name="description" rows="2">{{ template.description }}</textarea></div>
+        {% if template.level == "system" %}<div class="field wide"><span class="label">System types</span><div class="choice-row">{% for value, label in types %}<label class="choice sm"><input type="checkbox" name="system_types" value="{{ value }}"{% if value in template.system_types %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div></div>
+        <div class="field wide"><label for="t-os">Operating system patterns</label><textarea id="t-os" name="os_patterns" rows="3" spellcheck="false">{{ template.os_patterns|join:"&#10;" }}</textarea>
+          <span class="help">One a line: a regular expression tried against the system's operating system and version, without regard to case. Empty: any operating system (a template for a kind of device rather than a product).</span></div>
+        {% else %}<div class="field"><label for="t-scenario">Deployment type</label><select id="t-scenario" name="scenario">{% for value, label in scenarios %}<option value="{{ value }}"{% if template.scenario == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>{% endif %}
+        <div class="field"><label for="t-priority">Priority</label><input type="number" id="t-priority" name="priority" min="0" max="100" value="{{ template.priority }}"><span class="help">Among the templates that fit a system, the highest is taken.</span></div>
+        <div class="field check"><input type="checkbox" id="t-enabled" name="enabled"{% if template.enabled %} checked{% endif %}><label for="t-enabled">Available for new systems</label></div>
+      </div>
+      <div class="form-actions"><button class="btn btn-sm btn-primary">Save</button></div>
+    </form>
+  </div>{% endif %}
+</div>
+{% endblock %}

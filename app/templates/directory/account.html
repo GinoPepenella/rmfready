@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load viz humanize directory_tags %}
+{% block title %}{{ row.name }} · Users · {{ system.acronym }}{% endblock %}
+{% block content %}
+{% with d=row|days_since:now %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'directory_users' %}">Users</a> /</div>
+  <h1>{{ row.name }}{% if row.builtin %} <span class="tag">built-in</span>{% endif %}</h1>
+  <p class="lede">{% if row.display %}{{ row.display }} · {% endif %}{{ row.kind_label }} account{% if row.where %} · on {{ row.where|length }} host{{ row.where|length|pluralize }} of {{ system.acronym }}{% endif %}</p></div></div>
+
+<div class="kpi-row">
+  <div class="tile {% if row.enabled is False %}{% elif row.locked %}warn{% endif %}"><span class="tile-label">Enabled</span><span class="tile-value">{% if row.locked %}Locked{% elif row.enabled is None %}–{% elif row.enabled %}Yes{% else %}No{% endif %}</span></div>
+  <div class="tile {% if d is not None and d > days and row.enabled is not False and not row.builtin %}warn{% elif d is None and row.enabled is not False and not row.builtin %}warn{% endif %}"><span class="tile-label">Last logon</span><span class="tile-value">{% if row.last_logon %}{{ d }}<span class="unit">day{{ d|pluralize }} ago</span>{% else %}Never{% endif %}</span><span class="tile-sub">{% if row.last_logon %}{{ row.last_logon|date:"j M Y H:i" }}{% if row.last_host %} on {{ row.last_host }}{% endif %}{% endif %}</span></div>
+  <div class="tile {% if row.privileged %}warn{% endif %}"><span class="tile-label">Privileged</span><span class="tile-value">{{ row.privileged|length }}</span><span class="tile-sub">of {{ row.groups|length }} group{{ row.groups|length|pluralize }}</span></div>
+  <div class="tile {% if row.never_expires or row.no_password %}warn{% endif %}"><span class="tile-label">Password</span><span class="tile-value small-value">{% if row.password_set %}{{ row.password_set|date:"j M Y" }}{% else %}–{% endif %}</span><span class="tile-sub">{% if row.no_password %}no password needed{% elif row.never_expires %}never expires{% elif row.password_set %}last set{% endif %}</span></div>
+</div>
+
+{% if row.ad %}
+<div class="card section">
+  <div class="card-head"><h2>Directory</h2><span class="sub">{{ row.ad.connection.domain }}</span></div>
+  <dl class="dir-dl">
+    <div><dt>Distinguished name</dt><dd class="mono">{{ row.ad.dn }}</dd></div>
+    {% if row.ad.upn %}<div><dt>User principal name</dt><dd>{{ row.ad.upn }}</dd></div>{% endif %}
+    {% if row.ad.sid %}<div><dt>SID</dt><dd class="mono">{{ row.ad.sid }}</dd></div>{% endif %}
+    <div><dt>Enabled</dt><dd>{{ row.ad.enabled|yesno:"Yes,No" }}{% if row.ad.locked %} · locked out{% endif %}</dd></div>
+    <div><dt>Last logon</dt><dd>{% if row.ad.last_logon %}{{ row.ad.last_logon|date:"j M Y H:i" }} <span class="faint">(lastLogonTimestamp: up to about 14 days behind)</span>{% else %}never{% endif %}</dd></div>
+    <div><dt>Password</dt><dd>{% if row.ad.password_set %}set {{ row.ad.password_set|date:"j M Y" }}{% else %}never set{% endif %}{% if row.ad.never_expires %} · never expires{% endif %}{% if row.ad.smartcard %} · smart card required{% endif %}{% if row.ad.no_password %} · <span class="dir-late">no password required</span>{% endif %}</dd></div>
+    {% if row.ad.expires %}<div><dt>Account expires</dt><dd>{{ row.ad.expires|date:"j M Y" }}</dd></div>{% endif %}
+    {% if row.ad.created %}<div><dt>Created</dt><dd>{{ row.ad.created|date:"j M Y" }}</dd></div>{% endif %}
+    {% if row.ad.description %}<div><dt>Description</dt><dd>{{ row.ad.description }}</dd></div>{% endif %}
+  </dl>
+  {% if ad_groups %}<h3 class="sub-h">Groups</h3>
+  <ul class="dir-groups">{% for g in ad_groups %}<li>{% if g.privileged %}<span class="badge tone-serious plain">{{ g.name }}</span>{% else %}{{ g.name }}{% endif %}{% if not g.direct %} <span class="faint small">through another group</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+
+<div class="card flush section">
+  <div class="card-head"><h2>Hosts{% info "The hosts of the program where a scan found this account." %}</h2><span class="sub">{{ hosts|length }} host{{ hosts|length|pluralize }}</span></div>
+  <div class="table-wrap dir-scroll"><table class="table compact dir-table">
+    <thead><tr><th>Host</th><th>As</th><th>Last logon</th><th>Groups</th><th>Details</th></tr></thead>
+    <tbody>{% for h in hosts %}<tr>
+      <td class="title"><span class="primary">{% if h.record.asset_id %}<a href="{% url 'asset_detail' h.record.asset_id %}">{{ h.host }}</a>{% else %}<a href="{% url 'collect_host' h.record.pk %}">{{ h.host }}</a>{% endif %}</span><span class="sub">{{ h.record.platform|title }} · read {{ h.record.security_at|date:"j M Y" }}</span></td>
+      <td class="small">{{ h.how }}{% if h.enabled is False %}<span class="sub">disabled here</span>{% endif %}</td>
+      <td class="small">{% if h.last_logon %}{{ h.last_logon|date:"j M Y H:i" }}{% if h.from %}<span class="sub">from {{ h.from }}</span>{% endif %}{% else %}<span class="faint">none recorded</span>{% endif %}</td>
+      <td class="small">{% for g in h.groups %}{% if g in h.privileged %}<span class="badge tone-serious plain">{{ g }}</span>{% else %}{{ g }}{% endif %}{% if not forloop.last %} {% endif %}{% endfor %}</td>
+      <td class="small">{% if h.password %}password {{ h.password }}{% endif %}{% if h.password_set %} · changed {{ h.password_set|date:"j M Y" }}{% endif %}{% if h.shell %}<span class="sub mono">{{ h.shell }}</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty compact"><p>Not seen on any host of {{ system.acronym }} that a scan has read.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endwith %}
+{% endblock %}

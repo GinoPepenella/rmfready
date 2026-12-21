@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Host lists · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Host lists</h1>
+</div>
+  <div class="actions">{% if can_edit %}<a class="btn btn-primary" href="{% url 'collect_list_new' %}">{% icon "plus" %}New host list</a>{% endif %}</div>
+</div>
+<div class="card flush">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Host list</th><th class="num">Hosts</th><th>From file</th><th>Scans</th><th>Changed</th><th></th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <td class="title"><a class="primary" href="{% url 'collect_list' row.list.pk %}">{{ row.list.name }}</a></td>
+      <td class="num">{{ row.list.count|intcomma }}</td>
+      <td class="small mono">{{ row.list.filename|default:"" }}</td>
+      <td class="small">{{ row.scans }}</td>
+      <td class="small">{{ row.list.updated_at|date:"j M Y H:i" }}</td>
+      <td class="right nowrap">{% if can_edit %}<a class="btn btn-sm" href="{% url 'collect_list' row.list.pk %}" title="Edit">{% icon "pencil" %}<span class="sr-only">Edit {{ row.list.name }}</span></a>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="6"><div class="empty">{% icon "file-text" %}<h3>No host list yet</h3><p>Load a host file (a plain list, a CSV, an Ansible inventory) or type the hosts in.</p>{% if can_edit %}<p><a class="btn btn-primary" href="{% url 'collect_list_new' %}">{% icon "plus" %}New host list</a></p>{% endif %}</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

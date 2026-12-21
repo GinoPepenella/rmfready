@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}New deployment{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'deployments' %}">New System Certification</a> /</div><h1>New deployment</h1>
+</div>
+</div>
+
+<form method="post" class="stack" style="max-width: 760px">{% csrf_token %}
+  <input type="hidden" name="scenario" value="{{ scenario }}">
+  {{ form.non_field_errors }}
+  {% if scenario == "existing" %}
+  <div class="card">
+    <div class="form-grid">
+      <div class="field"><label for="{{ form.reference.id_for_label }}">CCB number</label>{{ form.reference }}{{ form.reference.errors }}</div>
+      <div class="field"><label for="dep-ato">Program</label>
+        <select id="dep-ato" name="ato">{% for s in systems %}<option value="{{ s.pk }}"{% if s.pk == system.pk %} selected{% endif %}>{{ s.acronym }} — {{ s.name }}</option>{% endfor %}</select></div>
+      <div class="field wide"><label for="{{ form.name.id_for_label }}">Title <span class="faint">(optional)</span></label>{{ form.name }}{{ form.name.errors }}</div>
+    </div>
+    <details class="fold"><summary>More</summary>
+      <div class="form-grid">
+        <div class="field"><label for="{{ form.expected_systems.id_for_label }}">Systems expected</label>{{ form.expected_systems }}{{ form.expected_systems.errors }}</div>
+        <div class="field"><label for="{{ form.planned_for.id_for_label }}">Planned for</label>{{ form.planned_for }}{{ form.planned_for.errors }}</div>
+        <div class="field wide"><label for="{{ form.description.id_for_label }}">Description</label>{{ form.description }}{{ form.description.errors }}</div>
+      </div></details>
+    <div class="form-actions"><button class="btn btn-primary">{% icon "check" %}Create deployment</button>
+      <a class="btn btn-ghost" href="{% url 'deployments' %}">Back</a></div>
+  </div>
+  <p class="muted small">A whole new boundary instead? <a href="?scenario=new_ato">Onboard a new ATO that joins a domain</a>: its record is made as “not yet authorized”, and its systems are added the same way.</p>
+  {% else %}
+  <div class="card">
+    <div class="card-head"><h2>New ATO</h2></div>
+    {{ ato_form.non_field_errors }}
+    <div class="form-grid">{% include "partials/form_fields.html" with form=ato_form wide_fields="description" %}</div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Deployment</h2></div>
+    <div class="form-grid">{% include "partials/form_fields.html" with wide_fields="description" %}</div>
+    <div class="form-actions"><button class="btn btn-primary">{% icon "check" %}Create</button>
+      {% if system %}<a class="btn btn-ghost" href="{% url 'deployment_new' %}?scenario=existing">Use an existing ATO</a>{% endif %}</div>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

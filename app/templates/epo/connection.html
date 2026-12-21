@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}ePO connection{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'epo' %}">Trellix ePO</a> /</div><h1>ePO connection</h1>
+</div>
+  <div class="actions">{% if servers %}<a class="btn" href="?server=new">{% icon "plus" %}Add server</a>{% endif %}</div></div>
+{% if servers|length > 1 %}<div class="seg-control" style="margin-bottom: 14px">{% for s in servers %}<a href="?server={{ s.pk }}"{% if server.pk == s.pk %} class="on"{% endif %}>{{ s.name }}</a>{% endfor %}</div>{% endif %}
+<div class="grid cols-2">
+<div class="card">
+  <form method="post" autocomplete="off">{% csrf_token %}
+    {% if server %}<input type="hidden" name="server" value="{{ server.pk }}">{% else %}<input type="hidden" name="server" value="new">{% endif %}
+    {{ form.non_field_errors }}
+    <div class="form-grid one">
+      <div class="field"><span class="label">Kind of server</span><div class="choice-row">{% for radio in form.kind %}<label class="choice">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div>{{ form.kind.errors }}</div>
+      {% include "partials/form_fields.html" with visible=form.visible_fields|slice:"0:1" %}
+      {% for field in form.visible_fields %}{% if field.name != "kind" and field.name != "name" %}
+      <div class="field{% if field.field.widget.input_type == 'checkbox' %} check{% endif %}">
+        {% if field.field.widget.input_type == 'checkbox' %}{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+        {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
+      {% endif %}{% endfor %}
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" name="then" value="save">Save and check</button><button class="btn" name="then" value="read">{% icon "refresh" %}Save and sync</button><a class="btn btn-ghost" href="{% url 'epo' %}">Cancel</a></div>
+  </form>
+  <p class="card-foot">{% if secret_scheme == "ossl" %}The password is kept encrypted with this installation's key (AES-256, the operating system's OpenSSL).{% elif secret_scheme == "dpapi" %}The password is kept encrypted by Windows, for this account on this computer.{% else %}No key for stored credentials is configured (RMFREADY_SECRETS_KEY): the password is only kept out of plain sight in the database.{% endif %}</p>
+</div>
+<div class="stack">
+  {% if server %}<div class="card">
+    <div class="card-head"><h2>{{ server.name }}</h2><span class="sub">{{ server.base_url }}</span></div>
+    <p><span class="badge {% if server.status == 'ok' %}tone-good{% elif server.status == 'failed' %}tone-critical{% else %}tone-muted{% endif %}">{% if server.status == "ok" %}Answers{% elif server.status == "failed" %}Does not answer{% else %}Not tried yet{% endif %}</span>
+      {% if server.info.version %}<span class="muted">version {{ server.info.version }}</span>{% endif %}{% if server.checked_at %}<span class="faint small"> · tried {{ server.checked_at|date:"j M Y H:i" }}</span>{% endif %}</p>
+    {% if server.message %}<div class="notice tone-critical">{% icon "octagon-alert" %}<div><p>{{ server.message }}</p></div></div>{% endif %}
+    {% if server.info.endpoints is not None %}<p class="small muted">Last reading: {{ server.info.endpoints }} systems, {{ server.info.matched }} tied to an asset, {{ server.info.unmatched }} in no ATO{% if server.info.tables %} · {{ server.info.tables }} tables offered{% endif %}. Read {{ server.schedule_label }}.</p>{% endif %}
+    {% if server.info.notes %}<ul class="small muted">{% for note in server.info.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+    <div class="form-actions">
+      <form method="post" action="{% url 'epo_connection_check' %}">{% csrf_token %}<input type="hidden" name="server" value="{{ server.pk }}"><button class="btn">{% icon "play" %}Test login</button></form>
+      <form method="post" action="{% url 'epo_connection_delete' %}" data-confirm="Remove {{ server.name }} and the systems read from it? Nothing is changed in ePO.">{% csrf_token %}<input type="hidden" name="server" value="{{ server.pk }}"><button class="btn btn-danger">{% icon "trash" %}Remove</button></form>
+    </div>
+    {% if syncs %}<h3 class="sub-h">Readings</h3><ul class="small">{% for s in syncs %}<li>{{ s.started_at|date:"j M Y H:i" }}: {% if s.status == "ok" %}{{ s.endpoints }} systems, {{ s.matched }} tied{% else %}<span class="tone-critical-ink">failed</span>: {{ s.message|truncatechars:160 }}{% endif %}{% if s.by %} <span class="faint">({{ s.by }})</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  </div>{% endif %}
+  <div class="card"><div class="card-head"><h2>Queries{% info "What is asked of ePO, and why." %}</h2></div>
+    <ul class="small">
+      <li><span class="mono">epo.getVersion</span>, <span class="mono">core.listTables</span>: that the login works, and which tables this server offers.</li>
+      <li><span class="mono">core.executeQuery</span> on <span class="mono">EPOLeafNode</span>: every system, its agent's version and GUID, its managed state and the time of its last communication; its name, domain, addresses and operating system.</li>
+      <li>On <span class="mono">EPOProductPropertyProducts</span>: the Trellix products on each system and their versions.</li>
+      <li>On <span class="mono">AM_CustomProps</span>: the Endpoint Security content (AMCore) version and date.</li>
+      <li>Where Drive Encryption or Management of Native Encryption is checked in: what it reports of each drive.</li>
+    </ul>
+    <p class="small muted">A table a server does not offer is not asked for, and the reading says so. </p></div>
+</div>
+</div>
+{% endblock %}

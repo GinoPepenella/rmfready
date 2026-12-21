@@ -1,0 +1,113 @@
+{% extends "review/issm_base.html" %}
+{% load viz humanize %}
+{% block title %}Import a program{% endblock %}
+{% block head %}{% if batch and batch.running %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block issm_content %}
+<div class="page-head"><div><h1>Import a program</h1>
+</div></div>
+
+{% if batch %}
+<div class="card flush section">
+  <div class="card-head"><h2>{% if batch.running %}{% icon "activity" %} Importing{% else %}The last run{% endif %}</h2><span class="sub">{{ batch.path }} · {% if batch.running %}{{ batch.running }} of {{ batch.jobs|length }} still to finish; this page follows it{% else %}{{ batch.jobs|length }} import{{ batch.jobs|length|pluralize }}{% if batch.failed %}, {{ batch.failed }} failed{% endif %}{% endif %}</span>
+    {% if not batch.running %}<div class="tools"><a class="btn btn-sm btn-primary" href="{% url 'issm' %}">{% icon "landmark" %}Program</a></div>{% endif %}</div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>ATO</th><th>From</th><th>State</th><th>Read</th><th></th></tr></thead>
+    <tbody>{% for job in batch.jobs %}<tr>
+      <td class="title"><span class="primary">{{ job.system.acronym }}</span></td>
+      <td class="small mono">{{ job.source_path }}</td>
+      <td class="nowrap"><span class="badge tone-{% if job.status == "done" %}good{% elif job.status == "failed" %}critical{% elif job.status == "running" %}accent{% else %}muted{% endif %}">{{ job.get_status_display }}</span></td>
+      <td class="small">{% if job.is_finished %}{{ job.said|truncatechars:170 }}{% elif job.status == "running" %}{% if job.total %}{{ job.done }} of {{ job.total }} files{% else %}looking through the folder{% endif %}{% else %}waiting its turn{% endif %}</td>
+      <td class="right"><a class="btn btn-sm" href="{% url 'import_job' job.pk %}" title="Every file of this import">Details</a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% if not allowed %}
+<div class="card section">
+  <div class="card-head"><h2>{% icon "folder-input" %} From a folder</h2><span class="sub">switched off on this server</span></div>
+  <p class="muted">Importing from a folder reads with the access of the server's own account, so on a server it is done only from under folders an administrator has named (<span class="mono">RMFREADY_IMPORT_ROOTS</span> in the server's configuration). None is named here: upload each ATO's files under Documentation &amp; Evidence → Import. The Windows program imports from any folder its person can open.</p>
+</div>
+{% else %}
+<form class="card path-form section" method="post" action="{% url 'issm_import' %}" data-path-form data-check-url="{% url 'import_check' %}">
+  {% csrf_token %}
+  <div class="card-head"><h2>{% icon "folder-input" %} The program folder</h2></div>
+  <div class="path-row">
+    <input type="text" name="path" id="import-path" value="{{ path }}" required spellcheck="false" autocomplete="off" data-path-input
+           placeholder="D:\Program evidence   ·   \\server\share\program   ·   smb://server/share/program" aria-label="The folder that holds a folder for each ATO" aria-describedby="path-state">
+    
+    <button class="btn btn-primary" name="action" value="look" data-busy="Looking…">{% icon "search" %}Preview</button>
+  </div>
+  <p class="path-state faint small" id="path-state" data-path-state aria-live="polite">{% if import_roots %}A folder of the server, under {{ import_roots|join:" or " }}. Nothing in it is changed, moved or deleted.{% else %}A full path. It is read with your own access; nothing in the folder is changed, moved or deleted.{% endif %}</p>
+</form>
+
+{% if plan %}
+<form class="card flush section" method="post" action="{% url 'issm_import' %}">
+  {% csrf_token %}<input type="hidden" name="path" value="{{ plan.path }}">
+  <div class="card-head"><h2>Folder contents{% info plan.path %}</h2><span class="sub">{% if plan.entries %}{{ plan.matched }} of {{ plan.entries|length }} belong{{ plan.matched|pluralize:"s," }} to an ATO by name{% else %}nothing to import{% endif %}</span></div>
+  {% for text in plan.problems %}<p class="pad-notice notice tone-warning">{{ text }}</p>{% endfor %}
+  {% if rows %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Entry</th><th>ATO</th><th></th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+      <td class="title"><input type="hidden" name="name_{{ row.number }}" value="{{ row.entry.name }}">
+        {% if row.entry.kind == "loose" %}<span class="primary">{{ row.entry.files|intcomma }} file{{ row.entry.files|pluralize }} that lie{{ row.entry.files|pluralize:"s," }} in the folder itself</span><span class="sub">in no ATO's folder: say whose they are, or leave them out</span>
+        {% else %}<span class="primary">{% icon "folder-input" %} {{ row.entry.name }}</span><span class="sub">{% if row.entry.kind == "archive" %}an archive: everything inside it is read{% else %}a folder: every level of it is read, and inside its archives{% endif %}</span>{% endif %}</td>
+      <td><select name="to_{{ row.number }}" aria-label="The ATO {{ row.entry.name|default:'these files' }} belongs to">
+        <option value="{{ SKIP }}"{% if row.choice == SKIP %} selected{% endif %}>Leave out</option>
+        {% if row.entry.kind != "loose" and can_edit %}<option value="{{ NEW }}"{% if row.choice == NEW %} selected{% endif %}>A new ATO, made of this {{ row.entry.kind }}</option>{% endif %}
+        {% for s in all_systems %}<option value="{{ s.pk }}"{% if row.choice == s.pk|stringformat:"s" %} selected{% endif %}>{{ s.acronym }} — {{ s.name|truncatechars:60 }}</option>{% endfor %}
+      </select></td>
+      <td class="small">{% if row.entry.system %}<span class="badge tone-good">matched by name</span>{% elif row.entry.kind != "loose" %}<span class="faint">no ATO is called this</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if plan.hidden %}<p class="card-foot">{{ plan.hidden }} more are not listed: a program folder holds a folder per ATO, not one per host or per scan. Point at the folder above them, or import this one into its ATO under Documentation &amp; Evidence → Import.</p>{% endif %}
+  <div class="option-list" style="padding: 4px 18px 0">
+    <label class="option"><input type="checkbox" name="reimport"><span><strong>Read every file again</strong><span class="sub">otherwise a file that has not changed since it was imported is left alone, so pointing at the same folder again only reads what is new</span></span></label>
+    <label class="option"><input type="checkbox" name="watch"><span><strong>Keep watching these folders</strong><span class="sub">each ATO's folder is read again once a day while the program is open: put new scans and checklists there and the trends follow</span></span></label>
+  </div>
+  <div class="form-actions" style="padding: 0 18px 16px"><button class="btn btn-primary" name="action" value="import" data-busy="Starting…">{% icon "folder-input" %}Import selected</button>
+    <span class="faint small">Each import can be undone from the history (Settings).</span></div>
+  {% else %}<div class="empty">{% icon "folder-input" %}<h3>The folder is empty</h3><p>Nothing in it can be imported: no folder, no archive and no file.</p></div>{% endif %}
+</form>
+{% endif %}
+{% endif %}
+
+<div class="grid cols-2 section">
+  <div class="card"><div class="card-head"><h2>Folder layout</h2></div>
+    <pre class="log" style="margin: 0 0 10px">Program evidence\
+    PRGM2\                 one folder per ATO, named as the ATO is
+        scans\2026-11\*.nessus
+        stigs\*.ckl  *.cklb  results.zip
+        POAM_export.xlsx
+    PRGM6 2026-11\         the acronym first, then anything
+    PRGM1.zip              or one archive per ATO</pre>
+    <ul class="plain">
+      <li>Inside an ATO's folder nothing has to be sorted: every file is recognised by what it is (STIG checklists, SCAP and CINC Auditor results, Nessus scans, POA&amp;M exports, software baselines, Qmulos or Splunk exports), at any depth, inside archives too. What is not evidence is left out, and counted.</li>
+      <li>Older scans and exports keep their own dates: a folder of last year's gives the <a href="{% url 'issm_trends' %}">trends</a> their history on the day it is read.</li>
+      <li>Reading the same folder again takes only what is new or changed.</li>
+    </ul></div>
+  <div class="card"><div class="card-head"><h2>Other imports</h2></div>
+    <ul class="plain">
+      <li><strong>Upload files</strong> for one ATO, or drop a .zip of them: Documentation &amp; Evidence → Import.</li>
+      <li><strong>One ATO's folder</strong> on its own, with a schedule of its own: Documentation &amp; Evidence → Import → Watched folders{% if watching %} ({{ watching }} watched now){% endif %}.</li>
+      <li><strong>From the hosts themselves</strong>: their installed software, hardware and Secure Boot, over SSH and SMB: Scans, in the left menu of ISSO.</li>
+      <li><strong>From Qmulos</strong> (Q-Compliance, Q-Audit) on Splunk: Security Controls → Continuous monitoring, connected under Administration → Configuration → Integrations.</li>
+    </ul>
+    <p class="form-actions"><a class="btn" href="{% url 'imports' %}">{% icon "upload" %}Upload files</a></p></div>
+</div>
+
+{% if recent %}
+<div class="card flush section">
+  <div class="card-head"><h2>Recent imports</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>When</th><th>ATO</th><th>What</th><th>State</th></tr></thead>
+    <tbody>{% for job in recent %}<tr>
+      <td class="small nowrap">{{ job.created_at|date:"j M Y H:i" }}</td><td>{{ job.system.acronym|default:"–" }}</td>
+      <td class="small"><a href="{% url 'import_job' job.pk %}">{{ job.said|truncatechars:110 }}</a>{% if job.source_path %}<span class="sub mono">{{ job.source_path|truncatechars:120 }}</span>{% endif %}</td>
+      <td><span class="badge tone-{% if job.status == "done" %}good{% elif job.status == "failed" %}critical{% elif job.status == "running" %}accent{% else %}muted{% endif %}">{{ job.get_status_display }}</span></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}

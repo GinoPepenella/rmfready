@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{% if scan %}{{ scan.name }}{% else %}New scan{% endif %} · Scans{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'collect' %}">Scans</a> /</div>
+  <h1>{% if scan %}{{ scan.name }}{% else %}New scan{% endif %}</h1></div></div>
+
+{% if health %}<div class="notice section scan-aim">{% icon "radar" %}<div><p><strong>A health scan of {{ health.label }}</strong>: {% if health.whole %}every address of the subnet{% else %}the computers on file{% endif %}, {% if health.initial.credentials %}the credentials {{ system.acronym }} last scanned with{% else %}with a credential you add below (none is on file yet){% endif %}, everything read. Nothing is saved until you save or launch; System health shows what it finds.</p></div></div>{% endif %}
+{% if deployment %}<div class="notice section">{% icon "package" %}<div><p><strong>The systems of the deployment <a href="{% url 'deployment_detail' deployment.pk %}">{{ deployment.name }}</a></strong> are the targets, by address. Change them if you need to, add a credential and launch: the scan fills in what it can of each system's checklist.</p></div></div>{% endif %}
+<form method="post" enctype="multipart/form-data" autocomplete="off" class="scan-form">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% if health %}<input type="hidden" name="health" value="{{ health.target }}">{% if health.subnet %}<input type="hidden" name="subnet" value="{{ health.subnet }}">{% endif %}{% if health.whole %}<input type="hidden" name="whole" value="1">{% endif %}{% for name in health.names %}<input type="hidden" name="host" value="{{ name }}">{% endfor %}{% endif %}
+
+  <div class="card">
+    <div class="card-head"><h2>General</h2></div>
+    <div class="form-grid">
+      <div class="field"><label for="{{ form.name.id_for_label }}">Name <span class="faint" title="Required">*</span></label>{{ form.name }}{{ form.name.errors }}</div>
+      <div class="field"><label for="{{ form.schedule.id_for_label }}">Schedule</label>{{ form.schedule }}{{ form.schedule.errors }}</div>
+    </div>
+  </div>
+
+  <div class="card section">
+    <div class="card-head"><h2>Targets</h2></div>
+    <div class="form-grid">
+      <div class="field"><label for="{{ form.targets.id_for_label }}">Target type</label>{{ form.targets }}{{ form.targets.errors }}</div>
+      <div class="field wide" data-shows-for="{{ form.targets.id_for_label }}:assets,mixed">
+        <span class="help">{% icon "server" %} Every asset on file for {{ system.acronym }}: {{ assets|intcomma }} now{% if not assets %}. There is none yet, so type addresses or add a host list{% endif %}.</span>
+      </div>
+      <div class="field wide" data-shows-for="{{ form.targets.id_for_label }}:hosts,mixed">
+        <label for="{{ form.hosts.id_for_label }}">IP addresses / DNS names</label>{{ form.hosts }}
+        <span class="help">{{ form.hosts.help_text }}</span>{{ form.hosts.errors }}
+      </div>
+      <div class="field wide" data-shows-for="{{ form.targets.id_for_label }}:lists,mixed">
+        <label>Host lists</label>
+        {% if form.host_lists.field.queryset.exists %}<div class="pick-list">{% for box in form.host_lists %}<label class="pick">{{ box.tag }}<span>{{ box.choice_label }}</span></label>{% endfor %}</div>{% endif %}
+        {{ form.host_lists.errors }}
+        <div class="file-line"><label for="{{ form.host_file.id_for_label }}" class="small muted">Add a host file</label>{{ form.host_file }}</div>
+        <span class="help">{{ form.host_file.help_text }}</span>{{ form.host_file.errors }}
+      </div>
+    </div>
+  </div>
+
+  <div class="card section">
+    <div class="card-head"><h2>Credentials</h2><a class="btn btn-sm btn-ghost" href="{% url 'collect_accounts' %}" target="_blank" rel="noopener">{% icon "key-round" %}Credentials</a></div>
+    {% if credential_rows %}<div class="pick-list">{% for row in credential_rows %}<label class="pick">{{ row.box.tag }}<span>{{ row.account.name }}</span><span class="badge plain">{{ row.account.get_kind_display }}</span><span class="faint small mono">{{ row.account.username }}</span>{% if row.account.kind != "windows" and row.account.elevation != "none" %}<span class="faint small" title="How it runs as root on a Linux host">root: {{ row.account.elevation_label }}</span>{% endif %}{% if row.account.stopped %}<span class="badge tone-critical" title="{{ row.account.stopped }}">stopped</span>{% endif %}</label>{% endfor %}</div>{% endif %}
+    {{ form.credentials.errors }}
+    <details class="fold new-credential"{% if new_open %} open{% endif %}>
+      <summary>{% icon "plus" %} New credential</summary>
+      <div class="form-grid tight">
+        <div class="field"><label for="{{ form.new_kind.id_for_label }}">For</label>{{ form.new_kind }}{{ form.new_kind.errors }}</div>
+        <div class="field"><label for="{{ form.new_username.id_for_label }}">User name</label>{{ form.new_username }}{{ form.new_username.errors }}</div>
+        <div class="field"><label for="{{ form.new_password.id_for_label }}">Password</label>{{ form.new_password }}{{ form.new_password.errors }}</div>
+        <div class="field"><label for="{{ form.new_elevation.id_for_label }}">Run as root with (Linux)</label>{{ form.new_elevation }}{{ form.new_elevation.errors }}</div>
+        <div class="field" data-shows-for="{{ form.new_elevation.id_for_label }}:su_sudo"><label for="{{ form.new_elevation_user.id_for_label }}">Account to su to</label>{{ form.new_elevation_user }}{{ form.new_elevation_user.errors }}</div>
+        <div class="field" data-shows-for="{{ form.new_elevation.id_for_label }}:su,su_sudo"><label for="{{ form.new_elevation_password.id_for_label }}">Password su asks for</label>{{ form.new_elevation_password }}{{ form.new_elevation_password.errors }}</div>
+      </div>
+      <span class="help">It is saved with the scan, added to it, and kept under <a href="{% url 'collect_accounts' %}">Credentials</a> for other scans.</span>
+    </details>
+  </div>
+
+  <div class="card section">
+    <details class="fold"{% if form.advanced_open %} open{% endif %}>
+      <summary>Advanced</summary>
+      <div class="form-grid">
+        <div class="field"><label for="{{ form.timeout.id_for_label }}">Network timeout (seconds)</label>{{ form.timeout }}<span class="help">{{ form.timeout.help_text }}</span>{{ form.timeout.errors }}</div>
+        <div class="field"><label for="{{ form.ssh_port.id_for_label }}">SSH port</label>{{ form.ssh_port }}{{ form.ssh_port.errors }}</div>
+        <div class="field"><label for="{{ form.store_apps.id_for_label }}">Windows Store apps</label>{{ form.store_apps }}{{ form.store_apps.errors }}</div>
+        <div class="field"><label for="{{ form.windows_ssh.id_for_label }}">Windows hosts are read</label>{{ form.windows_ssh }}<span class="help">Over SMB, a Windows host is read from its registry and nothing runs on it. Over the OpenSSH Server that Windows carries, PowerShell is asked, which also tells BitLocker volume by volume, the TPM and the adapters.</span>{{ form.windows_ssh.errors }}</div>
+        <div class="field check">{{ form.software }}<label for="{{ form.software.id_for_label }}">Read installed software</label>{{ form.software.errors }}</div>
+        <div class="field check">{{ form.hardware }}<label for="{{ form.hardware.id_for_label }}">Read hardware and firmware</label><span class="help">Maker, model, serial number, hardware ID, firmware. On Linux the serial number and the hardware ID need security settings read too, and a credential with sudo or su.</span>{{ form.hardware.errors }}</div>
+        <div class="field check">{{ form.security }}<label for="{{ form.security.id_for_label }}">Read security settings</label><span class="help">Disk encryption, antivirus signatures, the ePO agent, time, log forwarding, the firewall.</span>{{ form.security.errors }}</div>
+        <div class="field check" id="directory">{{ form.directory }}<label for="{{ form.directory.id_for_label }}">Read Active Directory users{% info "Once per scan: the domain's users (groups, last logon, password age), groups and GPOs, read as the scan's own account from a domain controller of the domain a Windows host is in, as Get-ADUser -Properties MemberOf,LastLogonDate does. Read-only; any account of the domain may read them. Shown under Users." %}</label>{{ form.directory.errors }}</div>
+        <div class="field"><label for="{{ form.directory_server.id_for_label }}">Domain controller</label>{{ form.directory_server }}<span class="help">{{ form.directory_server.help_text }}</span>{{ form.directory_server.errors }}</div>
+        <div class="field check">{{ form.user_installs }}<label for="{{ form.user_installs.id_for_label }}">Include software installed for one user only</label>{{ form.user_installs.errors }}</div>
+        <div class="field wide"><label for="{{ form.exclude.id_for_label }}">Exclude</label>{{ form.exclude }}<span class="help">{{ form.exclude.help_text }}</span>{{ form.exclude.errors }}</div>
+      </div>
+    </details>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" name="then" value="save">Save</button>
+    <button class="btn" name="then" value="launch" data-busy="Starting…">{% icon "play" %}Save and scan</button>
+    <a class="btn btn-ghost" href="{% if health %}{% url 'validation' %}{% else %}{% url 'collect' %}{% endif %}">Cancel</a>
+  </div>
+</form>
+{% if scan %}<form method="post" action="{% url 'collect_scope_delete' scan.pk %}" class="form-actions" data-confirm="Remove this scan? What it collected stays on file.">{% csrf_token %}
+  <button class="btn btn-danger">{% icon "trash" %}Delete scan</button></form>{% endif %}
+{% endblock %}

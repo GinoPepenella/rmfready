@@ -1,0 +1,43 @@
+{% load viz humanize %}{# What speaks to a control besides the STIG checks and the capabilities: the checklist items that cite it, what host scans read, the vulnerability scans (readiness/ties.py). `ties`, `control`, `system`. #}
+{% if ties.any %}
+<section class="card section" id="ties" aria-labelledby="ties-h">
+  <div class="card-head"><h2 id="ties-h">Checklist and scans{% info "What else on file speaks to this control. It stands beside the status above and does not change it." %}</h2></div>
+
+  {% if ties.items %}
+  <h3 class="sub-h">Checklist items <span class="faint">· {{ ties.answered }} of {{ ties.items|length }} answered{% if ties.says_no %} · {{ ties.says_no }} data says no{% endif %}</span></h3>
+  <div class="table-wrap"><table class="table compact tie-items">
+    <thead><tr><th>Item</th><th>Question</th><th>Answer</th><th>Data</th></tr></thead>
+    <tbody>{% for row in ties.items %}<tr>
+      <td class="nowrap"><a class="primary" href="{{ row.url }}">{{ row.item.ref }}</a><span class="sub">{{ row.mode }}</span></td>
+      <td class="small">{{ row.item.text|truncatechars:170 }}{% if not row.exact %}<span class="sub">cites {{ row.item.controls|join:", " }}</span>{% endif %}</td>
+      <td class="nowrap">{% if row.response and row.response.answer %}<span class="badge tone-{% if row.response.answer == 'yes' %}good{% elif row.response.answer == 'no' %}critical{% else %}muted{% endif %}">{{ row.response.get_answer_display }}</span>{% if row.response.answered_by %}<span class="sub">{{ row.response.answered_by }}</span>{% endif %}{% else %}<span class="faint">not answered</span>{% endif %}</td>
+      <td class="small">{% if row.result %}{% include "readiness/_state.html" with result=row.result narrow=1 %} {{ row.result.summary|truncatechars:190 }}{% if row.result.sources %}<span class="sub">from {{ row.result.sources|join:", "|lower }}</span>{% endif %}
+        {% elif row.evidence %}<span class="muted">A person shows it: {{ row.evidence|truncatechars:150 }}</span>{% else %}<span class="faint">answered by a person</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+
+  {% if ties.facts %}
+  <h3 class="sub-h">Host scans <span class="faint">· {{ system.acronym }}</span></h3>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Setting</th><th class="num">Yes</th><th class="num">No</th><th class="num">To check</th><th class="num">Not read</th><th>Failing hosts</th></tr></thead>
+    <tbody>{% for f in ties.facts %}<tr>
+      <td><a class="primary" href="{% url 'hardware' %}">{{ f.label }}</a><span class="sub">evidence for {{ f.controls|join:", " }} · {{ f.of }} host{{ f.of|pluralize }} read</span></td>
+      <td class="num">{{ f.yes|zero_dash }}</td>
+      <td class="num">{% if f.no %}<strong class="tone-text-critical">{{ f.no }}</strong>{% else %}<span class="zero">–</span>{% endif %}</td>
+      <td class="num">{{ f.look|zero_dash }}</td><td class="num">{{ f.unread|zero_dash }}</td>
+      <td class="small">{% for host in f.failing %}{% if host.asset %}<a class="chip" href="{% url 'asset_detail' host.asset %}" title="{{ host.why }}">{{ host.name }}</a>{% else %}<span class="chip" title="{{ host.why }}">{{ host.name }}</span>{% endif %}{% empty %}<span class="zero">–</span>{% endfor %}{% if f.no > f.failing|length %} <span class="faint">and {{ f.no|add:"0" }} in all</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+
+  {% if ties.scans %}
+  <h3 class="sub-h">Vulnerability scans</h3>
+  {% if ties.scans.on_file %}
+  <p><a href="{% url 'vulns' %}"><strong>{{ ties.scans.scanned }}</strong> of {{ ties.scans.of }} system{{ ties.scans.of|pluralize }} scanned within the scan-age limit</a> ·
+    <a href="{% url 'vuln_findings' %}"><strong>{{ ties.scans.critical }}</strong> critical and <strong>{{ ties.scans.high }}</strong> high finding{{ ties.scans.high|pluralize }} open</a>{% if ties.scans.overdue %} ·
+    <strong class="tone-text-critical">{{ ties.scans.overdue }}</strong> of them open longer than the {{ ties.scans.allowed }} days the posture score allows{% endif %}{% if ties.scans.kev %} · <strong class="tone-text-critical">{{ ties.scans.kev }}</strong> on the known-exploited list{% endif %}.</p>
+  {% else %}<p class="muted">No vulnerability scan is on file for {{ system.acronym }}.</p>{% endif %}
+  {% endif %}
+</section>
+{% endif %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load viz humanize charts %}
+{% block title %}{% if side == "stig" %}CAT I{% else %}Critical and high{% endif %} · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% if side == "stig" %}CAT I STIG findings{% else %}Critical and high{% endif %}</h1></div>
+  <div class="actions no-print">{% if side == "vuln" %}{% include "partials/vuln_count.html" %}{% endif %}{% if side == "stig" %}<a class="btn" href="{% url 'remediate_checklist' %}">{% icon "list-checks" %}Remediation checklist{% if checklist.todo %} ({{ checklist.todo }}){% endif %}</a>{% endif %}<a class="btn" href="{% qs format='csv' %}">{% icon "download" %}CSV</a></div>
+</div>
+
+<div class="kpi-row">
+  {% if side == "stig" %}
+  <div class="tile {% if counts.stig %}alert{% else %}ok{% endif %}"><span class="tile-label">Open CAT I</span><span class="tile-value">{{ counts.stig|intcomma }}</span><span class="tile-sub">{{ counts.stig_rules }} rule{{ counts.stig_rules|pluralize }}</span></div>
+  <a class="tile" href="{% qs tracked='no' %}"><span class="tile-label">No plan{% info "Open CAT I rules no POA&M item tracks." %}</span><span class="tile-value">{{ stig_untracked|intcomma }}</span><span class="tile-sub">CAT I rules</span></a>
+  <a class="tile" href="{% url 'stig_findings' %}?status=accepted&amp;cat=1"><span class="tile-label">Accepted{% info "CAT I findings risk accepted or listed by an ongoing POA&M item: counted neither for nor against." %}</span><span class="tile-value">{{ stig_closed|intcomma }}</span><span class="tile-sub">CAT I findings not counted</span></a>
+  {% else %}
+  <a class="tile {% if counts.critical %}alert{% else %}ok{% endif %}" href="{% qs kind='critical' %}"><span class="tile-label">Critical</span><span class="tile-value">{{ counts.critical|intcomma }}</span><span class="tile-sub">{% if vc.unique %}{% if counts.critical %}on {{ counts.hosts.critical|intcomma }} host{{ counts.hosts.critical|pluralize }}{% else %}open vulnerabilities{% endif %}{% else %}open findings{% endif %}</span></a>
+  <a class="tile {% if counts.high %}warn{% else %}ok{% endif %}" href="{% qs kind='high' %}"><span class="tile-label">High</span><span class="tile-value">{{ counts.high|intcomma }}</span><span class="tile-sub">{% if vc.unique %}{% if counts.high %}on {{ counts.hosts.high|intcomma }} host{{ counts.hosts.high|pluralize }}{% else %}open vulnerabilities{% endif %}{% else %}open findings{% endif %}</span></a>
+  <a class="tile {% if counts.overdue %}alert{% else %}ok{% endif %}" href="{% qs overdue='1' %}"><span class="tile-label">Overdue{% info "Critical and high open past the remediation deadline." %}</span><span class="tile-value">{{ counts.overdue|intcomma }}</span></a>
+  <a class="tile {% if counts.kev %}alert{% else %}ok{% endif %}" href="{% qs kev='1' %}"><span class="tile-label">Known exploited</span><span class="tile-value">{{ counts.kev|intcomma }}</span><span class="tile-sub">CISA KEV</span></a>
+  <a class="tile" href="{% qs tracked='no' %}"><span class="tile-label">No plan{% info "Critical and high past the deadline that no POA&M item tracks." %}</span><span class="tile-value">{{ vuln_untracked|intcomma }}</span><span class="tile-sub">past the deadline</span></a>
+  {% endif %}
+</div>
+
+{% if side == "stig" %}
+<div class="card section"><div class="card-head"><h2>By STIG{% info "Open CAT I findings by STIG." %}</h2><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+  {% echart spec.benchmarks 240 "Open CAT I findings by STIG" %}</div>
+{% else %}
+<div class="card section"><div class="card-head"><h2>Age{% info "How long the open critical and high vulnerabilities have been open." %}</h2><span class="sub">deadline: {{ cfg.vuln.sla_days.cat1 }} days</span><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+  {% echart spec.ages 240 "Critical and high vulnerabilities by age" %}</div>
+{% endif %}
+
+<form class="card flush section" method="post" action="{% url 'remediate_checklist' %}" data-pick-form>{% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="card-head"><h2>{% if side == "stig" %}CAT I rules{% else %}Plugins{% endif %}</h2><span class="sub">{{ items|length }} shown</span></div>
+  <div class="filters" style="padding: 0 18px">
+    {% if side == "vuln" %}<div class="seg-control">
+      <a href="{% qs kind='' %}"{% if not kind %} class="on"{% endif %}>Critical and high</a>
+      <a href="{% qs kind='critical' %}"{% if kind == "critical" %} class="on"{% endif %}>Critical</a>
+      <a href="{% qs kind='high' %}"{% if kind == "high" %} class="on"{% endif %}>High</a>
+    </div>{% endif %}
+    <div class="seg-control">
+      <a href="{% qs tracked='' %}"{% if not tracked %} class="on"{% endif %}>Any</a>
+      <a href="{% qs tracked='no' %}"{% if tracked == "no" %} class="on"{% endif %}>No plan</a>
+      <a href="{% qs tracked='yes' %}"{% if tracked == "yes" %} class="on"{% endif %}>On POA&amp;M</a>
+    </div>
+    {% if overdue %}<a class="badge tone-critical" href="{% qs overdue='' %}">past deadline ×</a>{% endif %}
+    {% if kev %}<a class="badge tone-critical" href="{% qs kev='' %}">known exploited ×</a>{% endif %}
+  </div>
+  {% if items %}
+  <div class="table-wrap"><table class="table pick-table">
+    <thead><tr>{% if can_edit %}<th class="pick">{% if pickable %}<label class="pick-box" title="Select or clear every CAT I rule shown"><input type="checkbox" data-action="select-all" data-name="rule" aria-label="Select or clear every CAT I rule shown"></label>{% endif %}</th>{% endif %}<th>Severity</th><th>Reference</th><th>Finding</th><th class="num">Assets</th><th class="num">Age</th><th>Controls</th><th>POA&amp;M</th></tr></thead>
+    <tbody>{% for i in items %}
+      <tr{% if can_edit and i.kind == "stig" %} data-pick-row{% endif %}>
+        {% if can_edit %}<td class="pick">{% if i.kind == "stig" %}<label class="pick-box"><input type="checkbox" name="rule" value="{{ i.rule_id }}" aria-label="Select {{ i.ref }}"></label>{% endif %}</td>{% endif %}
+        <td class="nowrap">{% if i.kind == "stig" %}{% cat_badge 1 %}{% else %}{% sev_badge i.severity %}{% endif %}</td>
+        <td class="nowrap">{% if i.kind == "stig" %}<a class="primary mono" href="{% url 'stig_rule' i.rule_id %}">{{ i.ref }}</a><span class="sub">{{ i.vuln_num }}</span>{% else %}<a class="primary mono" href="{% url 'vuln_plugin' i.ref %}">{{ i.ref }}</a>{% endif %}</td>
+        <td class="title">{{ i.title|truncatechars:140 }}<span class="sub">{% if i.kind == "stig" %}{{ i.context }}{% else %}Nessus plugin{% endif %}{% if i.kev %} · <strong>known exploited</strong>{% elif i.exploit %} · exploit available{% endif %}{% if i.listed %} · <a class="badge has-icon tone-accent" href="{% url 'remediate_checklist' %}">{% icon "list-checks" %}on the remediation checklist</a>{% endif %}</span></td>
+        <td class="num">{% if i.kind == "stig" %}<a href="{% url 'stig_findings' %}?rule={{ i.rule_id }}&amp;status=O" title="The hosts it is open on">{{ i.assets }}</a>{% else %}{{ i.assets }}{% endif %}</td>
+        <td class="num nowrap">{% if i.age is not None %}{{ i.age }} d{% if i.overdue %} <span class="badge has-icon tone-critical">{% icon "clock" %}late</span>{% endif %}{% else %}<span class="zero">–</span>{% endif %}</td>
+        <td>{% for c in i.controls|slice:":4" %}<a class="tag" href="{% url 'control_detail' c %}">{{ c }}</a> {% endfor %}{% if i.controls|length > 4 %}<span class="faint">+{{ i.controls|length|add:"-4" }}</span>{% endif %}</td>
+        <td class="nowrap">{% if i.poam %}<a href="{% url 'poam_detail' i.poam %}">On POA&amp;M</a>{% elif i.tracked %}On POA&amp;M{% elif i.needs_poam %}<span class="badge tone-serious">None</span>{% else %}<span class="faint" title="Inside its remediation window: a POA&amp;M item is needed only if it is still open after the deadline">Not needed yet{% if i.due_in is not None %} · {{ i.due_in }} d left{% endif %}</span>{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if can_edit and pickable %}<div class="pick-actions no-print">
+    <button class="btn btn-primary" name="then" value="list" data-needs-pick="rule">{% icon "list-checks" %}Add to checklist</button>
+    <button class="btn" formaction="{% url 'risk_accept' %}" data-needs-pick="rule">{% icon "scale" %}Risk accept</button>
+    <span class="help" data-pick-count="rule" data-one="1 rule selected" data-many="{n} rules selected" data-none="Select the CAT I rules to work on: a click anywhere on a row completes it.">Select the CAT I rules to work on: a click anywhere on a row completes it.</span>
+    {% if pickable != items|length %}<span class="help">A vulnerability has no box: it is closed by the scan that no longer reports it (<a href="{% url 'remediate' %}?view=patches">patches</a>).</span>{% endif %}
+  </div>{% endif %}
+  {% else %}
+  <div class="empty">{% icon "shield-check" %}<h3>{% if side == "stig" %}No open CAT I rule{% else %}No open critical or high vulnerability{% endif %}</h3></div>
+  {% endif %}
+</form>
+{% endblock %}

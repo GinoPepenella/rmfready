@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}To review · Users · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>To review</h1>
+    <p class="lede">Accounts worth a look{% if everywhere %} in every program{% else %} in {{ system.acronym }}{% endif %}, each with what to do. Not part of the score.</p></div>
+  <div class="actions">
+    {% if can_edit %}<a class="btn" href="{% url 'collect_scope_new' %}?for=directory">{% icon "radar" %}Scan AD users{% info "A scan that reads the domain's users, groups and GPOs as the scan's own account. Every scan reads them too, unless that is turned off in its Advanced settings." %}</a>{% endif %}
+  </div>
+</div>
+
+{% include "directory/_window.html" %}
+
+<div class="card section dir-facts" id="review">
+  <div class="card-head"><h2>To review</h2><span class="sub">{{ total|intcomma }} account{{ total|pluralize }}</span>
+    {% if can_all %}<div class="tools no-print"><div class="seg-control"><a href="{% qs programs=None %}"{% if not everywhere %} class="on" aria-current="true"{% endif %}>{{ system.acronym }}</a><a href="{% qs programs='all' %}"{% if everywhere %} class="on" aria-current="true"{% endif %}>All programs</a></div></div>{% endif %}</div>
+  {% if facts %}
+  <ul class="plain-list">{% for f in facts %}<li><a href="{% url 'directory_users' %}?show={{ f.show }}{% if every %}&amp;all=1{% endif %}{% if everywhere %}&amp;programs=all{% endif %}#accounts"><strong>{{ f.count }}</strong> {{ f.label }}{% info f.about %}</a> <span class="muted small">To fix: {{ f.fix }}.</span></li>{% endfor %}</ul>
+  {% else %}
+  <div class="empty compact"><p>{% if total %}Nothing to review.{% else %}No account has been read yet.{% if can_edit %} <a href="{% url 'collect_scope_new' %}?for=directory">Scan AD users</a>.{% endif %}{% endif %}</p></div>
+  {% endif %}
+</div>
+{% endblock %}

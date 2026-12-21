@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{% if ra %}Edit risk acceptance{% else %}Record a risk acceptance{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'risk' %}">Risk acceptance</a> /</div>
+  <h1>{% if ra %}Edit: {{ ra.title }}{% else %}Record a risk acceptance{% endif %}</h1>
+</div></div>
+
+{% if preview %}
+<div class="card section" id="preview">
+  <div class="card-head"><h2>Preview{% info "What this acceptance covers today. Nothing is saved yet." %}</h2><span class="sub">{{ system.acronym }} today</span></div>
+  {% if preview.total %}
+  <div class="kpi-row">
+    <div class="tile"><span class="tile-label">Scan findings</span><span class="tile-value">{{ preview.vuln_total|intcomma }}</span><span class="tile-sub">{{ preview.vuln|dict_get:4 }} critical · {{ preview.vuln|dict_get:3 }} high · {{ preview.vuln|dict_get:2 }} medium · {{ preview.vuln|dict_get:1 }} low</span></div>
+    <div class="tile"><span class="tile-label">On hosts</span><span class="tile-value">{{ preview.vuln_hosts }}</span><span class="tile-sub">{{ preview.plugin_count }} distinct plugin{{ preview.plugin_count|pluralize }}</span></div>
+    <div class="tile"><span class="tile-label">STIG findings</span><span class="tile-value">{{ preview.stig_total|intcomma }}</span><span class="tile-sub">{{ preview.stig|dict_get:1 }} CAT I · {{ preview.stig|dict_get:2 }} CAT II · {{ preview.stig|dict_get:3 }} CAT III</span></div>
+    <div class="tile"><span class="tile-label">On hosts</span><span class="tile-value">{{ preview.stig_hosts }}</span><span class="tile-sub">{{ preview.rules }} distinct rule{{ preview.rules|pluralize }}</span></div>
+  </div>
+  {% if preview.kev %}<div class="notice tone-warning">{% icon "triangle-alert" %}<div><p>{{ preview.kev }} of these scan findings {{ preview.kev|pluralize:"is,are" }} for a vulnerability the scanner marks as known exploited.</p></div></div>{% endif %}
+  <div class="grid cols-2">
+    {% if preview.plugins %}<div><h3 class="sub-h">Plugins covered{% if preview.plugin_count > preview.plugins|length %} (first {{ preview.plugins|length }} of {{ preview.plugin_count }}){% endif %}</h3>
+      <table class="table compact mini"><thead><tr><th>Severity</th><th>Plugin</th><th class="num">Findings</th><th class="num">Hosts</th></tr></thead>
+      <tbody>{% for p in preview.plugins %}<tr><td>{% sev_badge p.severity %}</td><td class="title"><span class="mono">{{ p.plugin_id }}</span> {{ p.name|truncatechars:70 }}<span class="sub">{{ p.family }}</span></td><td class="num">{{ p.n }}</td><td class="num">{{ p.hosts }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    {% if preview.benchmarks %}<div><h3 class="sub-h">STIGs covered</h3>
+      <table class="table compact mini"><thead><tr><th>STIG</th><th class="num">Findings</th></tr></thead>
+      <tbody>{% for b in preview.benchmarks %}<tr><td>{{ b.title }}</td><td class="num">{{ b.n }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  </div>
+  {% else %}
+  <div class="empty compact">{% icon "circle-help" %}<p><strong>Nothing in {{ system.acronym }} matches.</strong> Check the spelling of the operating system or host names against the list below the form; it can still be saved, and will cover findings that match later.</p></div>
+  {% endif %}
+</div>
+{% endif %}
+
+<form method="post" class="section">{% csrf_token %}
+  {% if form.non_field_errors %}<ul class="messages">{% for e in form.non_field_errors %}<li class="error">{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <div class="card" style="max-width: 1080px">
+    <div class="form-grid">{% include "partials/form_fields.html" with visible=head wide_fields="title" %}</div>
+  </div>
+  {% for key, title, note, fields in groups %}
+  <fieldset class="card tailor-section" style="max-width: 1080px">
+    <legend>{{ title }}</legend>
+    {% if note %}<p class="muted">{{ note }}</p>{% endif %}
+    <div class="form-grid">{% include "partials/form_fields.html" with visible=fields wide_fields="os_terms host_terms plugin_families benchmark_terms text_terms" %}</div>
+    {% if key == "where" and operating_systems %}
+    <details class="fold"><summary>Operating systems reported in {{ system.acronym }} ({{ operating_systems|length }})</summary>
+      <table class="table compact mini"><thead><tr><th>Operating system{% info "As the scans and checklists report it." %}</th><th class="num">Assets</th></tr></thead>
+      <tbody>{% for os in operating_systems %}<tr><td>{{ os.name }}</td><td class="num">{{ os.n }}</td></tr>{% endfor %}</tbody></table></details>
+    {% endif %}
+  </fieldset>
+  {% endfor %}
+  <fieldset class="card tailor-section" style="max-width: 1080px">
+    <legend>Decision</legend>
+    <div class="form-grid">{% include "partials/form_fields.html" with visible=decision wide_fields="justification is_active" %}</div>
+  </fieldset>
+  <div class="form-actions" style="max-width: 1080px">
+    <button class="btn" name="action" value="preview">{% icon "eye" %}Preview</button>
+    <button class="btn btn-primary" name="action" value="save">{% icon "check" %}{% if ra %}Save{% else %}Save{% endif %}</button>
+    <a class="btn btn-ghost" href="{% if ra %}{% url 'risk_detail' ra.pk %}{% else %}{% url 'risk' %}{% endif %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

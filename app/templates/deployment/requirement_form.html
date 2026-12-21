@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{% if row %}{{ row.title }}{% else %}New requirement{% endif %} · {{ template.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'checklist_templates' %}">Checklist templates</a> / <a href="{% url 'checklist_template' template.pk %}?draft=1">{{ template.name }} draft {{ version.label }}</a> /</div>
+  <h1>{% if row %}{{ row.title }}{% else %}New requirement{% endif %}</h1>
+</div></div>
+<form method="post" class="stack">{% csrf_token %}
+  <div class="card" style="max-width: 1080px">
+    <div class="card-head"><h2>Requirement</h2></div>
+    <div class="form-grid">
+      <div class="field wide"><label for="q-title">Title <span class="faint">*</span></label><input type="text" id="q-title" name="title" value="{{ values.title }}" maxlength="200" required></div>
+      <div class="field"><label for="q-key">Key <span class="faint">*</span></label><input type="text" id="q-key" name="key" value="{{ values.key }}" maxlength="60" required pattern="[a-z0-9-]+" spellcheck="false">
+        <span class="help">A short name of its own (letters, digits, hyphens) that stays the same from one version to the next: it is how the work done on a requirement is carried over when a system is moved to a newer version.</span></div>
+      <div class="field"><label for="q-cat">Category</label><select id="q-cat" name="category">{% for value, label in categories %}<option value="{{ value }}"{% if values.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="field wide"><label for="q-desc">Description</label><textarea id="q-desc" name="description" rows="3">{{ values.description }}</textarea><span class="help">What has to be true, in words whoever works the checklist can check against the system.</span></div>
+      <div class="field"><label for="q-sev">Severity</label><select id="q-sev" name="severity">{% for value, label in severities %}<option value="{{ value }}"{% if values.severity == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="q-ref">Baseline reference</label><input type="text" id="q-ref" name="baseline_ref" value="{{ values.baseline_ref }}" maxlength="200" placeholder="The STIG, the control, the policy"></div>
+      <div class="field"><label for="q-order">Position</label><input type="number" id="q-order" name="order" min="0" value="{{ values.order }}"><span class="help">Lower comes first. Empty: at the end.</span></div>
+    </div>
+  </div>
+  <div class="card" style="max-width: 1080px">
+    <div class="card-head"><h2>Weight</h2></div>
+    <div class="setting-rows">
+      <label class="setting"><input type="checkbox" name="required"{% if values.required %} checked{% endif %}><span><strong>A required check</strong><span class="help">Off: an optional check. It is shown on the system's checklist and held against nothing.</span></span></label>
+      <label class="setting"><input type="checkbox" name="mandatory"{% if values.mandatory %} checked{% endif %}><span><strong>Mandatory for deployment</strong><span class="help">A system is not ready, and its deployment cannot be authorized, while it is not met (or set Not Applicable or excepted by an approved request). Off: it is asked and reported, and does not hold the deployment by itself.</span></span></label>
+      <label class="setting"><input type="checkbox" name="allow_na"{% if values.allow_na %} checked{% endif %}><span><strong>May be set Not Applicable</strong><span class="help">By a request with a justification that an ISSM or an administrator approves. Off: it always applies.</span></span></label>
+      <label class="setting"><input type="checkbox" name="allow_exception"{% if values.allow_exception %} checked{% endif %}><span><strong>An exception may be requested</strong><span class="help">The risk of not meeting it may be accepted, by a request with a justification that an ISSM or an administrator approves. Off: it has to be met.</span></span></label>
+    </div>
+  </div>
+  <div class="card" style="max-width: 1080px">
+    <div class="card-head"><h2>Validation</h2></div>
+    <div class="form-grid">
+      <div class="field wide"><label for="q-method">Validation method</label><select id="q-method" name="method">{% for value, label in methods_allowed %}<option value="{{ value }}"{% if values.method == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <span class="help">Every method but the first is worked out from records on file, and says which. The first is a reviewer's recorded assessment of evidence somebody uploaded.</span></div>
+      <div class="field wide"><label for="q-params">Parameters</label><textarea id="q-params" name="params" rows="9" spellcheck="false" class="mono" placeholder="{}">{{ values.params_text }}</textarea>
+        <span class="help">As JSON. What each method takes:
+          <ul>{% for method, entries in params.items %}{% if entries %}<li><strong>{{ method }}</strong>: {% for key, words, kind in entries %}<code>{{ key }}</code> ({{ words }}){% if not forloop.last %}; {% endif %}{% endfor %}</li>{% endif %}{% endfor %}
+            <li><strong>A rule</strong> of a configuration: <code>{"id": "ssh-v2", "title": "SSH version 2 only", "require": ["^ip ssh version 2\\b"], "forbid": []}</code>. It passes when every pattern it requires matches a line of the configuration and none it forbids does.</li></ul></span></div>
+      <div class="field wide"><label for="q-evidence">Evidence required</label><input type="text" id="q-evidence" name="evidence" value="{{ values.evidence }}" maxlength="300" placeholder="What whoever works the checklist is to upload"></div>
+      <div class="field wide"><span class="label">Kinds of artifact that count as that evidence</span><div class="choice-row">{% for value, label in kinds %}<label class="choice sm"><input type="checkbox" name="evidence_kinds" value="{{ value }}"{% if value in values.evidence_kinds %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+        <span class="help">Where any is selected, a reviewer cannot assess the requirement as satisfied until an artifact of such a kind is on file for it and stands. None selected: no artifact is required.</span></div>
+      <div class="field"><label for="q-fresh">Evidence valid for (days)</label><input type="number" id="q-fresh" name="freshness_days" min="1" max="3650" value="{{ values.freshness_days|default_if_none:'' }}"><span class="help">Empty: it does not go stale. A scan is usually good for 30 days.</span></div>
+    </div>
+  </div>
+  {% if template.level == "system" %}<div class="card" style="max-width: 1080px">
+    <div class="card-head"><h2>Applies to</h2></div>
+    <div class="form-grid">
+      <div class="field wide"><span class="label">System types</span><div class="choice-row">{% for value, label in types %}<label class="choice sm"><input type="checkbox" name="system_types" value="{{ value }}"{% if value in values.system_types %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+        <span class="help">None selected: every system on this template. Ticked: only those (a firmware password is asked of a physical server and not of a virtual machine).</span></div>
+      <div class="field"><label for="q-scenario">Deployment type</label><select id="q-scenario" name="scenario">{% for value, label in scenarios %}<option value="{{ value }}"{% if values.scenario == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    </div>
+  </div>{% endif %}
+  <div class="form-actions"><button class="btn btn-primary">{% icon "check" %}Save draft</button><a class="btn btn-ghost" href="{% url 'checklist_template' template.pk %}?draft=1">Cancel</a></div>
+</form>
+{% endblock %}

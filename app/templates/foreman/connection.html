@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Foreman connection{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Foreman connection</h1>
+  <p class="lede">Foreman or Red Hat Satellite: which hosts it knows, when each last checked in, and which content it is given. New System Certification asks that a new Linux system be a content host of it.</p></div>
+  <div class="actions">{% if servers %}<a class="btn" href="?server=new">{% icon "plus" %}Add server</a>{% endif %}</div></div>
+{% if servers|length > 1 %}<div class="seg-control" style="margin-bottom: 14px">{% for s in servers %}<a href="?server={{ s.pk }}"{% if server.pk == s.pk %} class="on"{% endif %}>{{ s.name }}</a>{% endfor %}</div>{% endif %}
+<div class="grid cols-2">
+<div class="card">
+  <form method="post" autocomplete="off">{% csrf_token %}
+    <input type="hidden" name="server" value="{% if server %}{{ server.pk }}{% else %}new{% endif %}">
+    {{ form.non_field_errors }}
+    <div class="form-grid one">
+      {% for field in form.visible_fields %}
+      <div class="field{% if field.field.widget.input_type == 'checkbox' %} check{% endif %}">
+        {% if field.field.widget.input_type == 'checkbox' %}{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+        {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
+      {% endfor %}
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" name="then" value="save">Save and check</button><button class="btn" name="then" value="read">{% icon "refresh" %}Save and read</button></div>
+  </form>
+  <p class="card-foot">{% if secret_scheme == "ossl" %}The password is kept encrypted with this installation's key (AES-256, the operating system's OpenSSL).{% elif secret_scheme == "dpapi" %}The password is kept encrypted by Windows, for this account on this computer.{% else %}No key for stored credentials is configured (RMFREADY_SECRETS_KEY): the password is only kept out of plain sight in the database.{% endif %}</p>
+</div>
+<div class="stack">
+  {% if server %}<div class="card">
+    <div class="card-head"><h2>{{ server.name }}</h2><span class="sub">{{ server.base_url }}</span></div>
+    <p><span class="badge {% if server.stand_in %}tone-accent{% elif server.status == 'ok' %}tone-good{% elif server.status == 'failed' %}tone-critical{% else %}tone-muted{% endif %}">{% if server.stand_in %}Stand-in{% elif server.status == "ok" %}Answers{% elif server.status == "failed" %}Does not answer{% else %}Not tried yet{% endif %}</span>
+      {% if server.info.version %}<span class="muted">Foreman {{ server.info.version }}{% if server.info.katello %} with Katello{% endif %}</span>{% endif %}{% if server.checked_at %}<span class="faint small"> · tried {{ server.checked_at|date:"j M Y H:i" }}</span>{% endif %}</p>
+    {% if server.message %}<div class="notice tone-critical">{% icon "octagon-alert" %}<div><p>{{ server.message }}</p></div></div>{% endif %}
+    <p class="small muted">{{ counts.hosts }} host{{ counts.hosts|pluralize }} on file, {{ counts.registered }} registered for content, {{ counts.matched }} tied to an asset{% if server.synced_at %} · read {{ server.synced_at|date:"j M Y H:i" }}{% endif %} · read {{ server.schedule_label }}.</p>
+    {% if server.info.notes %}<ul class="small muted">{% for note in server.info.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+    <div class="form-actions">
+      {% if not server.stand_in %}<form method="post" action="{% url 'foreman_read' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn">{% icon "refresh" %}Read now</button></form>
+      <form method="post" action="{% url 'foreman_connection_check' %}">{% csrf_token %}<input type="hidden" name="server" value="{{ server.pk }}"><button class="btn">{% icon "play" %}Test login</button></form>{% endif %}
+      <form method="post" action="{% url 'foreman_connection_delete' %}" data-confirm="Remove {{ server.name }} and the hosts read from it? Nothing is changed in Foreman.">{% csrf_token %}<input type="hidden" name="server" value="{{ server.pk }}"><button class="btn btn-danger">{% icon "trash" %}Remove</button></form>
+    </div>
+    {% if syncs %}<h3 class="sub-h">Readings</h3><ul class="small">{% for s in syncs %}<li>{{ s.started_at|date:"j M Y H:i" }}: {% if s.status == "ok" %}{{ s.hosts }} hosts, {{ s.matched }} tied{% else %}<span class="tone-critical-ink">failed</span>: {{ s.message|truncatechars:160 }}{% endif %}{% if s.by %} <span class="faint">({{ s.by }})</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  </div>{% endif %}
+  <div class="card"><div class="card-head"><h2>Requests{% info "What is asked of Foreman: read-only calls to its API." %}</h2></div>
+    <ul class="small">
+      <li><span class="mono">GET /api/status</span>, <span class="mono">GET /katello/api/ping</span>: that the login works, Foreman's version, and whether Katello manages content.</li>
+      <li><span class="mono">GET /api/hosts</span>, page by page: every host the account may see, its addresses and operating system, its content view, lifecycle environment and content source, its errata, when it was registered and when it last checked in.</li>
+      <li><span class="mono">GET /api/hosts/:id</span>: a host tied to an asset whose list entry holds no content (an older Katello lists less).</li>
+    </ul>
+    <p class="small muted">Nothing else is sent, and nothing is changed in Foreman. A user with the Viewer role is enough.</p></div>
+</div>
+</div>
+{% endblock %}

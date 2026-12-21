@@ -1,0 +1,102 @@
+{% load static viz %}<!DOCTYPE html>
+<html lang="en"{% block html_class %}{% endblock %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Posture{% endblock %} · {{ APP_NAME }}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script src="{% static 'js/theme.js' %}"></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="{% if classification %}has-banner{% endif %}{% if in_console %} in-console{% endif %} {% block body_class %}{% endblock %}">
+{% include "partials/icons.html" %}
+{% if classification %}<div class="classification top" style="background: {{ classification.bg }}; color: {{ classification.fg }}">{{ classification.text }}</div>{% endif %}
+{% block shell %}
+<div class="app" id="app">
+  {# (5.9) One sidebar for every role (core/context.py). The search box in the top bar finds every page (core/find.py). #}
+  <aside class="sidebar" id="sidebar" aria-label="Primary">
+    <div class="sidebar-top">
+      <a class="brand" href="{% url 'overview' %}" title="{{ APP_NAME }}{% if ORG_NAME %} · {{ ORG_NAME }}{% endif %}">
+        <span class="logo-plate"><img class="brand-logo" src="{% static 'img/logo-rmfready.png' %}" width="760" height="165" alt="{{ APP_NAME }}"></span>
+        <img class="brand-mark" src="{% static 'img/logo-mark.svg' %}" width="40" height="40" alt="{{ APP_NAME }}">
+      </a>
+      <button type="button" class="icon-btn nav-collapse no-print" data-action="collapse-nav" aria-controls="sidebar" aria-expanded="true" aria-label="Collapse the sidebar" title="Collapse">{% icon "chevron-left" %}</button>
+    </div>
+    <nav class="nav" id="nav" aria-label="Pages">
+      {% include "partials/sidenav.html" %}
+    </nav>
+    {% include "partials/search_button.html" %}
+    <div class="sidebar-foot">{{ APP_NAME }} {{ APP_VERSION }}</div>
+  </aside>
+
+  <div class="main">
+    <div class="masthead no-print">
+    {# The top bar: the program, the days its authorization has left, the search box, Import, the theme, and the person. #}
+    <header class="topbar">
+      <button type="button" class="icon-btn menu-toggle" data-action="toggle-nav" aria-controls="sidebar" aria-label="Menu" title="Menu">{% icon "menu" %}</button>
+      {% if scope and scope.systems %}
+      <details class="menu scope-menu" id="scope-menu">
+        <summary class="menu-button" aria-label="Program: {% if scope_all %}all programs{% elif scope.system %}{{ scope.system.acronym }}{% else %}none chosen{% endif %}"{% if scope.system and not scope_all %} title="{{ scope.system.name }}"{% endif %}><span class="scope-now">{% if scope_all %}All programs{% elif scope.system %}{{ scope.system.acronym }}{% else %}Choose a program{% endif %}</span>{% icon "chevron-down" %}</summary>
+        <form class="menu-panel" method="post" action="{% url 'set_scope' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <div class="menu-list">
+            {% for s in scope.systems %}<button class="menu-item{% if scope.system.pk == s.pk and not scope_all %} on{% endif %}" name="system" value="{{ s.pk }}" data-menu-key="{{ s.acronym|lower }}"{% if scope.system.pk == s.pk and not scope_all %} aria-pressed="true"{% endif %}><strong>{{ s.acronym }}</strong><span>{{ s.name }}</span></button>{% endfor %}
+          </div>
+          <a class="menu-item menu-foot{% if scope_all %} on{% endif %}" href="{{ all_programs_url }}" data-menu-key="all programs"{% if scope_all %} aria-current="page"{% endif %}>{% icon "grid" %}All programs</a>
+        </form>
+      </details>
+      {% if scope.system and scope.system.days_to_atd is not None and not scope_all %}<span class="ato-days{% if scope.system.days_to_atd < 90 %} tone-serious{% elif scope.system.days_to_atd < 180 %} tone-warning{% endif %}" title="Authorization ends {{ scope.system.atd_date|date:'j M Y' }}">{% icon "calendar" %}{% if scope.system.days_to_atd >= 0 %}ATO {{ scope.system.days_to_atd }} day{{ scope.system.days_to_atd|pluralize }}{% else %}ATO expired{% endif %}</span>{% endif %}
+      {% endif %}
+      <span class="spacer"></span>
+      {% if user.is_authenticated %}
+      {# (5.5) One search box for the whole application: type part of a name and it lists the places that fit, each with its whole path, and what is on file under that name or number (core/find.py). #}
+      <div class="top-find" role="search" data-find data-find-url="{% url 'find' %}" data-scope-url="{% url 'set_scope' %}">
+        {% icon "search" %}<input type="search" id="top-find" placeholder="Search" aria-label="Search pages, systems, controls and findings" autocomplete="off" spellcheck="false"
+          role="combobox" aria-expanded="false" aria-controls="find-results" aria-autocomplete="list"><kbd class="nav-key" aria-hidden="true">Ctrl K</kbd>
+        <div class="find-panel" id="find-results" role="listbox" aria-label="Search results" hidden></div>
+      </div>
+      {% endif %}
+      {% if can_edit %}
+        <span class="job-pill" data-job-pill data-status-url="{% url 'import_status' %}"{% if not running_job %} hidden{% endif %}>{% icon "hourglass" %}<a href="{% if running_job %}{% url 'import_job' running_job.pk %}{% else %}{% url 'imports' %}{% endif %}" data-job-link><span data-job-text>{% if running_job %}{{ running_job.label|truncatechars:32 }}{% endif %}</span></a></span>
+        {% if scope.system %}<a class="btn btn-sm top-import no-print" href="{% url 'imports' %}">{% icon "upload" %}<span>Import</span></a>{% endif %}
+      {% endif %}
+      <button type="button" class="icon-btn" data-action="toggle-theme" aria-label="Light or dark" title="Light / dark">{% icon "sun" %}</button>
+      {% if user.is_authenticated %}
+      <details class="menu profile-menu" id="profile-menu">
+        <summary class="avatar" aria-label="Account: {{ user.label }}" title="{{ user.label }}">{{ initials }}</summary>
+        <div class="menu-panel right">
+          <div class="menu-who"><strong>{{ user.label }}</strong><span>{{ user.get_role_display }}</span></div>
+          {% if admin_url %}<a class="menu-item{% if admin_open %} on{% endif %}" href="{{ admin_url }}">{% icon "settings" %}Administration</a>{% endif %}
+          {% if user.is_local %}<a class="menu-item" href="{% url 'password_change' %}">{% icon "key" %}Change password</a>{% endif %}
+          <button type="button" class="menu-item" data-action="print">{% icon "printer" %}Print</button>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="menu-item menu-foot">{% icon "log-out" %}Sign out</button></form>
+        </div>
+      </details>
+      {% endif %}
+    </header>
+    {# The pages of the open entry: a row of tabs at the top of the page. #}
+    {% block masthead_tabs %}{% if nav_tabs %}{% include "partials/viewnav.html" %}{% endif %}{% endblock %}
+    </div>
+    <main class="content{% block content_class %}{% endblock %}" id="content">
+      {% block page_top %}{% endblock %}
+      {% include "partials/messages.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock shell %}
+{% if classification %}<div class="classification bottom" style="background: {{ classification.bg }}; color: {{ classification.fg }}">{{ classification.text }}</div>{% endif %}
+<script src="{% static 'js/app.js' %}" defer></script>
+{% if request.rmf_charts %}{# set by the echart tag while the content above was rendered: only a page with a chart loads the chart library #}
+<script src="{% static 'vendor/echarts/echarts.min.js' %}" defer></script>
+<script src="{% static 'js/echarts-init.js' %}" defer></script>
+{% endif %}
+<script src="{% static 'js/upload.js' %}" defer></script>
+<script src="{% static 'js/folders.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load viz humanize charts %}
+{% block title %}Vulnerabilities · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Vulnerabilities</h1>
+</div>
+  <div class="actions no-print">
+    {% include "partials/vuln_count.html" %}
+    <a class="btn" href="{% url 'remediate' %}?view=patches">{% icon "wrench" %}Remediate</a>
+  </div>
+</div>
+{% if not assets.scanned and not whitelisted.hosts %}
+<div class="card"><div class="empty">{% icon "bug" %}<h3>No scans yet</h3><p>Upload the .nessus files for this ATO.</p>{% if can_edit %}<p><a class="btn btn-primary" href="{% url 'imports' %}">{% icon "upload" %}Import</a></p>{% endif %}</div></div>
+{% else %}
+<div class="kpi-row">
+  <a class="tile {% if vc.critical %}alert{% else %}ok{% endif %}" href="{% if vc.unique %}{% url 'critical_vulns' %}?kind=critical{% else %}{% url 'vuln_findings' %}?severity=4{% endif %}"><span class="tile-label">Critical</span><span class="tile-value">{{ vc.critical|intcomma }}</span><span class="tile-sub">{% if vc.unique %}{% if vc.critical %}on {{ vc.hosts.critical|intcomma }} host{{ vc.hosts.critical|pluralize }}{% else %}open vulnerabilities{% endif %}{% else %}open findings{% endif %}</span></a>
+  <a class="tile {% if vc.high %}warn{% else %}ok{% endif %}" href="{% if vc.unique %}{% url 'critical_vulns' %}?kind=high{% else %}{% url 'vuln_findings' %}?severity=3{% endif %}"><span class="tile-label">High</span><span class="tile-value">{{ vc.high|intcomma }}</span><span class="tile-sub">{% if vc.unique %}{% if vc.high %}on {{ vc.hosts.high|intcomma }} host{{ vc.hosts.high|pluralize }}{% else %}open vulnerabilities{% endif %}{% else %}open findings{% endif %}</span></a>
+  <a class="tile" href="{% url 'vuln_findings' %}?severity=2"><span class="tile-label">Medium</span><span class="tile-value">{{ vc.medium|intcomma }}</span><span class="tile-sub">{{ vc.low|intcomma }} low</span></a>
+  <a class="tile {% if vc.overdue %}alert{% else %}ok{% endif %}" href="{% url 'vuln_findings' %}?overdue=1&amp;severity=serious"><span class="tile-label">Overdue{% info "Critical and high findings open past their remediation deadline." %}</span><span class="tile-value">{{ vc.overdue|intcomma }}</span><span class="tile-sub">critical and high · {{ sla.cat1 }}-day deadline</span></a>
+  <a class="tile {% if vc.kev %}alert{% else %}ok{% endif %}" href="{% url 'vuln_findings' %}?exploit=kev"><span class="tile-label">Known exploited</span><span class="tile-value">{{ vc.kev|intcomma }}</span><span class="tile-sub">{{ vc.exploitable|intcomma }} with a public exploit</span></a>
+  {% if v.accepted.total %}{% if v.documented.total %}<a class="tile" href="{% url 'vuln_findings' %}?state=accepted"><span class="tile-label">Accepted{% info "Findings risk accepted or on the POA&M: not counted as open." %}</span><span class="tile-value">{{ vc.accepted|intcomma }}</span><span class="tile-sub">{{ vc.risk_accepted|intcomma }} risk accepted · {{ vc.documented|intcomma }} on the POA&amp;M</span></a>{% else %}<a class="tile" href="{% url 'vuln_findings' %}?state=accepted"><span class="tile-label">Risk accepted{% info "Findings under a risk acceptance: not counted as open." %}</span><span class="tile-value">{{ vc.accepted|intcomma }}</span><span class="tile-sub">{% if vc.unique %}on {{ v.accepted.hosts }} host{{ v.accepted.hosts|pluralize }}{% else %}{{ v.accepted.critical }} critical · {{ v.accepted.high }} high on {{ v.accepted.hosts }} host{{ v.accepted.hosts|pluralize }}{% endif %}</span></a>{% endif %}{% endif %}
+  {% if whitelisted.hosts %}<a class="tile" href="{% url 'vuln_hosts' %}?show=listed"><span class="tile-label">Whitelisted{% info "Hosts whose findings are left out of every count." %}</span><span class="tile-value">{{ whitelisted.hosts }}<span class="unit">host{{ whitelisted.hosts|pluralize }}</span></span><span class="tile-sub">{{ whitelisted.total|intcomma }} finding{{ whitelisted.total|pluralize }} left out</span></a>{% endif %}
+  <a class="tile" href="{% url 'vuln_hosts' %}"><span class="tile-label">Hosts scanned</span><span class="tile-value">{{ assets.scanned|intcomma }}</span><span class="tile-sub">{{ assets.scan_current }} in the last {{ cfg.currency.scan_max_age_days }} days{% if whitelisted.hosts %} · whitelisted hosts not counted{% endif %}</span></a>
+</div>
+
+<div class="grid cols-3 section">
+  <div class="card"><div class="card-head"><h2>Open {{ vc.noun }} by severity</h2><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% echart spec.severity 200 "Open vulnerabilities by severity" %}</div>
+  <div class="card"><div class="card-head"><h2>Age{% info "How long the open critical and high findings have been open." %}</h2><span class="sub">deadline {{ sla.cat1 }} days</span><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% echart spec.ages 200 "Critical and high vulnerabilities by age" %}</div>
+  <div class="card">
+    <div class="card-head"><h2>Score{% info "How the vulnerability pillar is scored." %}</h2><span class="sub">{{ pillar.score|score }} · {{ pillar.grade }}</span></div>
+    {% include "partials/breakdown.html" %}
+  </div>
+</div>
+
+{% if spec.trend %}
+<div class="card"><div class="card-head"><h2>Open over time{% info "What was open on the day of each scan, by the scan's own date. Upload older scans at any time: they are put where they belong. A system counts from its first scan." %}</h2><span class="sub">since {{ trend_since|isodate }}</span><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+  {% echart spec.trend 240 "Open critical, high and medium vulnerabilities over time" %}</div>
+{% endif %}
+
+<div class="grid cols-2">
+  <div class="card flush">
+    <div class="card-head"><h2>Worst plugins</h2><span class="sub">by severity, then hosts affected</span></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Severity</th><th>Plugin</th><th class="num">Hosts</th><th class="num">Oldest</th></tr></thead>
+      <tbody>{% for p in top_plugins %}<tr>
+        <td class="nowrap">{% sev_badge p.severity %}</td>
+        <td class="title"><a class="primary" href="{% url 'vuln_plugin' p.plugin_id %}">{{ p.name|truncatechars:80 }}</a><span class="sub">{{ p.plugin_id }} · {{ p.family }}{% if p.kev %} · <strong>known exploited</strong>{% elif p.exploit %} · exploit available{% endif %}</span></td>
+        <td class="num">{{ p.assets }}</td><td class="num nowrap">{% if p.age is not None %}{{ p.age }} d{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="4" class="muted">Nothing open.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>Top hosts{% info "The hosts with the most open findings." %}</h2></div>
+      {% if hosts %}{% hbars hosts "40%" %}
+      <div class="legend"><span class="key s-critical"><span class="swatch"></span>Critical</span><span class="key s-serious"><span class="swatch"></span>High</span><span class="key s-warning"><span class="swatch"></span>Medium</span><span class="key s-muted"><span class="swatch"></span>Low</span></div>
+      {% else %}<div class="empty compact"><p>No open findings on any host.</p></div>{% endif %}
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Plugin families</h2><span class="sub">open {{ vc.noun }}</span></div>
+      {% if families %}{% hbars families "46%" %}{% else %}<div class="empty compact"><p>Nothing open.</p></div>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if systems %}
+<div class="card flush section">
+  <div class="card-head"><h2>Operating systems</h2>
+    <div class="tools"><a class="btn btn-ghost btn-sm no-print" href="{% url 'vuln_hosts' %}">Whitelist {% icon "arrow-right" %}</a></div></div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Operating system</th><th class="num">Hosts</th><th>Open <span class="faint">C / H / M / L</span></th><th class="num">Left out</th><th>Treated as</th></tr></thead>
+    <tbody>{% for o in systems %}<tr>
+      <td class="primary">{{ o.name }}</td><td class="num">{{ o.scanned }}</td>
+      <td class="nowrap">{% if o.open|dict_get:4 %}<span class="badge tone-critical">{{ o.open|dict_get:4 }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ o.open|dict_get:3 }} <span class="faint">/</span> {{ o.open|dict_get:2 }} <span class="faint">/</span> {{ o.open|dict_get:1 }}</td>
+      <td class="num">{{ o.whitelisted_findings|add:o.accepted|zero_dash }}</td>
+      <td>{% if o.risk_accepted %}<span class="badge has-icon tone-accent">{% icon "scale" %}Risk accepted</span>{% elif o.whitelist %}<span class="badge has-icon tone-muted">{% icon "circle-slash" %}Whitelisted</span>{% else %}<span class="faint">Counted</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

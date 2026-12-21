@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Groups · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Groups</h1>
+    <p class="lede">The groups of {{ system.acronym }}'s accounts, in the directory and on its hosts. Privileged groups first.</p></div>
+</div>
+{% with hosts_read=data.read %}{% include "directory/_source.html" %}{% endwith %}
+
+<form class="filters no-print" method="get">
+  {% if every %}<input type="hidden" name="all" value="1">{% endif %}
+  <div class="rl-shows" role="group" aria-label="Show"><button name="privileged" value="" class="rl-show{% if not privileged %} on{% endif %}">All</button><button name="privileged" value="1" class="rl-show{% if privileged %} on{% endif %}">Privileged</button></div>
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Group, member, host…" aria-label="Find a group"></div>
+  <button class="btn">{% icon "search" %}Find</button>
+  {% if data.connection %}{% if every %}<a class="btn btn-ghost" href="?">Only {{ system.acronym }}'s</a>{% else %}<a class="btn btn-ghost" href="?all=1">All groups</a>{% endif %}{% endif %}
+</form>
+
+<div class="card flush section" id="directory">
+  <div class="card-head"><h2>Directory groups</h2><span class="sub">{{ directory|length }} group{{ directory|length|pluralize }}</span></div>
+  <div class="table-wrap dir-scroll"><table class="table compact dir-table">
+    <thead><tr><th>Group</th><th>Kind</th><th class="num">Members</th><th>Members</th></tr></thead>
+    <tbody>{% for g in directory %}<tr>
+      <td class="title"><span class="primary">{{ g.name }}{% if g.privileged %} <span class="badge tone-serious plain">privileged</span>{% endif %}</span><span class="sub mono">{{ g.dn|truncatechars:90 }}</span></td>
+      <td class="small">{{ g.kind }}</td>
+      <td class="num">{{ g.members|length }}</td>
+      <td class="small">{% if g.members %}<details class="dir-members"><summary>{% for m in g.members|slice:":3" %}{{ m }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if g.members|length > 3 %} and {{ g.members|length|add:"-3" }} more{% endif %}</summary><ul class="plain-list">{% for m in g.members %}<li>{{ m }}</li>{% endfor %}</ul></details>{% else %}<span class="faint">none</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="4"><div class="empty compact"><p>{% if data.connection %}No group matches.{% else %}No directory is connected.{% endif %}</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="card flush section" id="hosts">
+  <div class="card-head"><h2>Host groups{% info "The groups each host keeps of its own, as a scan read them." %}</h2><span class="sub">{{ hosts_side|length }} group{{ hosts_side|length|pluralize }} · read on {{ data.read }} host{{ data.read|pluralize }}</span></div>
+  <div class="table-wrap dir-scroll"><table class="table compact dir-table">
+    <thead><tr><th>Group</th><th>Platform</th><th>Hosts</th><th>Members</th></tr></thead>
+    <tbody>{% for g in hosts_side %}<tr>
+      <td class="title"><span class="primary">{{ g.name }}{% if g.privileged %} <span class="badge tone-serious plain">privileged</span>{% endif %}</span>{% if g.grant %}<span class="sub">{{ g.grant }}</span>{% endif %}</td>
+      <td class="small">{{ g.platform|title }}</td>
+      <td class="small">{{ g.hosts|length }} host{{ g.hosts|length|pluralize }}<span class="sub">{% for h in g.hosts|slice:":2" %}{{ h }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if g.hosts|length > 2 %} …{% endif %}</span></td>
+      <td class="small">{% if g.members %}<details class="dir-members"><summary>{% for m, on in g.members.items %}{% if forloop.counter <= 3 %}{{ m }}{% if not forloop.last and forloop.counter < 3 %}, {% endif %}{% endif %}{% endfor %}{% if g.members|length > 3 %} and {{ g.members|length|add:"-3" }} more{% endif %}</summary><ul class="plain-list">{% for m, on in g.members.items %}<li><strong>{{ m }}</strong> <span class="faint">on {{ on|length }} host{{ on|length|pluralize }}: {{ on|join:", "|truncatechars:160 }}</span></li>{% endfor %}</ul></details>{% else %}<span class="faint">none listed</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="4"><div class="empty compact"><p>No host's groups have been read yet: a scan reads them with the security settings (<a href="{% url 'collect' %}">Scans</a>).</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad">Privileged on a host: Administrators, Backup Operators and Hyper-V Administrators on Windows; root, wheel, sudo, admin, and any group the sudo rules let run every command on Linux.</p>
+</div>
+{% endblock %}

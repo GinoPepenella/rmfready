@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Vulnerability findings · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Vulnerability findings</h1>
+    {% if asset_obj %}<p class="lede">On <a href="{% url 'asset_detail' asset_obj.pk %}">{{ asset_obj.hostname }}</a>.</p>{% endif %}
+    {% if acceptance %}<p class="lede">Covered by the risk acceptance <a href="{% url 'risk_detail' acceptance.pk %}">{{ acceptance.title }}</a>.</p>{% endif %}</div>
+  <div class="actions no-print"><a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a></div>
+</div>
+<form class="filters no-print" method="get">
+  <select name="state" data-autosubmit aria-label="State"><option value="open"{% if state == "open" %} selected{% endif %}>Open</option><option value="accepted"{% if state == "accepted" %} selected{% endif %}>Accepted or on POA&amp;M</option><option value="risk_accepted"{% if state == "risk_accepted" %} selected{% endif %}>Risk accepted</option><option value="poam"{% if state == "poam" %} selected{% endif %}>On POA&amp;M</option><option value="whitelisted"{% if state == "whitelisted" %} selected{% endif %}>Whitelisted</option><option value="fixed"{% if state == "fixed" %} selected{% endif %}>Fixed</option><option value="all"{% if state == "all" %} selected{% endif %}>Any state</option></select>
+  <select name="severity" data-autosubmit aria-label="Severity"><option value="">Any severity</option><option value="serious"{% if severity == "serious" %} selected{% endif %}>Critical and high</option>
+    <option value="4"{% if severity == "4" %} selected{% endif %}>Critical</option><option value="3"{% if severity == "3" %} selected{% endif %}>High</option><option value="2"{% if severity == "2" %} selected{% endif %}>Medium</option><option value="1"{% if severity == "1" %} selected{% endif %}>Low</option></select>
+  <select name="exploit" data-autosubmit aria-label="Exploitability"><option value="">Any exploitability</option><option value="kev"{% if exploit == "kev" %} selected{% endif %}>Known exploited (CISA KEV)</option><option value="yes"{% if exploit == "yes" %} selected{% endif %}>Exploit available</option></select>
+  <label class="tailor-check"><input type="checkbox" name="overdue" value="1" data-autosubmit{% if overdue %} checked{% endif %}> past deadline</label>
+  {% if asset_obj %}<input type="hidden" name="asset" value="{{ asset_obj.pk }}">{% endif %}{% if acceptance %}<input type="hidden" name="acceptance" value="{{ acceptance.pk }}">{% endif %}
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Plugin, host, CVE or IAVM…" aria-label="Search findings"></div>
+  <button class="btn">{% icon "search" %}Search</button>
+</form>
+<div class="card flush" id="findings">
+  {% include "partials/pager.html" with at="top" anchor="findings" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Severity</th><th>Asset</th><th>Plugin</th><th>Port</th><th>First seen</th><th class="num">Age</th></tr></thead>
+    <tbody>{% for x in page %}<tr>
+      <td class="nowrap">{% sev_badge x.severity %}</td>
+      <td class="nowrap"><a href="{% url 'asset_detail' x.asset_id %}">{{ x.asset.hostname }}</a></td>
+      <td class="title"><a class="primary" href="{% url 'vuln_plugin' x.plugin.plugin_id %}">{{ x.plugin.name|truncatechars:110 }}</a><span class="sub">{{ x.plugin.plugin_id }}{% if x.plugin.cves %} · {{ x.plugin.cves|slice:":3"|join:", " }}{% endif %}{% if x.plugin.known_exploited %} · <strong>known exploited</strong>{% elif x.plugin.exploit_available %} · exploit available{% endif %}</span></td>
+      <td class="nowrap mono">{% if x.port %}{{ x.protocol }}/{{ x.port }}{% else %}<span class="zero">–</span>{% endif %}</td>
+      <td class="nowrap">{{ x.first_seen|date:"j M Y" }}{% if x.state == "fixed" %}<span class="sub">fixed {{ x.fixed_at|date:"j M Y" }}</span>{% endif %}</td>
+      <td class="num nowrap">{{ x.age_days }} d{% if x.is_late %} <span class="badge has-icon tone-critical">{% icon "clock" %}late</span>{% endif %}{% if x.accepted %}<span class="sub">{% include "partials/accepted.html" %}</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="6"><div class="empty">{% icon "shield-check" %}<h3>No finding matches</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="findings" %}
+</div>
+{% endblock %}

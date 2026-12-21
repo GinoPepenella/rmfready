@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}PPSM comparison · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>PPSM comparison</h1>
+    <p class="lede">The ports open on the hosts of {{ system.acronym }}, held against its PPSM.{% if result.ppsm %} PPSM of {{ result.ppsm.uploaded_at|date:"j M Y" }} ({{ result.ppsm.entries_count }} line{{ result.ppsm.entries_count|pluralize }}).{% endif %}</p></div>
+  <div class="actions"><a class="btn" href="{% url 'ports_scan_new' %}">{% icon "radar" %}Scan ports</a>
+    {% if result.ppsm and result.exposed %}<a class="btn" href="?show={{ show }}&amp;format=csv">{% icon "download" %}CSV</a>{% endif %}</div>
+</div>
+
+{% if not result.ppsm %}
+<div class="notice tone-warning">{% icon "file-text" %}<div><p><strong>No PPSM is on file for {{ system.acronym }}.</strong> Upload it (CSV or .xlsx, as the program keeps it) and every open port is held against it: <a href="{% url 'ports_ppsm' %}">PPSM</a>.</p></div></div>
+{% endif %}
+{% if not result.ports %}
+<div class="card section"><div class="empty">{% icon "radar" %}<h3>No open port known yet</h3>
+  <p>A host scan that reads security settings lists what each host listens on; a port scan asks them over the network; an nmap result brought in counts too.</p>
+  <p><a class="btn btn-primary" href="{% url 'ports_scan_new' %}">{% icon "radar" %}Scan ports</a> <a class="btn" href="{% url 'collect' %}">Host scans</a></p></div></div>
+{% else %}
+{% if result.ppsm %}
+<div class="kpi-row ports-tiles">
+  <a class="tile{% if counts.unregistered %} alert{% else %} ok{% endif %}{% if show == 'unregistered' %} on{% endif %}" href="?show=unregistered"{% if show == 'unregistered' %} aria-current="true"{% endif %}><span class="tile-label">Unregistered{% info "Open on a host, but on no line of the PPSM." %}</span><span class="tile-value">{{ counts.unregistered|intcomma }}<span class="unit">port{{ counts.unregistered|pluralize }}</span></span><span class="tile-sub">{% if counts.unregistered %}on {{ result.unregistered_hosts }} host{{ result.unregistered_hosts|pluralize }}{% else %}every open port is registered{% endif %}</span></a>
+  <a class="tile{% if counts.stale %} warn{% endif %}{% if show == 'stale' %} on{% endif %}" href="?show=stale"{% if show == 'stale' %} aria-current="true"{% endif %}><span class="tile-label">Not seen{% info "On a line of the PPSM, but no host was seen with it open." %}</span><span class="tile-value">{{ counts.stale|intcomma }}<span class="unit">line{{ counts.stale|pluralize }}</span></span><span class="tile-sub">of {{ result.entries|length }}</span></a>
+  <a class="tile{% if show == 'registered' %} on{% endif %}" href="?show=registered"{% if show == 'registered' %} aria-current="true"{% endif %}><span class="tile-label">Registered{% info "Open on a host, and on a line of the PPSM." %}</span><span class="tile-value">{{ counts.registered|intcomma }}<span class="unit">port{{ counts.registered|pluralize }}</span></span><span class="tile-sub">{{ result.registered|length }} on all hosts</span></a>
+  <a class="tile" href="{% url 'ports_open' %}"><span class="tile-label">Hosts{% info "Hosts whose open ports are known: from a host scan, a port scan or an nmap result." %}</span><span class="tile-value">{{ result.hosts|intcomma }}</span><span class="tile-sub">{{ result.exposed|length }} open port{{ result.exposed|length|pluralize }}{% if result.loopback %} · {{ result.loopback|length }} loopback only{% endif %}</span></a>
+</div>
+{% if result.clear_text %}<p class="ports-alert tone-critical">{% icon "triangle-alert" %} Clear-text services open: {% regroup result.clear_text by port as clear %}{% for c in clear %}{{ c.list.0.service }} ({{ c.grouper }}/{{ c.list.0.protocol }}) on {{ c.list|length }} host{{ c.list|length|pluralize }}{% if not forloop.last %} · {% endif %}{% endfor %}.</p>{% endif %}
+
+{% if show == "unregistered" %}
+<div class="card flush section" id="unregistered">
+  <div class="card-head"><h2>Unregistered{% info "Open on a host, but on no line of the PPSM." %}</h2>
+    <div class="seg-control no-print" role="group" aria-label="Group by"><a class="{% if by == 'port' %}on{% endif %}" href="?show=unregistered&amp;by=port">By port</a><a class="{% if by == 'host' %}on{% endif %}" href="?show=unregistered&amp;by=host">By host</a></div></div>
+  {% if not result.groups %}<div class="empty compact"><p>Every open port of every host is covered by a line of the PPSM.</p></div>
+  {% elif by == "port" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Port</th><th>Service</th><th>Process</th><th class="num">Hosts</th><th>On</th></tr></thead>
+    <tbody>{% for g in result.groups %}<tr>
+      <td class="nowrap mono">{{ g.port }}/{{ g.protocol }}</td>
+      <td>{{ g.service|default:"—" }}{% if g.status == "not_approved" %}<span class="sub tone-warning-ink">in the PPSM, marked not approved</span>{% endif %}{% if g.clear_text %}<span class="sub tone-critical-ink">clear text</span>{% endif %}</td>
+      <td class="small">{{ g.processes|join:", "|default:"—" }}</td>
+      <td class="num">{{ g.hosts|length }}</td>
+      <td class="small">{% for s in g.hosts|slice:":6" %}{% if s.asset_id %}<a href="{% url 'asset_detail' s.asset_id %}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}{% if g.hosts|length > 6 %} and {{ g.hosts|length|add:"-6" }} more{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Host</th><th class="num">Ports</th><th>Unregistered</th></tr></thead>
+    <tbody>{% for h in by_host %}<tr>
+      <td class="title"><span class="primary">{% if h.asset_id %}<a href="{% url 'asset_detail' h.asset_id %}">{{ h.name }}</a>{% elif h.facts_id %}<a href="{% url 'collect_host' h.facts_id %}">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %}</span>{% if h.address and h.address != h.name %}<span class="sub mono">{{ h.address }}</span>{% endif %}</td>
+      <td class="num">{{ h.ports|length }}</td>
+      <td class="small">{% for s in h.ports %}<span class="mono">{{ s.port }}/{{ s.protocol }}</span>{% if s.process %} {{ s.process }}{% elif s.service %} <span class="faint">{{ s.service }}</span>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if result.groups %}<p class="card-foot pad">To fix: register each in the PPSM (<a href="{% url 'ports_ppsm' %}">upload the updated PPSM</a>), or turn the service off on the hosts.</p>{% endif %}
+</div>
+{% elif show == "stale" %}
+<div class="card flush section" id="stale">
+  <div class="card-head"><h2>Not seen{% info "On a line of the PPSM, but no host was seen with it open." %}</h2></div>
+  {% if not result.stale %}<div class="empty compact"><p>Every line of the PPSM was seen open on a host.</p></div>{% else %}
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Ports</th><th>Protocol</th><th>Service</th><th>Direction</th><th>Boundary</th><th class="num">Row</th></tr></thead>
+    <tbody>{% for e in result.stale %}<tr><td class="mono nowrap">{{ e.ports }}</td><td>{{ e.protocol_label }}</td><td>{{ e.service|default:"—" }}</td><td class="small">{{ e.direction }}</td><td class="small">{{ e.boundary }}</td><td class="num faint">{{ e.row }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad">Each may no longer be used: if so, take it out of the PPSM.{% if result.outbound %} {{ result.outbound|length }} outbound line{{ result.outbound|length|pluralize }} ({% for e in result.outbound|slice:":4" %}{{ e.ports }} {{ e.service }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if result.outbound|length > 4 %}, …{% endif %}) {{ result.outbound|length|pluralize:"is,are" }} not looked for: a host does not listen for what it sends out.{% endif %} {% if not result.udp_read %}UDP is seen only on a host whose own scan listed its ports (<a href="{% url 'collect' %}">host scans</a> with security settings); {% endif %}a port scan asks TCP, and only what it can reach.</p>{% endif %}
+</div>
+{% else %}
+<div class="card flush section" id="registered">
+  <div class="card-head"><h2>Registered{% info "Open on a host, and on a line of the PPSM." %}</h2></div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Host</th><th>Port</th><th>Service</th><th>Process</th><th>PPSM line</th></tr></thead>
+    <tbody>{% for s in result.registered %}<tr><td>{% if s.asset_id %}<a href="{% url 'asset_detail' s.asset_id %}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}</td><td class="mono nowrap">{{ s.port }}/{{ s.protocol }}</td><td>{{ s.service|default:"—" }}</td><td class="small">{{ s.process|default:"—" }}</td><td class="small">{{ s.entry.service|default:s.entry.ports }} <span class="faint">(row {{ s.entry.row }})</span></td></tr>{% empty %}<tr><td colspan="5"><div class="empty compact"><p>No open port is covered by the PPSM.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endif %}
+<p class="muted small ports-foot">Seen by: {% if result.ports %}what the hosts read of themselves, port scans and nmap results on file{% endif %}. A port open on the loopback address only is not reachable from elsewhere and is not held against the PPSM. Not part of the score.</p>
+{% endif %}
+{% endblock %}

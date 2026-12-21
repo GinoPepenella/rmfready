@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Risk accept · {{ system.acronym }}{% endblock %}
+{% block content %}
+{% with n=plan.rules|length %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'risk' %}">Risk Acceptance</a> /</div>
+    <h1>Risk accept {% if n == 1 %}{{ names.0 }}{% else %}{{ n }} STIG rules{% endif %}</h1></div>
+</div>
+{% if problems %}<div class="notice tone-critical">{% icon "triangle-alert" %}<div>{% for text in problems %}<p>{{ text }}</p>{% endfor %}</div></div>{% endif %}
+
+<form method="post" class="stack apply-form">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ back }}"><input type="hidden" name="confirm" value="1">
+  {% for value in picks.rule %}<input type="hidden" name="rule" value="{{ value }}">{% endfor %}
+  {% for value in picks.finding %}<input type="hidden" name="finding" value="{{ value }}">{% endfor %}
+
+  <section class="card flush">
+    <div class="card-head"><h2>Selected</h2><span class="sub">{{ n }} rule{{ n|pluralize }} · {{ totals.selected.findings|intcomma }} open finding{{ totals.selected.findings|pluralize }}</span></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Rule</th><th>Requirement</th><th>Hosts</th></tr></thead>
+      <tbody>{% for p in plan.picked|slice:":25" %}<tr>
+        <td class="nowrap"><a class="primary mono" href="{% url 'stig_rule' p.rule.pk %}">{{ p.rule.rule_ver|default:p.rule.vuln_num }}</a><span class="sub mono">{{ p.rule.sv_id|default:p.rule.vuln_num }}</span></td>
+        <td class="title">{% cat_badge p.rule.severity %} {{ p.rule.title|truncatechars:120 }}</td>
+        <td class="small">{{ p.hosts|slice:":4"|join:", " }}{% if p.hosts|length > 4 %} and {{ p.hosts|length|add:"-4" }} more{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if n > 25 %}<p class="card-foot pad">And {{ n|add:"-25" }} more rule{{ n|add:"-25"|pluralize }}.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Apply to</h2></div>
+    <div class="apply-what ra-reach">
+      <label class="apply-choice"><input type="radio" name="reach" value="selected"{% if reach == "selected" %} checked{% endif %}>
+        <span><strong>Just {% if n == 1 %}this SV{% else %}these SVs{% endif %}</strong>
+          <small>{{ totals.selected.findings|intcomma }} finding{{ totals.selected.findings|pluralize }} on {{ totals.selected.hosts|intcomma }} host{{ totals.selected.hosts|pluralize }}: {% if picks.finding and not picks.rule %}the one{{ totals.selected.findings|pluralize }} selected{% elif n == 1 %}where it is open now{% else %}where they are open now{% endif %}.</small></span></label>
+      <label class="apply-choice"><input type="radio" name="reach" value="program"{% if reach == "program" %} checked{% endif %}>
+        <span><strong>All hosts in {{ system.acronym }} with {% if n == 1 %}this SV{% else %}these SVs{% endif %} open</strong>
+          <small>{{ totals.program.findings|intcomma }} finding{{ totals.program.findings|pluralize }} on {{ totals.program.hosts|intcomma }} host{{ totals.program.hosts|pluralize }} now, and any host {% if n == 1 %}it opens{% else %}they open{% endif %} on later.</small></span></label>
+      {% if many_programs %}<label class="apply-choice"><input type="radio" name="reach" value="programs"{% if reach == "programs" %} checked{% endif %}>
+        <span><strong>Every program</strong>
+          <small>{% if totals.programs.programs|length > 1 %}{{ totals.programs.findings|intcomma }} finding{{ totals.programs.findings|pluralize }} in {{ totals.programs.programs|length }} programs: {% for acronym, count in by_program %}{{ acronym }} {{ count|intcomma }}{% if not forloop.last %} · {% endif %}{% endfor %}. Each program you can work in where {% if n == 1 %}it is{% else %}they are{% endif %} open.{% else %}Open in no other program now: the same as the choice above.{% endif %}</small></span></label>{% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Decision</h2></div>
+    <div class="form-grid">
+      <div class="field"><label for="ra-by">Accepted by <span class="faint" title="Required">*</span></label><input type="text" id="ra-by" name="approved_by" value="{{ asked.approved_by }}" maxlength="200" placeholder="J. Smith, Authorizing Official" required></div>
+      <div class="field"><label for="ra-ref">RAL or reference</label><input type="text" id="ra-ref" name="reference" value="{{ asked.reference }}" maxlength="200" placeholder="RAL 2026-014"></div>
+      <div class="field"><label for="ra-on">Accepted on</label>{{ date_on }}</div>
+      <div class="field"><label for="ra-until">Expires</label>{{ date_until }}</div>
+      <div class="field wide"><label for="ra-why">Justification <span class="faint" title="Required">*</span></label><textarea id="ra-why" name="justification" rows="3" required>{{ asked.justification }}</textarea></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" data-busy="Recording…">{% icon "check" %}Risk accept</button><button class="btn" formaction="{% url 'risk_pool' %}" name="action" value="add" formnovalidate title="No decision yet: put the rule{{ n|pluralize }} on the request list, to export and send for approval. Nothing is accepted until then.">{% icon "list-checks" %}Request approval</button><a class="btn" href="{{ back }}">Cancel</a></div>
+  </section>
+</form>
+{% endwith %}
+{% endblock %}

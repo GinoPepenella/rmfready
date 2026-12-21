@@ -1,0 +1,16 @@
+{% load viz humanize %}{% if show %}
+<div class="card section monitoring-card">
+  <div class="card-head"><h2>{% icon "radar" %} Continuous monitoring{% info "What the monitoring platform says, beside the evidence on file." %}</h2><span class="sub">{% if newest %}read {{ newest|timesince }} ago{% endif %}</span>
+    <div class="tools"><a class="btn btn-sm" href="{% url 'conmon' %}">Open</a></div></div>
+  <dl class="facts">
+    {% if controls.has_readings %}
+    <div><dt>Different{% info "Controls where the platform and the evidence here say different things." %}</dt><dd>{{ controls.differ|intcomma }}</dd><span class="sub">of {{ controls.read|intcomma }} the platform reports on</span></div>
+    <div><dt>Agree{% info "Both the platform and the evidence here say the control holds." %}</dt><dd>{{ controls.counts.agree_good|intcomma }}</dd></div>
+    <div><dt>Platform only{% info "Only the platform speaks to them: nothing on file answers them." %}</dt><dd>{{ controls.counts.only_there|intcomma }}</dd></div>
+    {% endif %}
+    {% if coverage.has_readings and coverage.assets %}
+    <div><dt>Assets that report</dt><dd>{{ coverage.reporting|intcomma }}<span class="unit"> of {{ coverage.assets|intcomma }}</span></dd><span class="sub">{{ coverage.silent }} never seen · {{ coverage.quiet }} gone quiet</span></div>
+    {% endif %}
+  </dl>
+</div>
+{% endif %}

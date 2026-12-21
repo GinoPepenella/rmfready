@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Connection · ConMon{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Splunk connection</h1></div>
+</div>
+
+{% if form %}
+<div class="card" style="max-width: 720px">
+  <form method="post" action="{% url 'conmon_connection_new' %}" autocomplete="off">{% csrf_token %}
+    {% include "conmon/_connection_fields.html" %}
+    <div class="form-actions"><button class="btn btn-primary" data-busy="Connecting…">{% icon "plug" %}Connect</button></div>
+  </form>
+</div>
+{% endif %}
+
+{% for c in connections %}
+<div class="card flush section">
+  <div class="card-head"><h2>{{ c.name }}</h2>
+    <span class="sub mono">{{ c.base_url }}</span>
+    <div class="tools">
+      {% if not c.enabled %}<span class="badge tone-muted">Paused</span>{% elif c.status == "ok" %}<span class="badge tone-good">Connected</span>{% elif c.status == "failed" %}<span class="badge tone-critical">Not connected</span>{% else %}<span class="badge tone-muted">Not tried yet</span>{% endif %}
+      <form class="inline-form" method="post" action="{% url 'conmon_connection_sync' c.pk %}">{% csrf_token %}{% if c.enabled %}<button class="btn btn-sm btn-primary" data-busy="Reading…">{% icon "refresh" %}Sync now</button>{% else %}<button class="btn btn-sm btn-primary" name="resume" value="1" data-busy="Connecting…" title="Read from it again, now and on its schedule">{% icon "play" %}Resume</button>{% endif %}</form>
+      <a class="btn btn-sm" href="{% url 'conmon_connection' c.pk %}">{% icon "pencil" %}Edit</a></div></div>
+  <div class="pad">
+    {% if c.status == "failed" %}<div class="notice tone-critical">{% icon "triangle-alert" %}<div><p>{{ c.message|truncatechars:600 }}</p></div></div>
+    {% elif c.message %}<p class="muted" style="margin: 0 0 6px">{{ c.message }}{% if c.checked_at %} · {{ c.checked_at|date:"j M Y H:i" }}{% endif %}</p>{% endif %}
+    {% if c.apps %}<p style="margin: 0">{% for app in c.apps %}<span class="badge plain" title="{{ app.name }}">{{ app.label }}{% if app.version %} {{ app.version }}{% endif %}</span> {% endfor %}</p>{% endif %}
+  </div>
+
+  {% if c.remote_systems %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>System in Q-Compliance</th><th>Program</th></tr></thead>
+    <tbody>{% for remote in c.remote_systems %}<tr>
+      <td class="title"><span class="primary">{{ remote.name }}</span></td>
+      <td><form class="inline-form" method="post" action="{% url 'conmon_links' %}">{% csrf_token %}<input type="hidden" name="remote" value="{{ remote.name }}">
+        <select name="system" data-autosubmit aria-label="The ATO {{ remote.name }} is">{% if not remote.system %}<option value="" selected>Choose…</option>{% endif %}
+          {% for s in systems %}<option value="{{ s.pk }}"{% if remote.system and remote.system.pk == s.pk %} selected{% endif %}>{{ s.acronym }} — {{ s.name }}</option>{% endfor %}</select></form>
+        {% if not remote.system %}<span class="badge tone-warning">Not matched</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Feed</th><th>Schedule</th><th class="num">Rows</th><th>Last sync</th><th></th></tr></thead>
+    <tbody>{% for feed in c.feed_rows %}<tr>
+      <td class="title"><a class="primary" href="{% url 'conmon_dataset' feed.pk %}">{{ feed.name }}</a>{% if not feed.enabled %} <span class="badge tone-muted">paused</span>{% endif %}</td>
+      <td class="small">{{ feed.schedule_label }}</td>
+      <td class="num">{{ feed.last_rows|intcomma }}</td>
+      <td class="small">{% if feed.last_status == "failed" %}<span class="badge tone-critical">Failed</span><span class="sub">{{ feed.last_message|truncatechars:240 }}</span>{% elif feed.last_run_at %}{{ feed.last_run_at|date:"j M Y H:i" }}<span class="sub">{{ feed.last_message|truncatechars:140 }}</span>{% else %}<span class="faint">not yet</span>{% endif %}</td>
+      <td class="right nowrap"><a class="btn btn-sm" href="{% url 'conmon_feed' feed.pk %}" title="Edit">{% icon "pencil" %}<span class="sr-only">Edit {{ feed.name }}</span></a></td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty compact"><p>Nothing is read yet. Press <strong>{% if c.enabled %}Sync now{% else %}Resume{% endif %}</strong>.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot"><a href="{% url 'conmon_connection' c.pk %}#more">Discover more feeds</a> · <a href="{% url 'conmon_feed_new' %}">Add a custom search</a></p>
+</div>
+{% endfor %}
+
+{% if file_feeds or other_links %}
+<div class="card flush section">
+  <div class="card-head"><h2>Exported files</h2></div>
+  <div class="table-wrap"><table class="table"><tbody>
+    {% for feed in file_feeds %}<tr><td class="title"><a class="primary" href="{% url 'conmon_dataset' feed.pk %}">{{ feed.name }}</a></td><td class="small">{{ feed.get_role_display }}</td><td class="num">{{ feed.last_rows|intcomma }}</td>
+      <td class="right"><a class="btn btn-sm" href="{% url 'conmon_feed' feed.pk %}">{% icon "pencil" %}<span class="sr-only">Edit</span></a></td></tr>{% endfor %}
+    {% for link in other_links %}<tr><td class="title"><span class="primary">{{ link.remote }}</span><span class="sub">a system an export names</span></td><td class="small">is {{ link.system.acronym }}</td><td></td>
+      <td class="right"><form class="inline-form" method="post" action="{% url 'conmon_links' %}">{% csrf_token %}<input type="hidden" name="remove" value="{{ link.pk }}"><button class="btn btn-sm btn-ghost">Unlink</button></form></td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endif %}
+
+{% if connections %}<p class="section"><a class="btn btn-ghost" href="{% url 'conmon_connection_new' %}">{% icon "plus" %}Add Splunk</a></p>{% endif %}
+{% endblock %}

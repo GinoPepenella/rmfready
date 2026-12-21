@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load viz humanize charts %}
+{% block title %}STIG posture · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>STIG posture</h1>
+</div>
+  <div class="actions no-print">
+    <a class="btn" href="{% url 'remediate' %}">{% icon "wrench" %}Remediate</a>
+  </div>
+</div>
+
+{% if excluded.checklists %}<div class="notice tone-accent">{% icon "circle-slash" %}<div><p>{{ excluded.checklists }} checklist{{ excluded.checklists|pluralize }} of {{ excluded.benchmarks }} STIG{{ excluded.benchmarks|pluralize }} {{ excluded.checklists|pluralize:"is,are" }} on file and not counted here: the STIG{{ excluded.benchmarks|pluralize }} {{ excluded.benchmarks|pluralize:"was,were" }} taken out of the metrics. <a href="{% url 'stig_library' %}?used=excluded">STIG library</a></p></div></div>{% endif %}
+{% if not facts.checklists %}
+<div class="card"><div class="empty">{% icon "clipboard-check" %}<h3>No checklists yet</h3><p>Upload the .ckl / .cklb files for this ATO: a .zip of the whole baseline works.</p>{% if can_edit %}<p><a class="btn btn-primary" href="{% url 'imports' %}">{% icon "upload" %}Import</a></p>{% endif %}</div></div>
+{% else %}
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Weighted compliance</span><span class="tile-value">{{ totals.weighted_pct|pct }}</span><span class="tile-sub">{{ totals.raw_pct|pct }} unweighted</span></div>
+  <a class="tile {% if facts.cat1.open %}alert{% else %}ok{% endif %}" href="{% url 'stig_findings' %}?cat=1&amp;status=O"><span class="tile-label">Open CAT I</span><span class="tile-value">{{ facts.cat1.open|intcomma }}</span><span class="tile-sub">{{ facts.cat1_rules }} rule{{ facts.cat1_rules|pluralize }} on {{ facts.cat1_assets }} asset{{ facts.cat1_assets|pluralize }}</span></a>
+  <a class="tile {% if facts.cat2.open %}warn{% endif %}" href="{% url 'stig_findings' %}?cat=2&amp;status=O"><span class="tile-label">Open CAT II</span><span class="tile-value">{{ facts.cat2.open|intcomma }}</span><span class="tile-sub">findings</span></a>
+  <a class="tile" href="{% url 'stig_findings' %}?cat=3&amp;status=O"><span class="tile-label">Open CAT III</span><span class="tile-value">{{ facts.cat3.open|intcomma }}</span><span class="tile-sub">findings</span></a>
+  <a class="tile {% if totals.not_reviewed %}warn{% else %}ok{% endif %}" href="{% url 'stig_findings' %}?status=NR"><span class="tile-label">Not reviewed</span><span class="tile-value">{{ totals.not_reviewed|intcomma }}</span><span class="tile-sub">{{ totals.not_reviewed_pct|pct }} of applicable checks</span></a>
+  {% if facts.accepted %}{% if facts.documented %}<a class="tile" href="{% url 'stig_findings' %}?status=accepted"><span class="tile-label">Accepted{% info "Findings risk accepted or on the POA&M: not counted as open." %}</span><span class="tile-value">{{ facts.accepted|intcomma }}</span><span class="tile-sub">{{ facts.risk_accepted|intcomma }} risk accepted · {{ facts.documented|intcomma }} on the POA&amp;M</span></a>{% else %}<a class="tile" href="{% url 'stig_findings' %}?status=accepted"><span class="tile-label">Risk accepted{% info "Findings under a risk acceptance: not counted as open." %}</span><span class="tile-value">{{ facts.accepted|intcomma }}</span><span class="tile-sub">{{ facts.cat1.accepted }} CAT I · {{ facts.cat2.accepted }} CAT II · {{ facts.cat3.accepted }} CAT III</span></a>{% endif %}{% endif %}
+  <a class="tile" href="{% url 'stig_checklists' %}"><span class="tile-label">Checklists</span><span class="tile-value">{{ facts.checklists|intcomma }}</span><span class="tile-sub">{{ facts.benchmarks }} STIG{{ facts.benchmarks|pluralize }} · {{ assets_with }} of {{ assets_total }} assets{% if facts.outdated %} · {{ facts.outdated }} on an older release{% endif %}</span></a>
+</div>
+{% if facts.outdated %}<div class="notice tone-warning section">{% icon "clock" %}<div><p><strong>{{ facts.outdated }} checklist{{ facts.outdated|pluralize }} {{ facts.outdated|pluralize:"was,were" }} evaluated against an older release</strong> than the newest in the STIG library. Their results are still counted; evaluate the hosts against the new release to bring them up to date. <a href="{% url 'stig_library' %}?used=outdated">Which STIGs</a></p></div></div>{% endif %}
+
+<div class="grid cols-2-1 section">
+  <div class="card">
+    <div class="card-head"><h2>All checks</h2><span class="sub">{{ totals.applicable|intcomma }} applicable</span></div>
+    {% segbar status tall=True %}
+    <div class="legend">{% for s in status %}<span class="key s-{{ s.tone }}"><span class="swatch"></span>{{ s.label }} <span class="val">{{ s.value|intcomma }}</span></span>{% endfor %}</div>
+    <table class="table compact mini">
+      <thead><tr><th>Category</th><th>Results</th><th class="num">Compliant</th><th class="num">Open</th><th class="num">Not reviewed</th><th class="num">Applicable</th></tr></thead>
+      <tbody>{% for row in by_cat %}<tr><td class="nowrap">{% cat_badge row.cat %}</td><td class="meter-cell">{% segbar row.segments %}</td>
+        <td class="num">{% if row.pct is None %}–{% else %}{{ row.pct|pct }}{% endif %}</td>
+        <td class="num">{% if row.open %}<a href="{% url 'stig_findings' %}?cat={{ row.cat }}&amp;status=O">{{ row.open|intcomma }}</a>{% else %}<span class="zero">0</span>{% endif %}</td>
+        <td class="num">{% if row.nr %}<a href="{% url 'stig_findings' %}?cat={{ row.cat }}&amp;status=NR">{{ row.nr|intcomma }}</a>{% else %}<span class="zero">0</span>{% endif %}</td>
+        <td class="num">{{ row.applicable|intcomma }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Score{% info "How the STIG pillar is scored." %}</h2><span class="sub">{{ pillar.score|score }} · {{ pillar.grade }}</span></div>
+    {% include "partials/breakdown.html" %}
+  </div>
+</div>
+
+{% if spec.trend %}<div class="card section"><div class="card-head"><h2>Open over time{% info "What was open on the day of each checklist, by the date of its checks or of its file. Upload older checklists at any time: they are put where they belong. A system counts from its first checklist." %}</h2><span class="sub">since {{ trend_since|isodate }}</span><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+  {% echart spec.trend 240 "Open STIG findings by category over time" %}</div>{% endif %}
+
+<div class="card flush section">
+  <div class="card-head"><h2>By STIG</h2><span class="sub">most open, weighted, first</span></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>STIG</th><th class="num">Checklists</th><th>Weighted compliance</th><th>Results</th><th>Open <span class="faint">I / II / III</span></th><th class="num">Not reviewed</th><th>Newest release</th></tr></thead>
+    <tbody>{% for b in benchmarks %}<tr>
+      <td class="title"><a class="primary" href="{% url 'stig_findings' %}?benchmark={{ b.benchmark.pk }}&amp;status=unresolved">{{ b.benchmark.short_title }}</a><span class="sub">{% if not b.benchmark.is_disa %}<span class="badge tone-accent">{{ b.benchmark.origin_label }}</span> {% endif %}<a href="{% url 'stig_benchmark' b.benchmark.pk %}">rules and CCI mapping</a>{% if b.unmapped %} · {{ b.unmapped }} check{{ b.unmapped|pluralize }} cite no CCI{% endif %}{% if b.accepted %} · {% if b.documented %}{% if b.documented < b.accepted %}{{ b.accepted }} accepted or on POA&amp;M ({{ b.documented }} on POA&amp;M){% else %}{{ b.documented }} on POA&amp;M{% endif %}{% else %}{{ b.accepted }} risk accepted{% endif %}{% endif %}</span></td>
+      <td class="num"><a href="{% url 'stig_checklists' %}?benchmark={{ b.benchmark.pk }}">{{ b.checklists }}</a></td>
+      <td class="meter-cell"><span class="num-line">{{ b.weighted_pct|pct }}</span>{% meter b.weighted_pct label="Weighted compliance" %}</td>
+      <td class="meter-cell">{% segbar b.segments %}</td>
+      <td class="nowrap">{% if b.o1 %}<span class="badge cat1">{{ b.o1 }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ b.o2 }} <span class="faint">/</span> {{ b.o3 }}</td>
+      <td class="num">{{ b.nr|zero_dash }}</td>
+      <td class="nowrap">{{ b.benchmark.latest_label|default:"–" }}{% if b.outdated %}<span class="sub">{{ b.outdated }} checklist{{ b.outdated|pluralize }} older</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card"><div class="card-head"><h2>Open findings by STIG</h2><span class="sub">by category</span><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% if spec.benchmarks %}{% echart spec.benchmarks 320 "Open STIG findings by STIG and category" %}{% endif %}</div>
+  <div class="card"><div class="card-head"><h2>Finding age{% info "How long the open findings have been open, by category." %}</h2><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% if spec.ages %}{% echart spec.ages 320 "Open STIG findings by age and category" %}{% else %}<div class="empty compact"><p>No open findings.</p></div>{% endif %}</div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card flush">
+    <div class="card-head"><h2>Top rules{% info "The open rules that weigh most: fixing one closes it on every asset." %}</h2></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Rule</th><th>CAT</th><th>Requirement</th><th class="num">Assets</th></tr></thead>
+      <tbody>{% for r in top_rules %}<tr><td class="nowrap"><a class="primary mono" href="{% url 'stig_rule' r.rule_id %}">{{ r.ref }}</a></td><td>{% cat_badge r.cat %}</td>
+        <td class="title">{{ r.title|truncatechars:100 }}<span class="sub">{{ r.context }}</span></td><td class="num">{{ r.assets }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="muted">No open findings.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Top assets{% info "The assets with the most open findings." %}</h2><span class="sub">CAT I / II / III</span></div>
+    {% if weakest %}{% hbars weakest "40%" %}
+    <div class="legend"><span class="key s-critical"><span class="swatch"></span>CAT I</span><span class="key s-serious"><span class="swatch"></span>CAT II</span><span class="key s-warning"><span class="swatch"></span>CAT III</span></div>
+    {% else %}<div class="empty compact"><p>No open findings on any asset.</p></div>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

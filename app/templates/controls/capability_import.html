@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Add a capability from a STIG{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'capabilities' %}">Capabilities</a> /</div>
+  <h1>Add from a STIG</h1>
+  <p class="lede">{% if library %}From the STIG library: {% for b in library %}<a href="{% url 'stig_benchmark' b.pk %}">{{ b.short_title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}Upload a STIG or SRG: the <code>.zip</code> as published, or its <code>-xccdf.xml</code>.{% endif %}</p>
+</div></div>
+<div class="card" style="max-width: 860px">
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <div class="form-grid">
+      {% if library %}{% for b in library %}<input type="hidden" name="benchmark" value="{{ b.pk }}">{% endfor %}
+      {% else %}<div class="field wide"><label for="i-file">STIG file *</label><input type="file" id="i-file" name="file" accept=".zip,.xml" required></div>{% endif %}
+      <div class="field"><label for="i-name">Name</label><input type="text" id="i-name" name="name" value="{{ values.name }}" maxlength="160" placeholder="taken from the STIG's title"></div>
+      <div class="field"><label for="i-vendor">Vendor</label><input type="text" id="i-vendor" name="vendor" value="{{ values.vendor }}" maxlength="120"></div>
+      <div class="field"><label for="i-category">Category</label><input type="text" id="i-category" name="category" value="{{ values.category }}" maxlength="80" list="i-categories">
+        <datalist id="i-categories">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist></div>
+      <div class="field"><label for="i-function">Technology</label><select id="i-function" name="function">
+        <option value="">Other (evidence only)</option>
+        {% for key, label in functions %}<option value="{{ key }}"{% if values.function == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <span class="help">Decides which of its controls it enforces for the whole boundary (a firewall: boundary protection and information flow) and which only for itself (its own audit records and accounts).</span></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" data-busy="Reading…">{% icon "file-up" %}Add</button><a class="btn btn-ghost" href="{% url 'capabilities' %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

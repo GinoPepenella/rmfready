@@ -1,0 +1,6 @@
+{% load viz %}<form class="dir-window no-print" method="post" action="{% url 'directory_window' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <span class="dir-window-label">{% icon "clock" %}Inactive{% info "An enabled account with no logon in this many days counts as inactive. Your choice, kept for you." %}</span>
+  <span class="rl-shows" role="group" aria-label="Inactive after">{% for n in choices %}<button name="chip" value="{{ n }}" class="rl-show{% if days == n %} on{% endif %}"{% if days == n %} aria-pressed="true"{% endif %}>{{ n }} days</button>{% endfor %}</span>
+  <label class="dir-days"><span class="sr-only">Days</span><input type="number" name="days" min="1" max="3650" value="{{ days }}" aria-label="Days without a logon"></label>
+  <button class="btn btn-sm" formnovalidate>Set</button>
+</form>

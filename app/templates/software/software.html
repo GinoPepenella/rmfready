@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load viz humanize charts %}
+{% block title %}Software baseline · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Software baseline</h1>
+</div>
+  <div class="actions no-print">{% if facts.titles %}<a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>{% endif %}
+    <a class="btn" href="{% url 'collect_sources' %}">{% icon "package" %}Package sources</a></div>
+</div>
+
+{% if can_edit %}
+<div class="card upload-card">
+  <form method="post" enctype="multipart/form-data" class="upload-inline">{% csrf_token %}
+    <div><label for="sw-file">{% icon "file-spreadsheet" %} Upload a baseline report</label>
+      <span class="help">The workbook the tool writes (<code>…_Software_Baseline_…xlsx</code>) or its CSV files (<code>emass_software_baseline.csv</code>, <code>software_host_detail.csv</code>, <code>software_changes.csv</code>, <code>unapproved_software.csv</code>). A Linux and a Windows report of the same program are kept side by side; a newer report of the same kind replaces the older one.</span></div>
+    <input id="sw-file" type="file" name="files" accept=".xlsx,.xlsm,.csv" multiple required>
+    <button class="btn btn-primary" data-busy="Importing…">{% icon "upload" %}Upload</button>
+  </form>
+</div>
+{% endif %}
+
+{% if not facts.reports %}
+<div class="card section"><div class="empty">{% icon "package" %}<h3>No software baseline yet</h3><p>Read it from the hosts themselves (<a href="{% url 'collect' %}">Scans</a>), or run the baseline tool for this ATO's hosts and upload the workbook from its <code>reports/</code> folder.</p></div></div>
+{% else %}
+<div class="kpi-row section">
+  <div class="tile"><span class="tile-label">Titles</span><span class="tile-value">{{ facts.titles|intcomma }}</span><span class="tile-sub">{{ facts.vendors }} vendor{{ facts.vendors|pluralize }} · {{ facts.os }} operating system{{ facts.os|pluralize }}</span></div>
+  <div class="tile"><span class="tile-label">Hosts inventoried</span><span class="tile-value">{{ facts.hosts|intcomma }}</span><span class="tile-sub">{{ facts.reports }} report{{ facts.reports|pluralize }}{% if facts.age_days is not None %} · newest {{ facts.age_days }} day{{ facts.age_days|pluralize }} old{% endif %}</span></div>
+  <a class="tile {% if facts.unapproved %}alert{% else %}ok{% endif %}" href="?tab=flags&amp;show=unapproved"><span class="tile-label">Unapproved{% info "Installed packages the report flags as unapproved. Whitelisted ones are not counted." %}</span><span class="tile-value">{{ facts.unapproved|intcomma }}</span><span class="tile-sub">packages</span></a>
+  <a class="tile {% if facts.unsigned %}warn{% else %}ok{% endif %}" href="?tab=flags&amp;show=unsigned"><span class="tile-label">Unsigned{% info "Installed packages not signed by the repositories." %}</span><span class="tile-value">{{ facts.unsigned|intcomma }}</span><span class="tile-sub">packages</span></a>
+  <a class="tile" href="?tab=titles&amp;show=listed#tables"><span class="tile-label">Whitelisted</span><span class="tile-value">{{ facts.whitelisted|intcomma }}</span><span class="tile-sub">title{{ facts.whitelisted|pluralize }}{% if facts.flags_excused %} · {{ facts.flags_excused|intcomma }} flagged package{{ facts.flags_excused|pluralize }} excused{% endif %}</span></a>
+  <a class="tile {% if facts.drift %}warn{% endif %}" href="?tab=titles&amp;show=drift"><span class="tile-label">Version drift{% info "Titles installed at different versions across the hosts." %}</span><span class="tile-value">{{ facts.drift|intcomma }}</span><span class="tile-sub">titles</span></a>
+  <a class="tile" href="?tab=changes"><span class="tile-label">Changes{% info "Software added, updated or removed since the last scan." %}</span><span class="tile-value">{{ facts.changes|intcomma }}</span><span class="tile-sub">since the last scan</span></a>
+</div>
+
+<div class="grid cols-3 section">
+  <div class="card"><div class="card-head"><h2>Titles by vendor</h2><span class="sub">top ten</span><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% if spec.vendors %}{% echart spec.vendors 280 "Software titles by vendor" %}{% endif %}</div>
+  <div class="card"><div class="card-head"><h2>Operating systems</h2><span class="sub">hosts</span><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% if spec.os %}{% echart spec.os 280 "Hosts by operating system" %}{% else %}<div class="empty compact"><p>The reports on file do not list operating systems.</p></div>{% endif %}</div>
+  <div class="card"><div class="card-head"><h2>Changes{% info "Software added, updated or removed since the last scan." %}</h2><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% if spec.changes %}{% echart spec.changes 280 "Software changes since the last scan by kind" %}{% else %}<div class="empty compact"><p>No changes reported (a first scan has nothing to compare with).</p></div>{% endif %}</div>
+</div>
+
+<div class="card flush section">
+  <div class="card-head"><h2>Reports</h2></div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Report</th><th>Platform</th><th>Built</th><th class="num">Hosts</th><th class="num">Titles</th><th>File</th></tr></thead>
+    <tbody>{% for r in reports %}<tr>
+      <td><a class="primary" href="?report={{ r.pk }}">{{ r.title|default:r.program|default:"Software baseline" }}</a></td><td>{{ r.get_platform_display }}</td>
+      <td class="nowrap">{{ r.report_date|date:"j M Y H:i" }}<span class="sub">uploaded {{ r.imported_at|days_ago }}</span></td>
+      <td class="num">{{ r.hosts|default:"–" }}</td><td class="num">{{ r.n_titles|intcomma }}</td><td class="small muted">{{ r.source_filename|truncatechars:60 }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<form method="post" class="card flush section" id="tables">{% csrf_token %}<input type="hidden" name="action" value="whitelist"><input type="hidden" name="next" value="{{ request.get_full_path }}#tables">
+  <div class="card-head">
+    <div class="seg-control">{% for key, label in tabs %}<a href="{% qs tab=key show=None page=None q=None %}#tables"{% if tab == key %} class="on"{% endif %}>{{ label }}</a>{% endfor %}</div>
+    <span class="sub">{{ page.paginator.count|intcomma }} row{{ page.paginator.count|pluralize }}{% if report %} · one report (<a href="{% qs report=None page=None %}#tables">all</a>){% endif %}</span>
+  </div>
+  <div class="filters no-print" style="padding: 0 18px">
+    <input type="hidden" name="tab" value="{{ tab }}" form="sw-filter">{% if report %}<input type="hidden" name="report" value="{{ report }}" form="sw-filter">{% endif %}{% if sort %}<input type="hidden" name="sort" value="{{ sort }}" form="sw-filter">{% endif %}
+    {% if tab == "titles" %}
+    <select name="show" form="sw-filter" data-autosubmit aria-label="Show"><option value="">All titles</option><option value="drift"{% if show == "drift" %} selected{% endif %}>Version drift</option><option value="os"{% if show == "os" %} selected{% endif %}>Operating systems</option>
+      <option value="unknown"{% if show == "unknown" %} selected{% endif %}>Unknown vendor</option><option value="single"{% if show == "single" %} selected{% endif %}>On one host only</option><option value="common"{% if show == "common" %} selected{% endif %}>On every host</option>
+      <option value="listed"{% if show == "listed" %} selected{% endif %}>Whitelisted</option><option value="unlisted"{% if show == "unlisted" %} selected{% endif %}>Not whitelisted</option></select>
+    {% elif tab == "flags" %}
+    <select name="show" form="sw-filter" data-autosubmit aria-label="Show"><option value="">All flagged</option><option value="unapproved"{% if show == "unapproved" %} selected{% endif %}>Unapproved</option><option value="unsigned"{% if show == "unsigned" %} selected{% endif %}>Unsigned</option>
+      <option value="unlisted"{% if show == "unlisted" %} selected{% endif %}>Not whitelisted</option><option value="listed"{% if show == "listed" %} selected{% endif %}>Whitelisted</option></select>
+    {% else %}
+    <select name="show" form="sw-filter" data-autosubmit aria-label="Show"><option value="">All changes</option><option value="added"{% if show == "added" %} selected{% endif %}>Added</option><option value="updated"{% if show == "updated" %} selected{% endif %}>Updated</option>
+      <option value="removed"{% if show == "removed" %} selected{% endif %}>Removed</option><option value="new_host"{% if show == "new_host" %} selected{% endif %}>New host</option><option value="host_missing"{% if show == "host_missing" %} selected{% endif %}>Host not in this scan</option></select>
+    {% endif %}
+    <div class="grow"><input type="search" name="q" form="sw-filter" value="{{ q }}" placeholder="Name, vendor, version or host…" aria-label="Search software"></div>
+    <button class="btn" form="sw-filter">{% icon "search" %}Search</button>
+  </div>
+  {% include "partials/pager.html" with at="top" anchor="tables" %}
+  <div class="table-wrap">
+  {% if tab == "titles" %}
+  <table class="table pick-table">
+    <thead><tr><th class="pick">{% if can_edit %}<input type="checkbox" data-action="select-all" data-name="listed" aria-label="Select or clear every title shown" title="Select or clear every title shown">{% endif %} Whitelist</th><th><a href="{% qs sort=None page=None %}#tables" title="Sort by name">Software</a> <span class="faint">/ <a href="{% qs sort='vendor' page=None %}#tables" title="Sort by vendor">vendor</a></span></th><th>Version(s)</th><th>Type</th>
+      <th class="num"><a href="{% qs sort='hosts' page=None %}#tables" title="Most widely installed first">Hosts</a></th><th>OS version(s)</th><th>In service</th></tr></thead>
+    <tbody>{% for t in page %}<tr{% if t.whitelisted %} class="picked"{% endif %}>
+      <td class="pick">{% if t.wl_first %}<input type="hidden" name="shown" value="{{ t.name }}"><input type="checkbox" name="listed" value="{{ t.name }}" id="sw-{{ t.pk }}" aria-label="Whitelist {{ t.name }}"{% if t.whitelisted %} checked{% endif %}{% if not can_edit %} disabled{% endif %}>{% endif %}</td>
+      <td class="title"><label class="primary" for="sw-{{ t.pk }}">{{ t.name }}</label>{% if t.whitelisted %} <span class="badge has-icon tone-good">{% icon "check" %}Whitelisted</span>{% endif %}{% for kind in t.flag_kinds %} {% if t.whitelisted %}<span class="badge tone-muted" title="Flagged by the report; not counted, because the title is whitelisted">{% if kind == "unapproved" %}unapproved{% else %}not signed{% endif %}: excused</span>{% elif kind == "unapproved" %}<a class="badge tone-critical" href="?tab=flags&amp;show=unapproved&amp;q={{ t.name|urlencode }}#tables">Unapproved</a>{% else %}<a class="badge tone-warning" href="?tab=flags&amp;show=unsigned&amp;q={{ t.name|urlencode }}#tables">Not signed</a>{% endif %}{% endfor %}
+        <span class="sub">{{ t.vendor|default:"Unknown vendor" }}{% if t.purpose %} · {{ t.purpose|truncatechars:90 }}{% endif %}{% if t.approval_status %} · {{ t.approval_status }}{% endif %}</span></td>
+      <td>{{ t.versions|truncatechars:60 }}{% if t.version_drift %} <span class="badge tone-warning" title="The hosts that have it are not all on the same version">drift</span>{% endif %}</td>
+      <td class="nowrap">{{ t.software_type }}</td>
+      <td class="num nowrap">{% if t.host_count is None %}<span class="zero">–</span>{% else %}{{ t.host_count }}{% if t.on_all_hosts %}<span class="sub">every host</span>{% elif t.host_share is not None %}<span class="sub">{% widthratio t.host_share 1 100 %}%</span>{% endif %}{% endif %}</td>
+      <td class="small">{{ t.os_versions|truncatechars:60 }}</td>
+      <td class="nowrap">{{ t.in_service|date:"j M Y"|default:"–" }}</td>
+    </tr>{% empty %}<tr><td colspan="7"><div class="empty">{% icon "package" %}<h3>No title matches</h3></div></td></tr>{% endfor %}</tbody>
+  </table>
+  {% elif tab == "flags" %}
+  <table class="table pick-table">
+    <thead><tr><th class="pick">Whitelist</th><th>Package</th><th>Version</th><th>Host</th><th>Flag</th><th>Signature</th><th>Detail</th></tr></thead>
+    <tbody>{% for f in page %}<tr{% if f.whitelisted %} class="picked"{% endif %}>
+      <td class="pick">{% if f.wl_first %}<input type="hidden" name="shown" value="{{ f.name }}"><input type="checkbox" name="listed" value="{{ f.name }}" id="swf-{{ f.pk }}" aria-label="Whitelist {{ f.name }}"{% if f.whitelisted %} checked{% endif %}{% if not can_edit %} disabled{% endif %}>{% endif %}</td>
+      <td class="title"><label class="primary" for="swf-{{ f.pk }}">{{ f.name }}</label>{% if f.whitelisted %} <span class="badge has-icon tone-good">{% icon "check" %}Whitelisted</span>{% endif %}<span class="sub">{{ f.vendor }}</span></td><td class="nowrap">{{ f.version }} <span class="faint">{{ f.arch }}</span></td>
+      <td class="nowrap">{{ f.host }}{% if f.ip and f.ip != f.host %}<span class="sub">{{ f.ip }}</span>{% endif %}</td>
+      <td class="nowrap">{% if f.whitelisted %}<span class="badge tone-muted" title="Not counted: the title is whitelisted">{% if f.kind == "unapproved" %}Unapproved{% else %}Not signed{% endif %}: excused</span>{% elif f.kind == "unapproved" %}<span class="badge tone-critical">Unapproved</span>{% else %}<span class="badge tone-warning">Not signed by the repositories</span>{% endif %}</td>
+      <td>{{ f.signature }}</td><td class="small muted">{{ f.detail|truncatechars:120 }}</td>
+    </tr>{% empty %}<tr><td colspan="7"><div class="empty">{% icon "shield-check" %}<h3>Nothing flagged</h3><p>The reports on file list no unapproved or unsigned software{% if q or show %} matching the filter{% endif %}.</p></div></td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}
+  <table class="table">
+    <thead><tr><th>Change</th><th>Software</th><th>Version</th><th>Previous version</th><th>Hosts</th><th>Operating system</th></tr></thead>
+    <tbody>{% for c in page %}<tr>
+      <td class="nowrap"><span class="badge tone-{% if c.change == "removed" or c.change == "host_missing" %}muted{% elif c.change == "updated" %}accent{% else %}warning{% endif %}">{{ c.get_change_display }}</span></td>
+      <td class="title"><span class="primary">{{ c.name|default:"–" }}</span><span class="sub">{{ c.vendor }}</span></td><td>{{ c.version }}</td><td>{{ c.previous_version|default:"–" }}</td>
+      <td>{{ c.hosts }}</td><td class="small">{{ c.os_name }}</td>
+    </tr>{% empty %}<tr><td colspan="6"><div class="empty">{% icon "package" %}<h3>No change matches</h3></div></td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  </div>
+  {% if can_edit and tab != "changes" and page.object_list %}<div class="pick-actions no-print"><button class="btn btn-primary">{% icon "check" %}Save</button>
+    <span class="help">Only the titles shown on this page are changed. A whitelisted title is not counted as unapproved or unsigned, in this report and in every later one.</span></div>{% endif %}
+  {% include "partials/pager.html" with anchor="tables" %}
+</form>
+<form method="get" action="#tables" id="sw-filter"></form>
+{% if waiting %}
+<form method="post" class="card section">{% csrf_token %}<input type="hidden" name="action" value="whitelist"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="card-head"><h2>Not reported{% info "Whitelisted titles the reports on file do not list." %}</h2><span class="sub">{{ waiting|length }} title{{ waiting|length|pluralize }}</span></div>
+  <div class="tag-cloud">{% for e in waiting %}<label class="tag"><input type="hidden" name="shown" value="{{ e.name }}"><input type="checkbox" name="listed" value="{{ e.name }}" checked{% if not can_edit %} disabled{% endif %}> {{ e.name }}</label> {% endfor %}</div>
+  {% if can_edit %}<div class="form-actions"><button class="btn">Save</button><span class="faint small">They apply again as soon as a report lists the title. Clear a box to take the title off the whitelist.</span></div>{% endif %}
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

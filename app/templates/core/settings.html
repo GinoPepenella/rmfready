@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Application Settings</h1></div>
+</div>
+
+<form method="post" action="{% url 'scan_settings' %}" class="card" id="scanning">{% csrf_token %}
+  <div class="card-head"><h2>Scanning</h2></div>
+  <div class="setting-rows">
+    <label class="setting"><input type="checkbox" name="accept_banner"{% if scanning.accept_banner %} checked{% endif %}>
+      <span><strong>Accept SSH banners and prompts automatically</strong><span class="help">Log in past consent banners, and trust a new host's key on first contact.</span></span></label>
+    <div class="setting"><span></span>
+      <span><label for="scan-timeout"><strong>Network timeout</strong></label><span class="inline-input"><input type="number" id="scan-timeout" name="timeout" min="3" max="300" value="{{ scanning.timeout }}"> seconds</span>
+        <span class="help">How long a host has to answer. A scan can set its own.</span></span></div>
+    <label class="setting"><input type="checkbox" name="lockout"{% if scanning.lockout %} checked{% endif %}>
+      <span><strong>Lockout protection</strong><span class="inline-input">stop using a credential after <input type="number" name="stop_after" min="1" max="50" value="{{ scanning.stop_after }}" aria-label="Refused logins in a row"> refused logins in a row</span>
+        <span class="help">Stops before the hosts or the directory lock the account.</span></span></label>
+    <label class="setting"><input type="checkbox" name="reset_host"{% if scanning.reset_host %} checked{% endif %}>
+      <span><strong>Reset host</strong><span class="inline-input"><input type="text" name="reset_hosts" value="{{ scanning.reset_hosts }}" placeholder="10.1.2.30 or dc01.example.mil" spellcheck="false" aria-label="Reset host"></span>
+        <span class="help">Prove each password on this host before any other is tried.</span></span></label>
+  </div>
+  <div class="form-actions"><button class="btn btn-primary">{% icon "check" %}Save</button></div>
+</form>
+
+<div class="kpi-row section">
+  <div class="tile {% if runner.alive or not runner.queued %}ok{% else %}warn{% endif %}"><span class="tile-label">Import worker</span>
+    <span class="tile-value" style="font-size: 1.35rem">{% if runner.alive %}Running{% elif runner.queued %}Starting{% else %}Idle{% endif %}</span>
+    <span class="tile-sub">{% if runner.running %}working on: {{ runner.running.label|truncatechars:40 }}{% elif runner.queued %}{{ runner.queued }} waiting{% elif runner.alive %}no work waiting{% else %}starts with the next upload{% endif %}</span></div>
+  <div class="tile"><span class="tile-label">Database</span><span class="tile-value" style="font-size: 1.35rem">{% if db_vendor == "postgresql" %}PostgreSQL{% elif db_vendor == "sqlite" %}SQLite{% else %}{{ db_vendor }}{% endif %}</span><span class="tile-sub">{{ stats.stig_findings|intcomma }} STIG results · {{ stats.vulns|intcomma }} scan findings</span></div>
+  <div class="tile {% if storage.pct > 85 %}warn{% endif %}"><span class="tile-label">Data volume</span><span class="tile-value">{{ storage.pct|default:"–" }}<span class="unit">% used</span></span><span class="tile-sub">{{ storage.free|filesize }} free · <a href="{% url 'settings_retention' %}">what uses it</a></span></div>
+  <div class="tile"><span class="tile-label">Inventory</span><span class="tile-value">{{ stats.assets|intcomma }}</span><span class="tile-sub">assets in {{ stats.systems }} ATO{{ stats.systems|pluralize }}</span></div>
+  <div class="tile"><span class="tile-label">Version</span><span class="tile-value" style="font-size: 1.35rem">{{ APP_VERSION }}</span><span class="tile-sub">{{ stats.jobs|intcomma }} jobs · {{ stats.audit|intcomma }} audit events</span></div>
+</div>
+
+
+<div class="card section">
+  <div class="card-head"><h2>Accounts</h2><span class="sub">{{ accounts.active }} active of {{ accounts.total }}</span>
+    <div class="tools"><a class="btn btn-sm" href="{% url 'users' %}">{% icon "users" %}User Management</a><a class="btn btn-sm" href="{% url 'roles' %}">{% icon "id-card" %}Role Management</a></div></div>
+  <p class="muted">Who can sign in, and what each role may do, have pages of their own.</p>
+</div>
+
+
+<form method="post" action="{% url 'deployment_policy' %}" class="card section" id="deployment">{% csrf_token %}
+  <div class="card-head"><h2>Deployment policy</h2></div>
+  <div class="setting-rows">
+    <label class="setting"><input type="checkbox" name="partial_approval"{% if deployment_policy.partial_approval %} checked{% endif %}>
+      <span><strong>Partial approval</strong><span class="help">Approve the ready systems of a deployment before the rest.</span></span></label>
+    <label class="setting"><input type="checkbox" name="two_person"{% if deployment_policy.two_person %} checked{% endif %}>
+      <span><strong>Two people</strong><span class="help">Whoever asks for N/A, an exception or a review does not decide it.</span></span></label>
+    <label class="setting"><input type="checkbox" name="block_high"{% if deployment_policy.block_high %} checked{% endif %}>
+      <span><strong>High findings block</strong><span class="help">An open high vulnerability without an exception blocks a system, as a critical one does.</span></span></label>
+  </div>
+  <div class="form-actions"><button class="btn btn-primary">Save</button>
+    <span class="muted small">Saving works every open deployment out again under the new policy. A deployment that was approved stays approved.</span></div>
+</form>
+
+<form method="post" action="{% url 'settings_inspection' %}" class="card section" id="inspection">{% csrf_token %}
+  <div class="card-head"><h2>Inspection checklist</h2></div>
+  <div class="setting-rows">
+    {% for s in inspection %}<label class="setting"><input type="checkbox" name="{{ s.key }}"{% if s.on %} checked{% endif %}>
+      <span><strong>{{ s.label }}</strong><span class="help">{{ s.about }}</span></span></label>
+    {% endfor %}
+  </div>
+  <div class="form-actions"><button class="btn btn-primary">{% icon "check" %}Save</button><span class="muted small">Neither moves a score.</span></div>
+</form>
+
+<form method="post" action="{% url 'banner_settings' %}" class="card section" id="banners" data-banner-form>{% csrf_token %}
+  <div class="card-head"><h2>Banners{% info "The consent notice on the sign-in page, and the classification marking on every page." %}</h2>
+    <div class="tools">{% if banners.saved %}<span class="badge tone-accent">Set here{% if banners.by %} by {{ banners.by }}{% endif %}{% if banners.at %} on {{ banners.at|slice:":10" }}{% endif %}</span>{% else %}<span class="badge tone-muted">From the server's configuration file</span>{% endif %}</div></div>
+  
+  <div class="grid cols-2" style="margin: 0">
+    <div class="field">
+      <label for="banner-consent">Consent banner</label>
+      <textarea id="banner-consent" name="consent" rows="12" maxlength="8000" placeholder="Shown on the sign-in page, above the user name. Empty: no banner.">{{ banners.consent }}</textarea>
+      <span class="help">Shown to everyone before they sign in; the button then reads <em>Accept and sign in</em>. {% if banners.is_dod %}This is the standard DoD Notice and Consent Banner.{% else %}For a DoD system, use the standard notice: the button below puts it in place.{% endif %}</span>
+    </div>
+    <div>
+      <div class="field">
+        <label for="banner-class">Classification banner</label>
+        <select id="banner-class" name="classification">
+          <option value=""{% if not banners.classification %} selected{% endif %}>None</option>
+          {% for name, bg, fg in markings %}<option value="{{ name }}" data-bg="{{ bg }}"{% if banners.classification == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          <option value="~other"{% if banners.classification and banners.classification not in marking_names %} selected{% endif %}>Other marking (type it below)</option>
+        </select>
+        <span class="help">Shown in a coloured band at the top and bottom of every page and every printout.</span>
+      </div>
+      <div class="field" style="margin-top: 12px">
+        <label for="banner-other">Other marking</label>
+        <input type="text" id="banner-other" name="classification_other" maxlength="120" value="{% if banners.classification and banners.classification not in marking_names %}{{ banners.classification }}{% endif %}" placeholder="e.g. CUI//SP-CTI, SECRET//NOFORN">
+        <span class="help">Used when <em>Other marking</em> is chosen above. A marking that begins with a standard level takes that level's colour.</span>
+      </div>
+      <div class="field" style="margin-top: 12px">
+        <label for="banner-color">Banner colour</label>
+        <input type="text" id="banner-color" name="color" maxlength="30" value="{{ banners.color_name }}" placeholder="standard colour for the level" list="banner-colors" autocomplete="off" spellcheck="false" style="max-width: 260px">
+        <datalist id="banner-colors">{% for name, code in banner_colors %}<option value="{{ name }}" data-bg="{{ code }}"></option>{% endfor %}</datalist>
+        <span class="help">Type a name (<code>red</code>, <code>green</code>, <code>blue</code>) or a code (<code>#c8102e</code>). Leave it empty for the standard colour: green UNCLASSIFIED, purple CUI, blue CONFIDENTIAL, red SECRET, orange TOP SECRET.</span>
+      </div>
+      <p class="small muted banner-preview" data-banner-preview hidden><span data-banner-said>Preview</span><span class="banner-sample"></span></p>
+      {% if classification %}<p class="small muted" style="margin-top: 12px">In force now: <span class="banner-sample" style="background: {{ classification.bg }}; color: {{ classification.fg }}">{{ classification.text }}</span></p>{% else %}<p class="small muted" style="margin-top: 12px">In force now: no banner.</p>{% endif %}
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary" name="action" value="save">{% icon "check" %}Save</button>
+    <button class="btn" name="action" value="dod" data-confirm="Replace the consent banner with the standard DoD Notice and Consent Banner?">{% icon "landmark" %}Use DoD banner</button>
+    <span class="spacer" style="flex: 1"></span>
+    {% if banners.saved %}<button class="btn btn-ghost" name="action" value="reset" formnovalidate data-confirm="Take the banners from the server's configuration file again?">Reset to default</button>{% endif %}
+  </div>
+  <details class="fold" style="margin-top: 10px"><summary>DoD consent banner</summary><div class="prose small note">{{ dod_notice }}</div></details>
+</form>
+
+<div class="grid cols-2 section">
+  
+  <div class="card" id="directory">
+    <div class="card-head"><h2>Directory sign-in{% info "Sign-in with directory accounts: LDAP or Active Directory." %}</h2><div class="tools">{% if ldap.enabled %}<span class="badge tone-good">Enabled</span>{% else %}<span class="badge tone-muted">Disabled</span>{% endif %}</div></div>
+    {% if ldap.enabled %}
+      <dl class="kv">
+        <dt>Servers</dt><dd class="mono">{{ ldap.uris|join:", " }}</dd>
+        <dt>Encryption</dt><dd>{% if ldap.encrypted %}<span class="badge has-icon tone-good">{% icon "lock" %}LDAPS / StartTLS</span>{% else %}<span class="badge has-icon tone-critical">{% icon "triangle-alert" %}Unencrypted</span>{% endif %}</dd>
+        <dt>Mode</dt><dd>{% if ldap.bind_dn %}Service account <span class="mono small">{{ ldap.bind_dn }}</span>{% else %}Direct bind <span class="mono small">{{ ldap.user_bind_template }}</span>{% endif %}</dd>
+        <dt>User search</dt><dd class="mono small">{{ ldap.user_base }}<br>{{ ldap.user_filter }}</dd>
+        {% for role, label, groups in ldap.role_groups %}<dt>{{ label }}</dt><dd>{{ groups|join:"; "|default:"–" }}</dd>
+        {% endfor %}<dt>Everyone else</dt><dd>{% if ldap.default_role %}{{ ldap.default_role|title }}{% else %}Denied{% endif %}</dd>
+      </dl>
+      {% for problem in ldap_problems %}<div class="notice tone-critical" style="margin-top: 10px">{% icon "octagon-alert" %}<div><p>{{ problem }}</p></div></div>{% endfor %}
+      <hr>
+      <form method="post" action="{% url 'ldap_test' %}" class="split" autocomplete="off">{% csrf_token %}
+        <input type="text" name="username" placeholder="Directory user to test (optional)" aria-label="Test user name">
+        <input type="password" name="password" placeholder="Password (optional)" aria-label="Test password" autocomplete="new-password">
+        <button class="btn">{% icon "activity" %}Test connection</button>
+      </form>
+      {% if ldap_steps %}<ul class="steps" style="margin-top: 12px">{% for s in ldap_steps %}<li><span><strong>{{ s.step }}</strong>: {% if s.ok is True %}<span class="badge tone-good">ok</span>{% elif s.ok is False %}<span class="badge tone-critical">failed</span>{% else %}<span class="badge tone-muted">skipped</span>{% endif %} <span class="muted">{{ s.detail }}</span></span></li>{% endfor %}</ul>{% endif %}
+    {% else %}
+      <p class="muted">Sign-in uses local accounts only. To let people sign in with their network account, run <code>./deploy.sh --ad-domain your.domain</code> on the server.</p>
+    {% endif %}
+  </div>
+  
+  <div class="card">
+    <div class="card-head"><h2>Policy and reference data</h2></div>
+    <dl class="kv">
+      <dt>Session</dt><dd>idle {{ policy.idle }} min · at most {{ policy.absolute }} h</dd>
+      <dt>Lockout</dt><dd>{{ policy.failures }} failures, then {{ policy.lockout }} min</dd>
+      <dt>Passwords</dt><dd>at least {{ policy.min_length }} characters</dd>
+      <dt>Transport</dt><dd>{{ policy.tls }}</dd>
+      <dt>Largest upload</dt><dd>{{ policy.max_upload|intcomma }} MB per file</dd>
+      <dt>Undo history</dt><dd>{{ policy.undo_keep }} changes, up to {{ policy.undo_max|intcomma }} MB · <a href="{% url 'settings_retention' %}">storage and retention</a></dd>
+      <dt>Time zone</dt><dd>{{ policy.time_zone }}</dd>
+      <dt>Control catalogs</dt><dd>NIST SP 800-53 Rev 4{% if refdata.controls_versions %} ({{ refdata.controls_versions|get:"4" }}){% endif %} and Rev 5{% if refdata.controls_versions %} ({{ refdata.controls_versions|get:"5" }}){% endif %}</dd>
+      <dt>CCI list</dt><dd>DISA, {{ refdata.cci_version|default:"not loaded" }}</dd>
+      <dt>Capability catalog</dt><dd>{{ stats.capabilities }} entries ({{ stats.custom_capabilities }} added locally), built {{ refdata.capabilities_built|default:"–" }} · applied {{ stats.applied }} time{{ stats.applied|pluralize }}</dd>
+      <dt>CCI check</dt><dd>{% if cci_check %}{% if cci_check.ok %}<span class="badge has-icon tone-good">{% icon "circle-check" %}matches the bundled DISA list</span>{% else %}<span class="badge has-icon tone-critical">{% icon "octagon-alert" %}{{ cci_check.problems|length }} difference{{ cci_check.problems|length|pluralize }}</span>{% endif %} <span class="faint">{{ cci_check.ccis|intcomma }} CCIs, {{ cci_check.native|intcomma }} references to controls{% endif %}</span></dd>
+    </dl>
+  </div>
+</div>
+
+</div>
+{% endblock %}

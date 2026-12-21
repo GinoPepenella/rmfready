@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}About this installation{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>About this installation</h1>
+</div>
+</div>
+
+<div class="console-grid">
+  <a class="console-card" href="{% url 'scoring' %}">
+    <span class="console-icon">{% icon "scale" %}</span>
+    <h2>How the score is worked out</h2>
+    <p>The weights, the deadlines, the conditions and the rating scale, each with its reason.</p>
+    <span class="console-state"><span class="badge tone-muted">Fixed: the same for every program</span></span>
+  </a>
+  <a class="console-card" href="{% url 'capabilities' %}">
+    <span class="console-icon">{% icon "network" %}</span>
+    <h2>Capabilities</h2>
+    <p>The firewall, the directory, the SIEM and the other mechanisms around the hosts, and the controls each answers.</p>
+    <span class="console-state"><span class="badge tone-muted">{{ applied|intcomma }} applied · {{ catalog|intcomma }} in the catalog</span></span>
+  </a>
+  <a class="console-card" href="{% url 'conmon_setup' %}">
+    <span class="console-icon">{% icon "plug" %}</span>
+    <h2>Splunk connection</h2>
+    <p>The connection to Qmulos (Q-Compliance, Q-Audit on Splunk), what is read from it, and how often.</p>
+    <span class="console-state">{% if not connections and not feeds %}<span class="badge tone-muted">Not set up</span>{% elif connections_failing or feeds_failing %}<span class="badge tone-critical">{{ connections_failing|add:feeds_failing }} not answering</span>{% else %}<span class="badge tone-good">{{ connections }} connection{{ connections|pluralize }} · {{ feeds }} feed{{ feeds|pluralize }}</span>{% endif %}</span>
+  </a>
+  <a class="console-card" href="{% url 'sources' %}">
+    <span class="console-icon">{% icon "eye" %}</span>
+    <h2>Watched folders</h2>
+    <p>The folders and shares that are imported from again by themselves when something new arrives.</p>
+    <span class="console-state"><span class="badge tone-muted">{{ sources }} watched</span></span>
+  </a>
+  <a class="console-card" href="{% url 'stig_library' %}">
+    <span class="console-icon">{% icon "book-open" %}</span>
+    <h2>STIG library</h2>
+    <p>DISA's quarterly library and the vendors' guides: what every checklist is read against. Load the new one each quarter.</p>
+    <span class="console-state"><span class="badge tone-muted">{{ stig_library.benchmarks_on_file|default:0|intcomma }} benchmarks{% if stig_library.outdated_checklists %} · {{ stig_library.outdated_checklists }} checklist{{ stig_library.outdated_checklists|pluralize }} on an older release{% endif %}</span></span>
+  </a>
+  
+  <a class="console-card" href="{% url 'checklist_templates' %}">
+    <span class="console-icon">{% icon "list-checks" %}</span>
+    <h2>Checklist templates</h2>
+    <p>What a system of each kind is held to before it is deployed: kept here, in versions, without touching the program.</p>
+    <span class="console-state"><span class="badge tone-muted">Configuration</span></span>
+  </a>
+  <a class="console-card" href="{% url 'users' %}">
+    <span class="console-icon">{% icon "users" %}</span>
+    <h2>Users and roles</h2>
+    <p>Who can sign in and the role each holds; what every role may do is on Role Management.</p>
+    <span class="console-state"><span class="badge tone-muted">User Management</span></span>
+  </a>
+  <a class="console-card" href="{% url 'settings_page' %}">
+    <span class="console-icon">{% icon "sliders" %}</span>
+    <h2>Application Settings</h2>
+    <p>How scans behave, the deployment policy, the banners and markings, what is kept for how long.</p>
+    <span class="console-state"><span class="badge tone-muted">{{ audit_events|intcomma }} audit event{{ audit_events|pluralize }} in the <span class="nowrap">audit log</span></span></span>
+  </a>
+  <a class="console-card" href="{% url 'history' %}">
+    <span class="console-icon">{% icon "history" %}</span>
+    <h2>Changes</h2>
+    <p>Every upload and change, and the way to put one back exactly.</p>
+    <span class="console-state"><span class="badge tone-muted">{{ changes|intcomma }} entr{{ changes|pluralize:"y,ies" }}</span></span>
+  </a>
+</div>
+
+<div class="section">
+  <div class="card">
+    <div class="card-head"><h2>This installation</h2><span class="sub">version {{ APP_VERSION }}</span></div>
+    <dl class="facts stacked">
+      <div><dt>Data folder</dt><dd class="mono small">{{ data.folder }}</dd></div>
+      <div><dt>Database</dt><dd>{% if data.sqlite %}{{ data.database_size|filesize }}{% else %}PostgreSQL{% endif %}</dd><span class="sub">{{ systems }} ATO{{ systems|pluralize }} · undo history {{ data.undo_size|filesize }}</span></div>
+      <div><dt>Room on the disk</dt><dd>{{ data.free|filesize }} free</dd></div>
+    </dl>
+    <p class="card-foot">The data lives apart from the program: installing a newer version leaves it where it is.</p>
+  </div>
+</div>
+{% endblock %}

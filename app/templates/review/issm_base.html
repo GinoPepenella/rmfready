@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load viz %}
+{# The pages about the program as a whole (review/issm.py): every ATO side by side, from what is on file for each. #}
+{% block body_class %}review issm{% endblock %}
+{% block content_class %} rv-content{% endblock %}
+{% block page_top %}<p class="print-only rv-print-head">{{ APP_NAME }} · review of {{ systems|length }} ATO{{ systems|length|pluralize }} · printed {% now "j M Y" %}</p>{% endblock %}
+{% block content %}
+{% if not systems and not without_atos %}
+  <div class="card"><div class="empty">{% icon "landmark" %}<h3>No ATO on file yet</h3><p>These pages are drawn from the ATOs of the program. {% if can_edit %}Point RMF Ready at the folder the program's evidence was put in, a folder for each ATO, and the ATOs are made of their folders; or make one by hand.{% else %}An ISSO creates one and imports its evidence.{% endif %}</p>
+    <p class="form-actions" style="justify-content: center">{% if can_edit %}<a class="btn btn-primary" href="{% url 'issm_import' %}">{% icon "folder-input" %}Import folder</a><a class="btn" href="{% url 'system_new' %}">{% icon "plus" %}New ATO</a>{% else %}<a class="btn btn-primary" href="{% url 'portfolio' %}">All programs</a>{% endif %}</p></div></div>
+{% else %}{% block issm_content %}{% endblock %}{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+<div class="hbars" style="--label-w: {{ label_width }}">
+{% for row in rows %}
+  <div class="hb-label">{% if row.href %}<a href="{{ row.href }}" class="clip" title="{{ row.label }}">{{ row.label }}</a>{% else %}<span class="clip" title="{{ row.label }}">{{ row.label }}</span>{% endif %}{% if row.sub %}<span class="sub clip">{{ row.sub }}</span>{% endif %}</div>
+  <div class="hb-track">{% for f in row.fills %}<span class="hb-fill {{ f.tone }}" style="width: {{ f.width }}%" tabindex="0" data-tip-title="{{ f.label }}" data-tip="{{ f.tip }}"></span>{% endfor %}</div>
+  <div class="hb-value">{{ row.display }}{% if row.note %} <span class="sub">{{ row.note }}</span>{% endif %}</div>
+{% endfor %}
+</div>

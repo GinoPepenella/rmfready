@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Export · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Export {{ system.acronym }}</h1></div>
+</div>
+
+<div class="grid cols-3 export-packages">
+  {% for package in packages %}
+  <section class="card export-package{% if package.mine %} mine{% endif %}" aria-labelledby="pkg-{{ package.key }}">
+    <div class="card-head"><h2 id="pkg-{{ package.key }}">{{ package.label }}</h2>{% if package.mine %}<span class="badge tone-accent plain">Your role</span>{% endif %}</div>
+    <p class="muted">{{ package.for }}</p>
+    <ul class="export-sheets">{% for sheet in package.sheets %}<li><span class="mono">{{ sheet.file }}</span><small>{{ sheet.about }}</small></li>{% endfor %}</ul>
+    <p class="form-actions"><a class="btn{% if package.mine %} btn-primary{% endif %}" href="?package={{ package.key }}" download>{% icon "download" %}Download .zip</a></p>
+  </section>
+  {% endfor %}
+</div>
+
+<details class="card section what-is-read">
+  <summary><h2>Contents</h2></summary>
+  <p>Each sheet is the CSV its own page offers. <span class="mono">manifest.json</span> lists every sheet with its columns, row count and SHA-256, the program, who made the package and when. A sheet your role may not open is left out, and the manifest says so.</p>
+  <table class="table compact"><thead><tr><th>Identifier</th><th>Meaning</th></tr></thead>
+    <tbody>{% for name, what in keys %}<tr><td class="nowrap"><strong>{{ name }}</strong></td><td>{{ what }}</td></tr>{% endfor %}</tbody></table>
+</details>
+{% endblock %}

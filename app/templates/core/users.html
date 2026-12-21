@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}User Management{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>User Management</h1></div>
+  <div class="actions"><a class="btn btn-primary" href="{% url 'user_new' %}">{% icon "plus" %}New local user</a></div>
+</div>
+
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Accounts</span><span class="tile-value">{{ total }}</span><span class="tile-sub">{{ counts.local }} local · {{ total|add:0 }} in all</span></div>
+  <div class="tile ok"><span class="tile-label">Active</span><span class="tile-value">{{ counts.active }}</span><span class="tile-sub">{{ counts.disabled }} disabled</span></div>
+  <div class="tile {% if counts.locked %}warn{% endif %}"><span class="tile-label">Locked out</span><span class="tile-value">{{ counts.locked }}</span><span class="tile-sub">after too many failed sign-ins</span></div>
+  <div class="tile {% if counts.admins < 2 %}warn{% endif %}"><span class="tile-label">Administrators</span><span class="tile-value">{{ counts.admins }}</span><span class="tile-sub">{% if counts.admins < 2 %}keep a second, local one as a break-glass account{% else %}active{% endif %}</span></div>
+</div>
+
+<div class="card flush section">
+  <div class="card-head"><h2>Accounts</h2><span class="sub">{{ people|length }} shown{% if role or q %} of {{ total }}{% endif %}</span>
+    <div class="tools no-print">
+      <form method="get" class="split"><input type="search" name="q" value="{{ q }}" placeholder="Name or e-mail" aria-label="Find an account" maxlength="80" autocomplete="off">
+        <select name="role" aria-label="Role" data-autosubmit><option value="">Every role</option>{% for value, label in roles %}<option value="{{ value }}"{% if role == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        {% if role or q %}<a class="btn btn-ghost btn-sm" href="{% url 'users' %}">Clear</a>{% endif %}</form>
+    </div></div>
+  {% if people %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>User</th><th>Account type</th><th>Role</th><th>State</th><th>Last sign-in</th><th></th></tr></thead>
+      <tbody>
+      {% for u in people %}
+        <tr><td><span class="primary">{{ u.username }}</span><span class="sub">{{ u.label }}{% if u.email %} · {{ u.email }}{% endif %}</span></td>
+          <td>{{ u.get_source_display }}</td><td><span class="badge plain">{{ u.get_role_display }}</span></td>
+          <td>{% if not u.is_active %}<span class="badge tone-muted">Disabled</span>{% elif u.is_locked %}<span class="badge has-icon tone-critical">{% icon "lock" %}Locked out</span>{% elif u.must_change_password %}<span class="badge tone-warning">Must change password</span>{% else %}<span class="badge tone-good">Active</span>{% endif %}</td>
+          <td class="nowrap">{{ u.last_login|date:"j M Y H:i"|default:"Never" }}</td>
+          <td class="nowrap right"><a class="btn btn-sm" href="{% url 'user_edit' u.pk %}">{% icon "pencil" %}Edit</a>
+            {% if u.is_locked %}<form class="inline-form" method="post" action="{% url 'user_unlock' u.pk %}">{% csrf_token %}<button class="btn btn-sm">Unlock</button></form>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty compact"><p>No account matches.</p></div>{% endif %}
+</div>
+<p class="muted small section">{% if ldap.enabled %}Directory accounts appear here the first time the person signs in; their name, e-mail and role are taken from the directory at every sign-in.{% else %}Sign-in uses local accounts{% if not ldap.enabled %} only{% endif %}. Directory sign-in is set up on the server (<a href="{% url 'settings_page' %}#directory">Application Settings</a>).{% endif %}</p>
+{% endblock %}

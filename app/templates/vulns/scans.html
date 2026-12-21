@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Scan files · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Scan files</h1>
+</div>
+</div>
+<div class="card flush" id="scans">
+  {% include "partials/pager.html" with at="top" anchor="scans" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Scan</th><th>Run</th><th class="num">Hosts</th><th>Findings <span class="faint">C / H / M / L</span></th><th>File</th></tr></thead>
+    <tbody>{% for s in page %}<tr>
+      <td class="title"><span class="primary">{{ s.name|default:"(unnamed scan)" }}</span>{% if s.policy %}<span class="sub">{{ s.policy }}</span>{% endif %}</td>
+      <td class="nowrap">{{ s.ended_at|date:"j M Y H:i" }}<span class="sub">imported {{ s.imported_at|days_ago }}</span></td>
+      <td class="num">{{ s.host_count }}</td>
+      <td class="nowrap">{% if s.critical %}<span class="badge tone-critical">{{ s.critical }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ s.high }} <span class="faint">/</span> {{ s.medium }} <span class="faint">/</span> {{ s.low }}</td>
+      <td class="small muted">{{ s.source_filename|truncatechars:50 }}</td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty">{% icon "activity" %}<h3>No scans yet</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="scans" %}
+</div>
+<div class="grid cols-2 section">
+  <div class="card flush">
+    <div class="card-head"><h2>Operating systems</h2><span class="sub">{{ hosts }} host{{ hosts|pluralize }} on their latest scan</span>
+      <div class="tools"><a class="btn btn-ghost btn-sm no-print" href="{% url 'vuln_hosts' %}">Whitelist {% icon "arrow-right" %}</a></div></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Operating system</th><th class="num">Hosts</th><th>Treated as</th></tr></thead>
+      <tbody>{% for o in systems %}<tr><td class="primary">{{ o.name }}</td><td class="num">{{ o.scanned }}</td>
+        <td>{% if o.risk_accepted %}<span class="badge has-icon tone-accent">{% icon "scale" %}Risk accepted</span>{% elif o.whitelist %}<span class="badge has-icon tone-muted">{% icon "circle-slash" %}Whitelisted</span>{% else %}<span class="faint">Counted</span>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="3" class="muted">No operating system has been detected yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Plugin feeds</h2><span class="sub">on each host's latest scan</span></div>
+    {% if feeds %}<table class="table compact"><thead><tr><th>Plugin feed</th><th class="num">Hosts</th></tr></thead>
+      <tbody>{% for f in feeds %}<tr><td class="mono">{{ f.feed }}</td><td class="num">{{ f.n }}</td></tr>{% endfor %}</tbody></table>
+    <p class="card-foot">The feed version is the date the scanner's plugins were last updated (YYYYMMDDhhmm). An old feed misses recent vulnerabilities.</p>
+    {% else %}<p class="muted">The scans on file do not state their plugin feed.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

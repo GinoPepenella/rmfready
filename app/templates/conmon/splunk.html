@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Splunk · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Splunk</h1></div>
+  <div class="actions no-print">
+    {% if can_edit and log_feed %}<form class="inline-form" method="post" action="{% url 'conmon_feed_run' log_feed.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'conmon_splunk' %}"><button class="btn" data-busy="Reading…">{% icon "refresh" %}Sync now</button></form>{% endif %}
+    {% if logs.has_readings and logs.assets %}<a class="btn" href="{% qs format='csv' %}">{% icon "download" %}CSV</a>{% endif %}
+  </div>
+</div>
+
+{% if not logs.has_readings and not data and not indexes and not alerts.feeds and not hosts.has_readings %}
+<div class="card"><div class="empty">{% icon "activity" %}<h3>Nothing has been read from Splunk yet</h3>
+  <p>{% if any_feed %}The connection is there, and what this page shows is read the next time it is: press “Sync now” on the <a href="{% url 'conmon_setup' %}">Splunk connection</a> page.{% else %}Connect to Splunk: which logs every asset sends is read from then on, every hour.{% endif %}</p>
+  {% if is_admin %}<p><a class="btn btn-primary" href="{% url 'conmon_setup' %}">{% icon "plug" %}Splunk connection</a></p>{% endif %}
+</div></div>
+{% else %}
+
+<div class="kpi-row">
+  <a class="tile {% if not logs.assets %}{% elif logs.complete == logs.assets %}ok{% elif logs.none %}alert{% else %}warn{% endif %}" href="#logs"><span class="tile-label">{% icon "activity" %}Fully logged{% info "Assets with every expected log arriving in Splunk." %}</span><span class="tile-value">{% if logs.assets %}{{ logs.complete|intcomma }}<span class="unit">of {{ logs.assets|intcomma }}</span>{% else %}–{% endif %}</span><span class="tile-sub">{% if logs.assets %}{{ logs.none }} send nothing · {{ logs.partial }} send some{% else %}{{ system.acronym }} has no assets on file{% endif %}</span></a>
+  <a class="tile" href="#strangers"><span class="tile-label">{% icon "server" %}Reporting hosts{% info "The hosts Splunk hears from." %}</span><span class="tile-value">{{ hosts.hosts_seen|intcomma }}</span><span class="tile-sub">{{ strangers|length }}{% if strangers|length >= 60 %}+{% endif %} are an asset of no ATO here</span></a>
+  <a class="tile" href="#data"><span class="tile-label">{% icon "layers" %}Records in 7 days</span><span class="tile-value">{{ data_total|intcomma }}</span><span class="tile-sub">{{ data|length }} kind{{ data|length|pluralize }} of data</span></a>
+  <a class="tile" href="#retention"><span class="tile-label">{% icon "clock" %}Shortest retention</span><span class="tile-value">{% if shortest %}{{ shortest.kept_days|intcomma }}<span class="unit">days</span>{% else %}–{% endif %}</span><span class="tile-sub">{% if shortest %}index {{ shortest.index }}{% else %}not read{% endif %}</span></a>
+  <a class="tile {% if alerts.week %}warn{% endif %}" href="#alerts"><span class="tile-label">{% icon "siren" %}Alerts in 7 days{% info "Alerts raised by Splunk's own saved searches." %}</span><span class="tile-value">{% if alerts.feeds %}{{ alerts.week|intcomma }}{% else %}–{% endif %}</span></a>
+</div>
+
+<div class="card flush section" id="logs">
+  <div class="card-head"><h2>Logs by asset{% info "A log counts as arriving when its newest record is less than a day old." %}</h2><span class="sub">{% if logs.newest %}as Splunk had them {{ logs.newest|timesince }} ago{% endif %}</span>
+    {% if logs.assets %}<div class="tools"><div class="seg-control"><a href="{% qs logs=None %}#logs"{% if not log_state %} class="on"{% endif %}>All</a><a href="{% qs logs='none' %}#logs"{% if log_state == "none" %} class="on"{% endif %}>Nothing arrives ({{ logs.none }})</a><a href="{% qs logs='partial' %}#logs"{% if log_state == "partial" %} class="on"{% endif %}>Some ({{ logs.partial }})</a></div></div>{% endif %}</div>
+  {% if not logs.has_readings %}
+  <div class="empty compact">{% icon "activity" %}<h3>Which logs each host sends has not been read</h3><p>It is read with the connection. Press “Sync now”.</p></div>
+  {% elif not logs.assets %}
+  <div class="empty compact">{% icon "server" %}<h3>{{ system.acronym }} has no assets on file yet</h3><p>Scan its hosts or import its checklists, and each is held against what Splunk receives.</p></div>
+  {% else %}
+  <div class="coverage-bar">{% segbar segments tall=True show="value" %}</div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Asset</th><th>Logs</th><th>Overall</th></tr></thead>
+    <tbody>{% for row in listed %}<tr>
+      <td class="title"><a class="primary" href="{% url 'asset_detail' row.asset.pk %}#security">{{ row.asset.hostname }}</a><span class="sub">{% if row.asset.ip_address and row.asset.ip_address != row.asset.hostname %}{{ row.asset.ip_address }} · {% endif %}{{ row.asset.os_label|default:row.asset.os_name|default:"operating system not known"|truncatechars:40 }}</span></td>
+      <td><div class="log-chips">{% for log in row.logs %}<span class="log-chip state-{{ log.state }}" title="{% if log.last %}Last record {{ log.last|date:'j M Y H:i' }}{% if log.events %}, {{ log.events|intcomma }} in the days looked at{% endif %}{% if log.through %}, through {{ log.through }}{% endif %}{% else %}Splunk has no record of it from this host{% endif %}"><b>{{ log.label }}</b>{% if log.state == "ok" %}{{ log.last|timesince }} ago{% elif log.state == "quiet" %}quiet since {{ log.last|date:"j M" }}{% else %}nothing{% endif %}</span>{% endfor %}</div></td>
+      <td class="nowrap">{% if row.state == "complete" %}<span class="badge tone-good">Every log arrives</span>{% elif row.state == "none" %}<span class="badge tone-critical">Nothing arrives</span>{% else %}<span class="badge tone-warning">{{ row.missing|length|add:row.quiet|length }} of {{ row.logs|length }} missing</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="3"><div class="empty compact"><p>No asset like that.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if more %}<p class="card-foot pad">{{ more|intcomma }} more: the CSV has them all.</p>{% endif %}
+  <p class="card-foot pad">A host is found in Splunk by its name, its full name or its address, in any case. An asset that is scanned and hardened and logs nowhere is an AU finding no scan reports.</p>
+  {% endif %}
+</div>
+
+{% if strangers %}<div class="card section" id="strangers">
+  <div class="card-head"><h2>Unlisted hosts{% info "Hosts that send logs to Splunk but are an asset of no ATO here." %}</h2><span class="sub">{{ strangers|length }}{% if strangers|length >= 60 %} or more{% endif %}</span></div>
+  <p>{% for host in strangers|slice:":40" %}<span class="tag" title="{{ host.logs|join:', ' }}{% if host.last %} · last {{ host.last|date:'j M H:i' }}{% endif %}">{{ host.host }}</span> {% endfor %}{% if strangers|length > 40 %}…{% endif %}</p>
+  <p class="card-foot">They are outside every boundary on file, or their checklists and scans have not been imported.</p>
+</div>{% endif %}
+
+<div class="grid cols-2 section">
+  <div class="card flush" id="data">
+    <div class="card-head"><h2>Incoming data{% info "The records of the last 7 days, by index and kind of data." %}</h2><span class="sub">last 7 days{% if data_at %} · read {{ data_at|timesince }} ago{% endif %}</span></div>
+    {% if data %}
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Index</th><th>Kind</th><th class="num">Records</th><th class="num">Hosts</th><th>Last</th></tr></thead>
+      <tbody>{% for row in data %}<tr>
+        <td class="mono">{{ row.index }}</td><td>{{ row.sourcetype }}</td><td class="num">{{ row.events|intcomma }}</td><td class="num">{{ row.hosts|zero_dash }}</td>
+        <td class="nowrap small">{% if row.latest %}{{ row.latest|date:"j M H:i" }}{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="empty compact"><p>Not read yet.</p></div>{% endif %}
+  </div>
+  <div class="card flush" id="retention">
+    <div class="card-head"><h2>Retention{% info "How long each index keeps its records." %}</h2></div>
+    {% if indexes %}
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Index</th><th class="num">Kept for</th><th class="num">Records</th><th class="num">Size</th><th>Oldest record</th></tr></thead>
+      <tbody>{% for row in indexes %}<tr>
+        <td class="mono">{{ row.index }}</td>
+        <td class="num nowrap">{% if row.kept_days %}{{ row.kept_days|intcomma }} days{% else %}–{% endif %}</td>
+        <td class="num">{{ row.events|intcomma }}</td><td class="num nowrap">{{ row.size_mb|intcomma }} MB</td>
+        <td class="nowrap small">{% if row.oldest %}{{ row.oldest|date:"j M Y" }}{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="card-foot pad">“Kept for” is the index's own setting: after that many days Splunk deletes a record, or moves it to an archive where one is configured. Hold it against the retention the system's audit policy asks for (AU-11).{% if empty_indexes %} {{ empty_indexes }} more index{{ empty_indexes|pluralize:"es" }} hold{{ empty_indexes|pluralize:"s," }} nothing yet.{% endif %}</p>
+    {% else %}<div class="empty compact"><p>Not read yet{% if index_feed.last_status == "failed" %}: {{ index_feed.last_message|truncatechars:160 }}{% endif %}.</p></div>{% endif %}
+  </div>
+</div>
+
+<div class="card flush section" id="alerts">
+  <div class="card-head"><h2>Alerts{% info "What Splunk's saved searches raised and Splunk still has on record." %}</h2><span class="sub">{% if alerts.newest %}read {{ alerts.newest|timesince }} ago{% endif %}</span></div>
+  {% if not alerts.feeds %}<div class="empty compact">{% icon "siren" %}<h3>No feed of alerts</h3></div>
+  {% elif not alerts.rows %}<div class="empty compact">{% icon "circle-check" %}<h3>No alert is on record</h3><p>What Q-Audit raised is on the <a href="{% url 'conmon_qmulos' %}#review">Qmulos</a> page.</p></div>
+  {% else %}
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Alert</th><th>Severity</th><th>Last fired</th><th class="num">In 7 days</th><th class="num">On record</th></tr></thead>
+    <tbody>{% for alert in alerts.rows|slice:":80" %}<tr>
+      <td class="title"><span class="primary">{{ alert.name }}</span>{% if alert.app %}<span class="sub">{{ alert.app }}</span>{% endif %}</td>
+      <td class="nowrap">{{ alert.severity|default:"–" }}</td>
+      <td class="nowrap small">{% if alert.last %}{{ alert.last|date:"j M Y H:i" }}{% else %}–{% endif %}</td>
+      <td class="num">{{ alert.week|intcomma }}</td><td class="num">{{ alert.count|intcomma }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

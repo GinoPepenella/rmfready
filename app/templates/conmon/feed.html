@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{% if feed %}{{ feed.name }}{% else %}New feed{% endif %} · Continuous monitoring{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'conmon' %}">Continuous monitoring</a> / <a href="{% url 'conmon_setup' %}">Splunk connection</a> /</div>
+    <h1>{% if feed %}{{ feed.name }}{% else %}New feed{% endif %}</h1>
+    {% if feed %}<p class="lede">{{ feed.get_role_display }}{% if feed.last_run_at %} · last sync {{ feed.last_run_at|date:"j M Y H:i" }}: {{ feed.last_message|truncatechars:200 }}{% endif %}</p>{% endif %}
+</div>
+  {% if feed %}<div class="actions no-print"><a class="btn" href="{% url 'conmon_dataset' feed.pk %}">{% icon "table" %}Rows</a></div>{% endif %}
+</div>
+
+<form method="post" class="stack">{% csrf_token %}
+  <div class="card" style="max-width: 1100px">
+    {{ form.non_field_errors }}
+    <div class="form-grid">{% for field in form.main_fields %}
+      <div class="field{% if field.field.widget.input_type == 'checkbox' %} check{% endif %}{% if field.name == 'source' %} wide{% endif %}">
+        {% if field.field.widget.input_type == 'checkbox' %}{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+        {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}{{ field.errors }}
+      </div>{% endfor %}</div>
+  </div>
+
+  {% if form.mapping_fields %}
+  <div class="card" style="max-width: 1100px">
+    <div class="card-head"><h2>Columns{% info "Which column of the feed holds each field." %}</h2><span class="sub">{% if columns %}from the columns of its last result{% else %}type the column names; they are offered as a list once it has been read{% endif %}</span></div>
+    <div class="form-grid">{% for field in form.mapping_fields %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}</div>
+    <p class="card-foot">A control is read whichever way it is written (AC-2, ac-02(01), AC-2 (1)). A status is read from the platform's own words: compliant, satisfied, implemented, pass; non-compliant, other than satisfied, fail; partially; not assessed; inherited; not applicable. A word that is none of these is counted and shown as not recognised. Where the rows name a system, it is matched to an ATO by its acronym or name, or by a link.</p>
+  </div>
+  {% elif feed %}
+  <div class="notice">{% icon "info" %}<div><p>Rows of this kind are shown as they are. Choose <strong>Control status</strong>, <strong>Audit coverage</strong> or <strong>Alerts</strong> under “What it is” and save: the columns to read then appear here.</p></div></div>
+  {% endif %}
+
+  <div class="form-actions">
+    <button class="btn btn-primary" name="then" value="save">Save</button>
+    {% if not feed or feed.connection %}<button class="btn" name="then" value="run" data-busy="Reading…">{% icon "refresh" %}Save and sync</button>{% endif %}
+    <a class="btn btn-ghost" href="{% url 'conmon_setup' %}">Cancel</a>
+  </div>
+</form>
+
+{% if sample %}
+<div class="card flush section">
+  <div class="card-head"><h2>Last result</h2><span class="sub">the first rows of {{ snapshot.rows|intcomma }}, {{ snapshot.fetched_at|date:"j M Y H:i" }}{% if readings %} · {{ readings|intcomma }} control{{ readings|pluralize }} read from it{% endif %}</span></div>
+  <div class="table-wrap"><table class="table compact data-table">
+    <thead><tr>{% for column in columns %}<th>{{ column }}{% with part=parts|get:column %}{% if part %}<span class="badge tone-accent">{{ part }}</span>{% endif %}{% endwith %}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in sample %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% if feed %}<form method="post" action="{% url 'conmon_feed_delete' feed.pk %}" class="form-actions section" data-confirm="Remove this feed and what it has read?">{% csrf_token %}
+  <button class="btn btn-danger">{% icon "trash" %}Remove</button><span class="faint small">What it read is removed with it. Nothing on the platform is touched.</span></form>{% endif %}
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "review/issm_base.html" %}
+{% load viz humanize %}
+{% block title %}ATO Review Status{% endblock %}
+{% block issm_content %}
+<div class="page-head"><div><h1>ATO Review Status</h1>
+</div>
+  <div class="actions no-print"><a class="btn" href="?format=csv">{% icon "download" %}CSV</a></div>
+</div>
+
+<div class="kpi-row rv-kpis">
+  <div class="tile {% if totals.stopped %}alert{% else %}ok{% endif %}"><span class="tile-label">Not authorized{% info "The authorization ran out, or none is on record." %}</span><span class="tile-value">{{ totals.stopped }}<span class="unit">of {{ totals.atos }} ATO{{ totals.atos|pluralize }}</span></span><span class="tile-sub">the authorization ran out, or none is on record</span></div>
+  <a class="tile {% if totals.waiting %}warn{% else %}ok{% endif %}" href="{% url 'review_evidence' %}"><span class="tile-label">Awaiting review</span><span class="tile-value">{{ totals.waiting|intcomma }}</span>
+    <span class="tile-sub">{{ totals.unassessed_controls|intcomma }} control{{ totals.unassessed_controls|pluralize }} · {% if totals.sca_review %}{{ totals.unassessed_answers|intcomma }} checklist answer{{ totals.unassessed_answers|pluralize }} · {% endif %}{{ totals.evidence_waiting|intcomma }} piece{{ totals.evidence_waiting|pluralize }} of evidence · {{ totals.exceptions_pending }} exception{{ totals.exceptions_pending|pluralize }}</span></a>
+  <a class="tile {% if totals.poam_late %}alert{% else %}ok{% endif %}" href="{% url 'review_findings' %}?status=overdue&amp;kind=poam"><span class="tile-label">Overdue</span><span class="tile-value">{{ totals.poam_late|intcomma }}</span><span class="tile-sub">POA&amp;M item{{ totals.poam_late|pluralize }} past the scheduled date, in {{ totals.late }} ATO{{ totals.late|pluralize }}</span></a>
+  <div class="tile {% if totals.expiring %}warn{% endif %}"><span class="tile-label">Authorization ending{% info "The authorization ends within 180 days: time for the reauthorization package." %}</span><span class="tile-value">{{ totals.expiring }}</span><span class="tile-sub">within 180 days: time for the reauthorization package</span></div>
+</div>
+
+{% for r in rows %}
+<section class="card section review-ato state-{{ r.state }}" aria-labelledby="ato-{{ r.system.pk }}-h">
+  <div class="card-head">
+    <h2 id="ato-{{ r.system.pk }}-h">{% include "review/_ato_link.html" with system=r.system to="/review/" %} <span class="h2-sub">{{ r.system.name }}</span></h2>
+    <span class="sub">{{ r.system.get_auth_status_display }}{% if r.system.atd_date %} · ATD {{ r.system.atd_date|date:"j M Y" }}{% if r.atd_days is not None %} ({% if r.atd_days >= 0 %}{{ r.atd_days }} day{{ r.atd_days|pluralize }} left{% else %}{{ r.atd_days|cut:"-" }} day{{ r.atd_days|pluralize }} ago{% endif %}){% endif %}{% endif %}</span>
+    <div class="tools">{% if r.score is not None %}<span class="rv-grade tone-{{ r.card.verdict_tone }}" title="Posture score {{ r.score|score }} of 100: {{ r.verdict }}">{{ r.grade }}</span><span class="faint small">{{ r.score|score }}</span>{% endif %}
+      {% if r.state == "stopped" %}<span class="badge has-icon tone-critical">{% icon "octagon-alert" %}Not authorized</span>
+      {% elif r.state == "late" %}<span class="badge has-icon tone-warning">{% icon "triangle-alert" %}Needs attention</span>
+      {% elif r.state == "waiting" %}<span class="badge has-icon tone-accent">{% icon "hourglass" %}Awaiting review</span>
+      {% else %}<span class="badge has-icon tone-good">{% icon "circle-check" %}Nothing outstanding</span>{% endif %}</div>
+  </div>
+  <div class="review-ato-grid">
+    <div>
+      <h3>Authorization{% info "What stands in the way of an authorization: one that has run out, or none on record." %}</h3>
+      {% if r.stops %}<ul class="plain-list stops">{% for line in r.stops %}<li>{% icon "octagon-alert" %}<span><strong>{{ line.text }}</strong>{% if line.detail %}<span class="sub">{{ line.detail }}</span>{% endif %}</span></li>{% endfor %}</ul>
+      {% elif r.score is None %}<p class="muted">Nothing is on file for this ATO yet, so nothing can be said of it.</p>
+      {% else %}<p class="muted">Nothing on record.</p>{% endif %}
+      {% if r.cautions %}<h3>To fix</h3><ul class="plain-list cautions">{% for gate in r.cautions %}<li>{% icon "triangle-alert" %}<span>{{ gate.fix|capfirst }}{% if gate.detail %}<span class="sub">{{ gate.detail }}</span>{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+      {% if r.deployments %}<h3>Pending deployments</h3><ul class="plain-list">{% for d in r.deployments %}<li><a href="{% url 'deployment_detail' d.deployment.pk %}">{{ d.deployment.name }}</a> <span class="badge tone-{{ d.gate.tone }}">{{ d.gate.label }}</span></li>{% endfor %}</ul>{% endif %}
+    </div>
+    <dl class="kv review-kv">
+      <dt>Controls</dt><dd>{% if r.controls.evidenced %}<strong>{{ r.controls.satisfied }}</strong> of {{ r.controls.evidenced }} with evidence satisfied · {{ r.controls.open }} not satisfied{% else %}<span class="muted">no evidence reaches the control set</span>{% endif %}</dd>
+      <dt>Assessed</dt><dd>{% if r.controls.evidenced %}<strong>{{ r.controls.assessed }}</strong> of {{ r.controls.evidenced }}{% if r.controls.noncompliant %} · <span class="tone-text-critical">{{ r.controls.noncompliant }} non-compliant</span>{% endif %} · <a href="{% url 'review_findings' %}?ato={{ r.system.pk }}&amp;kind=control&amp;assessment=none&amp;status=all">what is left</a>{% else %}<span class="muted">–</span>{% endif %}</dd>
+      <dt>Checklist</dt><dd><strong>{{ r.checklist.answered }}</strong> of {{ r.checklist.items }} items answered{% if r.checklist.unassessed %} · {{ r.checklist.unassessed }} answer{{ r.checklist.unassessed|pluralize }} not assessed{% endif %}{% if r.checklist.nonconcur %} · <span class="tone-text-critical">the assessor does not concur with {{ r.checklist.nonconcur }}</span>{% endif %}</dd>
+      <dt>Signed off</dt><dd>{% for role, label in signoff_roles %}{% with s=r.checklist.signed|dict_get:role %}<span class="badge {% if s %}tone-good{% else %}tone-muted{% endif %}" {% if s %}title="{{ s.name|default:s.by }}, {{ s.at|date:'j M Y' }}"{% endif %}>{{ label }}{% if s %} ✓{% endif %}</span> {% endwith %}{% endfor %}</dd>
+      <dt>Evidence</dt><dd>{% if r.evidence_waiting %}<a href="{% url 'review_evidence' %}?ato={{ r.system.pk }}"><strong>{{ r.evidence_waiting }}</strong> piece{{ r.evidence_waiting|pluralize }} wait{{ r.evidence_waiting|pluralize:"s," }} for a reviewer</a>{% else %}none waits for a reviewer{% endif %}</dd>
+      <dt>POA&amp;M</dt><dd>{% if r.poam_late %}<a href="{% url 'review_findings' %}?ato={{ r.system.pk }}&amp;kind=poam&amp;status=overdue"><strong class="tone-text-critical">{{ r.poam_late }}</strong> item{{ r.poam_late|pluralize }} past the scheduled date</a>{% else %}no item is late{% endif %}</dd>
+      {% if r.exceptions_pending %}<dt>Exceptions</dt><dd><a href="{% url 'deployment_approvals' %}"><strong>{{ r.exceptions_pending }}</strong> await{{ r.exceptions_pending|pluralize:"s," }} a decision</a></dd>{% endif %}
+    </dl>
+  </div>
+</section>
+{% endfor %}
+<p class="muted small section">“Authorization” shows an authorization that has run out, or an ATO with no authorization on record. “To fix” lists the conditions of the posture score that are not met.</p>
+{% endblock %}

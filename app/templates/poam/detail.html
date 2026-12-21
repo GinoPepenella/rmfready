@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}POA&M {{ item.emass_id|default:item.row }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'poam' %}">POA&amp;M</a> /</div>
+    <h1>{{ item.emass_id|default:"POA&M item" }} <span class="h1-sub">{% cat_badge item.severity %}</span></h1>
+    <p class="lede">{{ item.title }}</p></div>
+</div>
+<div class="grid cols-2-1">
+  <div class="card">
+    <div class="card-head"><h2>Weakness</h2></div>
+    <div class="prose">{{ item.description }}</div>
+    {% if item.mitigations %}<h3 class="sub-h">Mitigations</h3><div class="prose">{{ item.mitigations }}</div>{% endif %}
+    {% if item.comments %}<h3 class="sub-h">Comments</h3><div class="prose">{{ item.comments }}</div>{% endif %}
+    {% if item.resources %}<h3 class="sub-h">Resources required</h3><div class="prose">{{ item.resources }}</div>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Plan</h2></div>
+    <dl class="kv">
+      <dt>Status</dt><dd>{{ item.get_status_display }}{% if item.is_overdue %} <span class="badge has-icon tone-critical">{% icon "clock" %}Overdue</span>{% endif %}</dd>
+      <dt>Scheduled completion</dt><dd>{{ item.scheduled_completion|date:"j M Y"|default:"not set" }}</dd>
+      {% if item.completed_on %}<dt>Completed</dt><dd>{{ item.completed_on|date:"j M Y" }}</dd>{% endif %}
+      {% if item.risk_accepted_until %}<dt>Risk accepted until</dt><dd>{{ item.risk_accepted_until|date:"j M Y" }}</dd>{% endif %}
+      <dt>Office / POC</dt><dd>{{ item.office|default:"not set" }}</dd>
+      {% if item.residual_risk %}<dt>Residual risk</dt><dd>{{ item.residual_risk }}</dd>{% endif %}
+      {% if item.source %}<dt>Source</dt><dd>{{ item.source }}</dd>{% endif %}
+      {% if item.affected %}<dt>Devices affected</dt><dd>{{ item.affected|truncatechars:300 }}</dd>{% endif %}
+    </dl>
+    {% if checks_closed %}<div class="notice" style="margin-top: 12px">{% icon "info" %}<div><p>Every check this item names is closed.{% if blocking %} It stays ongoing because {{ blocking|join:", " }} {{ blocking|length|pluralize:"is,are" }} still kept from being satisfied by other findings: the item is the plan for the control, and that plan is not finished. <a href="{% url 'remediate' %}?view=rules&amp;control={{ blocking.0|urlencode }}#list">What keeps {{ blocking.0 }} open</a>{% else %} When the weakness is resolved, complete the item in eMASS and upload the POA&amp;M again.{% endif %}</p></div></div>{% endif %}
+    {% if not item.has_plan and item.is_open %}<div class="notice tone-warning" style="margin-top: 12px">{% icon "triangle-alert" %}<div><p>A POA&amp;M item is expected to identify a scheduled completion date, a responsible office and its milestones. This one is missing at least one of them.</p></div></div>{% endif %}
+  </div>
+</div>
+<div class="grid cols-2 section">
+  <div class="card flush">
+    <div class="card-head"><h2>Milestones</h2><span class="sub">{{ item.milestones|length }}</span></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Milestone</th><th>Due</th><th>State</th></tr></thead>
+      <tbody>{% for m in item.milestones %}<tr><td>{{ m.description }}{% if m.changes %}<span class="sub">{{ m.changes }}</span>{% endif %}</td><td class="nowrap">{{ m.due|default:"–" }}</td>
+        <td>{% if m.completed %}<span class="badge tone-good">Done</span>{% else %}<span class="badge tone-muted">Open</span>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="3" class="muted">No milestones in the export.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Justifies{% info "The controls, STIG checks and scanner plugins this item covers." %}</h2></div>
+    <h3 class="sub-h">Controls</h3>
+    {% if controls %}<ul class="plain-list">{% for c in controls %}<li>{% if c.missing %}<span class="mono">{{ c.control_id }}</span> <span class="faint">not in this ATO's catalog or control set</span>
+      {% else %}<a class="primary" href="{% url 'control_detail' c.control_id %}">{{ c.control_id }}</a> {{ c.title|truncatechars:60 }} {% control_badge c.status %}{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">The item names no control ({{ item.controls_text|default:"the Controls / APs cell is empty" }}), so it cannot justify one.</p>{% endif %}
+    {% if rules or unmatched_vulns %}<h3 class="sub-h">STIG checks</h3>
+    <ul class="plain-list">{% for r in rules %}<li><a class="primary mono" href="{% url 'stig_rule' r.rule.pk %}">{{ r.rule.ref }}</a> {{ r.rule.title|truncatechars:70 }}
+      <span class="sub">{{ r.rule.benchmark.short_title }} · {% if r.open %}<strong>{{ r.open }} open</strong>{% else %}none open now{% endif %}</span></li>{% endfor %}
+      {% for v in unmatched_vulns %}<li><span class="mono">{{ v }}</span> <span class="faint">not in the checklists on file</span></li>{% endfor %}</ul>{% endif %}
+    {% if plugins %}<h3 class="sub-h">Scanner plugins</h3>
+    <ul class="plain-list">{% for p in plugins %}<li><a class="primary" href="{% url 'vuln_plugin' p.plugin.plugin_id %}">{{ p.plugin.plugin_id }}</a> {{ p.plugin.name|truncatechars:70 }} <span class="sub">{% if p.open %}<strong>{{ p.open }} open</strong>{% else %}none open now{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+    {% if item.security_checks %}<details class="fold"><summary>Security checks</summary><div class="prose small">{{ item.security_checks }}</div></details>{% endif %}
+  </div>
+</div>
+{% endblock %}

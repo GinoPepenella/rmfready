@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ record.shown_name }} · host scan · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / {% if can_edit %}<a href="{% url 'collect_results' %}">Scan results</a>{% else %}<a href="{% url 'hardware' %}">Hardware</a>{% endif %} /</div>
+    <h1>{{ record.shown_name }}</h1>
+    <p class="lede">What the host itself said when it was last logged in to: {{ record.collected_at|date:"j M Y H:i" }}, {{ record.source_label }}{% if record.account %}, with the credential {{ record.account.name }}{% endif %}. Nothing was changed on it.</p></div>
+  <div class="actions">
+    {% if asset %}<a class="btn" href="{% url 'asset_detail' asset.pk %}">{% icon "server" %}Findings</a>{% endif %}
+    {% if asset %}<a class="btn" href="{% url 'validation' %}?q={{ asset.hostname|urlencode }}#systems">{% icon "shield-check" %}System health</a>{% endif %}
+    <a class="btn" href="{% url 'hardware' %}?q={{ record.shown_name|urlencode }}">{% icon "cpu" %}Hardware</a>
+  </div>
+</div>
+
+<nav class="page-parts no-print" aria-label="On this page"><a href="#machine">Machine</a><a href="#network">Network</a><a href="#storage">Disks and encryption</a><a href="#security">Security settings</a>{% if packages %}<a href="#packages">Package history{% if packages.rows %} <span class="count">{{ packages.rows|length }}</span>{% endif %}</a>{% endif %}<a href="#software">Software <span class="count">{{ software_total|intcomma }}</span></a><a href="#history">Scans <span class="count">{{ history|length }}</span></a><a href="#raw">Raw readings</a></nav>
+
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Operating system</span><span class="tile-value small">{{ record.os_name|default:"Not read" }}</span><span class="tile-sub">{{ record.os_version }}{% if record.os_build %} · build {{ record.os_build }}{% endif %}{% if record.arch %} · {{ record.arch }}{% endif %}</span></div>
+  <div class="tile"><span class="tile-label">Machine</span><span class="tile-value small">{{ record.model|default:"Not read" }}</span><span class="tile-sub">{{ record.manufacturer }}{% if virtual %} · virtual machine{% endif %}</span></div>
+  {% for a in answers %}{% if a.key == "disk" %}<a class="tile {% if a.state == 'good' %}ok{% elif a.state == 'bad' %}alert{% elif a.state == 'warn' %}warn{% endif %}" href="#storage"><span class="tile-label">Disk encryption</span><span class="tile-value small">{{ a.brief }}</span><span class="tile-sub">{{ a.value|truncatechars:60 }}</span></a>{% endif %}{% endfor %}
+  <div class="tile {% if record.secure_boot == 'on' %}ok{% elif record.secure_boot == 'off' %}alert{% endif %}"><span class="tile-label">Secure Boot</span><span class="tile-value small">{{ record.get_secure_boot_display }}</span><span class="tile-sub">{% if record.firmware == "uefi" %}UEFI{% elif record.firmware == "bios" %}legacy BIOS{% else %}firmware not reported{% endif %}</span></div>
+  <a class="tile" href="#software"><span class="tile-label">Software</span><span class="tile-value">{{ software_total|intcomma }}</span><span class="tile-sub">{% if software_at %}listed {{ software_at|date:"j M Y" }}{% else %}not listed{% endif %}</span></a>
+  {% if standing %}<a class="tile {% if standing.cat1 or standing.critical %}alert{% else %}ok{% endif %}" href="{% url 'asset_detail' asset.pk %}"><span class="tile-label">CAT I · critical</span><span class="tile-value">{{ standing.cat1 }} · {{ standing.critical }}</span><span class="tile-sub">open on this machine</span></a>{% endif %}
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card" id="machine">
+    <div class="card-head"><h2>Machine</h2><span class="sub">{% if record.hardware_at %}read {{ record.hardware_at|date:"j M Y H:i" }}{% else %}its hardware was not read{% endif %}</span></div>
+    <dl class="check-list">
+      <dt>Name</dt><dd>{{ record.name|default:"–" }}{% if record.fqdn %} <span class="mono muted">{{ record.fqdn }}</span>{% endif %}</dd>
+      {% if details.domain %}<dt>Domain</dt><dd>{{ details.domain }}{% if details.domain_joined %} <span class="tag">joined</span>{% else %} <span class="tag">workgroup</span>{% endif %}</dd>{% endif %}
+      <dt>Maker and model</dt><dd>{{ record.manufacturer|default:"–" }} {{ record.model }}{% if record.model_version %} <span class="muted">{{ record.model_version }}</span>{% endif %}</dd>
+      <dt>Serial number</dt><dd class="mono">{{ record.serial|default:"–" }}{% if not record.serial %}<span class="why">{% if virtual %}A virtual machine often has none.{% elif record.platform == "linux" %}Linux shows it to root only: give the scan's credential sudo or su, and scan again with hardware and security settings selected.{% else %}Its firmware gives none, or the account is not an administrator of it.{% endif %}</span>{% endif %}</dd>
+      <dt>Hardware ID</dt><dd class="mono small">{{ record.hardware_id|default:"–" }}</dd>
+      {% if details.asset_tag %}<dt>Asset tag</dt><dd class="mono">{{ details.asset_tag }}</dd>{% endif %}
+      {% if record.chassis %}<dt>Chassis</dt><dd>{{ record.chassis }}</dd>{% endif %}
+      {% if details.cpu %}<dt>Processor</dt><dd>{{ details.cpu }}{% if details.processors %} <span class="muted">· {{ details.processors }} logical</span>{% endif %}</dd>{% endif %}
+      {% if details.memory %}<dt>Memory</dt><dd>{{ details.memory|filesizeformat }}</dd>{% endif %}
+      <dt>Firmware</dt><dd>{{ record.bios_vendor|default:"–" }} {{ record.bios_version }}{% if record.bios_date %} <span class="muted">of {{ record.bios_date }}</span>{% endif %}</dd>
+      <dt>Boot and Secure Boot</dt><dd><span class="check-cell tone-{{ record.secure_boot_tone }}"><span>{% if record.firmware == "uefi" %}UEFI{% elif record.firmware == "bios" %}Legacy BIOS{% else %}Not reported{% endif %} · Secure Boot: {{ record.get_secure_boot_display }}</span></span></dd>
+      <dt>Operating system</dt><dd>{{ record.os_name|default:"–" }} {{ record.os_version }}{% if record.os_build %} <span class="muted">(build {{ record.os_build }})</span>{% endif %}</dd>
+      {% if details.kernel %}<dt>Kernel</dt><dd class="mono">{{ details.kernel }}</dd>{% endif %}
+      {% if details.installed %}<dt>Installed</dt><dd>{{ details.installed|slice:":10" }}</dd>{% endif %}
+      {% if details.booted_text %}<dt>Last started</dt><dd>{{ details.booted_text }} UTC</dd>{% elif details.up_days %}<dt>Up for</dt><dd>{{ details.up_days }} days when it was read</dd>{% endif %}
+      {% if record.machine_id %}<dt>Machine ID</dt><dd class="mono small">{{ record.machine_id }}</dd>{% endif %}
+      {% if details.account %}<dt>Read as</dt><dd>{{ details.account }}{% if elevated %} <span class="tag">administrator</span>{% elif elevated is False %} <span class="tag tag-warn">not an administrator</span>{% endif %}</dd>{% endif %}
+    </dl>
+  </div>
+  <div class="card" id="network">
+    <div class="card-head"><h2>Network</h2>{% if asset %}<span class="tools"><a class="btn btn-sm" href="{% url 'topology' %}">{% icon "network" %}Topology</a></span>{% endif %}</div>
+    {% if network %}<div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Adapter</th><th>Address</th><th>Gateway</th></tr></thead>
+      <tbody>{% for n in network %}<tr><td class="title">{{ n.name }}{% if n.mac %}<span class="sub mono nowrap" title="Its MAC address">{{ n.mac }}</span>{% endif %}{% if n.dhcp %}<span class="sub">DHCP{% if n.dhcp_server %} from {{ n.dhcp_server }}{% endif %}{% if n.suffix %} · {{ n.suffix }}{% endif %}</span>{% elif n.suffix %}<span class="sub">{{ n.suffix }}</span>{% endif %}</td>
+        <td class="mono small nowrap">{% for a in n.addresses %}{{ a }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+        <td class="mono small">{{ n.gateways|join:", "|default:"–" }}{% if n.dns %}<span class="sub">DNS {{ n.dns|join:", " }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+      <p class="card-foot">The picture of the enclave takes this machine's subnet, gateway and MAC address from here before any other source.</p>
+    {% else %}<div class="empty compact">{% icon "network" %}<h3>Its adapters were not read</h3><p>{% if record.platform == "windows" %}The registry reading over SMB does not list them: a Windows host is asked for them over SSH (PowerShell).{% else %}Scan it again with “Hardware and firmware” selected.{% endif %} Its address on file is <span class="mono">{{ record.address|default:"unknown" }}</span>.</p></div>{% endif %}
+  </div>
+</div>
+
+<div class="card flush section" id="storage">
+  <div class="card-head"><h2>Disks and encryption</h2><span class="sub">data at rest: {% if record.platform == "windows" %}BitLocker{% else %}LUKS{% endif %}, volume by volume</span></div>
+  {% if volumes %}<div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Volume</th><th>File system</th><th class="num">Size</th><th>Encrypted</th><th>Method</th></tr></thead>
+    <tbody>{% for v in volumes %}<tr><td class="title mono">{{ v.mount }}{% if v.label %}<span class="sub">{{ v.label }}</span>{% endif %}</td><td class="small">{{ v.fs|default:"–" }}{% if v.device %}<span class="sub mono">{{ v.device }}</span>{% endif %}</td>
+      <td class="num small">{{ v.size_text }}{% if v.free_text %}<span class="sub">{{ v.free_text }} free</span>{% endif %}</td>
+      <td>{% if v.encrypted %}<span class="badge tone-good">Yes</span>{% elif v.encrypted is False %}<span class="badge tone-critical">No</span>{% else %}<span class="badge tone-muted">Not told</span>{% endif %}</td><td class="small">{{ v.how|default:"–" }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="empty compact">{% icon "hard-drive" %}<h3>Its volumes were not read</h3><p>Scan it with “Security settings” selected.</p></div>{% endif %}
+  {% if disks %}<p class="card-foot pad">Disks: {% for d in disks %}{% if d.model %}{{ d.model }}{% else %}<span class="mono">{{ d.name }}</span>{% endif %}{% if d.size_text %} ({{ d.size_text }}){% endif %}{% if d.serial %} <span class="mono">{{ d.serial }}</span>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  {% if bitlocker_policy %}<p class="card-foot pad">BitLocker policy on this host: {% for name, value in bitlocker_policy %}<span class="chip">{{ name }} <span class="mono">{{ value }}</span></span>{% endfor %}</p>{% endif %}
+</div>
+
+<div class="card section" id="security">
+  <div class="card-head"><h2>Security settings{% info "Beside each, the controls and the inspection checklist items it is evidence for." %}</h2><span class="sub">{% if record.security_at %}read {{ record.security_at|date:"j M Y H:i" }}{% else %}not read{% endif %}</span></div>
+  {% if answers %}<dl class="check-list">
+    {% for a in answers %}<dt>{{ a.label }}{% if a.controls %}<span class="sub">evidence for {% for c in a.controls %}<a href="{% url 'control_detail' c %}#ties">{{ c }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</dt>
+    <dd><span class="check-cell state-{{ a.state }} tone-{{ a.tone }}"><span class="check-dot state-{{ a.state }}"></span><span>{{ a.value }}</span></span>{% if a.detail %}<span class="why">{{ a.detail }}</span>{% endif %}
+      {% if a.items %}<span class="why">Answers {% for item in a.items %}<a class="chip" href="{% url 'readiness' %}?list={{ item.kind }}&amp;open={{ item.number }}#item-{{ item.pk }}" title="{{ item.text|truncatechars:160 }}">{{ item.ref }}</a>{% endfor %} of the inspection checklist.</span>{% endif %}</dd>{% endfor %}
+  </dl>{% else %}<div class="empty compact">{% icon "shield" %}<h3>Its security settings were not read</h3><p>Scan it with “Security settings” selected.</p></div>{% endif %}
+  {% if administrators %}<p class="card-foot">Local administrators: {% for name in administrators %}<span class="chip mono">{{ name }}</span>{% endfor %}</p>{% endif %}
+  {% if services %}<details class="fold"><summary>Protection services ({{ services|length }})</summary>
+    <div class="table-wrap"><table class="table compact"><thead><tr><th>Service</th><th>State</th><th>Starts</th></tr></thead><tbody>
+    {% for s in services %}<tr><td class="title mono">{{ s.name }}{% if s.label %}<span class="sub">{{ s.label }}</span>{% endif %}</td><td class="small">{{ s.status|default:"–" }}</td><td class="small">{{ s.start|default:"–" }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+</div>
+
+{% if packages %}<div class="card flush section" id="packages">
+  <div class="card-head"><h2>{% if packages.windows %}Updates installed{% else %}Package history{% endif %}</h2><span class="sub">{% if packages.rows %}the newest {{ packages.rows|length }}{% if packages.total %} of {{ packages.total|intcomma }}{% endif %}{% if packages.source %}, from {% if packages.windows %}{{ packages.source }}{% else %}{{ packages.source }}'s history{% endif %}{% endif %}{% else %}not read{% endif %}</span></div>
+  {% if packages.rows %}<div class="table-wrap"><table class="table compact">
+    <thead><tr><th>{% if packages.windows %}Update{% else %}ID{% endif %}</th><th>When</th><th>By</th><th>{% if packages.windows %}Kind{% else %}Command{% endif %}</th>{% if not packages.windows %}<th>Changed</th><th>Result</th>{% endif %}</tr></thead>
+    <tbody>{% for t in packages.rows %}<tr><td class="mono small">{{ t.id }}</td><td class="small nowrap">{{ t.when|date:"j M Y H:i"|default:"–" }}</td><td class="small">{{ t.user|default:"–" }}</td>
+      <td class="small">{% if t.command %}<span class="mono">{{ t.command|truncatechars:90 }}</span>{% else %}<span class="faint">–</span>{% endif %}{% if t.some %}<span class="sub" title="{{ t.some|join:' ' }}">{{ t.some|slice:":4"|join:", " }}{% if t.packages > 4 %} and {{ t.packages|add:"-4" }} more{% endif %}</span>{% endif %}</td>
+      {% if not packages.windows %}<td class="small nowrap">{{ t.packages }}{% if t.actions %}<span class="sub">{% for word, n in t.actions %}{{ word }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</span>{% endif %}</td>
+      <td class="small">{% if t.result == "Error" %}<span class="badge tone-critical">Error</span>{% else %}{{ t.result|default:"–" }}{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="card-foot pad">{% if packages.unread %}{{ packages.unread }}{% elif packages.none %}This host keeps no yum or dnf history.{% else %}Read by a scan of 5.7 or later with the security settings.{% endif %}</p>{% endif %}
+</div>{% endif %}
+
+<div class="card flush section" id="software">
+  <div class="card-head"><h2>Installed software</h2><span class="sub">{% if q %}{{ software_shown|intcomma }} of {% endif %}{{ software_total|intcomma }} {% if package_kind %}{{ package_kind }} package{{ software_total|pluralize }}{% else %}program{{ software_total|pluralize }}{% endif %}{% if software_at %} · listed {{ software_at|date:"j M Y H:i" }}{% endif %}</span>
+    <span class="tools no-print"><a class="btn btn-sm" href="{% url 'software' %}?q={{ record.shown_name|urlencode }}">{% icon "package" %}Software baseline</a>{% if software_total %}<a class="btn btn-sm" href="?format=csv{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{% icon "download" %}CSV</a>{% endif %}</span></div>
+  {% if software_total %}
+  <form class="filters no-print" method="get" action="#software" style="padding: 0 18px"><div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Name, vendor, version…" aria-label="Find software on this host"></div><button class="btn">{% icon "search" %}Find</button>{% if q %}<a class="btn btn-ghost" href="{% url 'collect_host' record.pk %}#software">Clear</a>{% endif %}</form>
+  <div class="table-wrap tall"><table class="table compact">
+    <thead><tr><th>Name</th><th>Version</th><th>Vendor</th><th>Architecture</th><th>Installed</th></tr></thead>
+    <tbody>{% for r in software %}<tr><td class="title">{{ r.name }}{% if r.unsigned %} <span class="tag tag-warn">unsigned</span>{% endif %}{% if r.summary %}<span class="sub">{{ r.summary|truncatechars:110 }}</span>{% endif %}</td><td class="mono small">{{ r.version }}</td><td class="small">{{ r.vendor|truncatechars:50 }}</td><td class="small">{{ r.arch }}</td><td class="small nowrap">{{ r.installed|date:"j M Y"|default:"" }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">Nothing on this host is called that.</td></tr>{% endfor %}</tbody></table></div>
+  {% if software_shown > software|length %}<p class="card-foot pad">The first {{ software|length|intcomma }} are shown: the CSV has all {{ software_shown|intcomma }}.</p>{% endif %}
+  {% else %}<div class="empty compact">{% icon "package" %}<h3>Its software was not listed</h3><p>Scan it with “Installed software” selected.</p></div>{% endif %}
+</div>
+
+<div class="card flush section" id="history">
+  <div class="card-head"><h2>Scan history</h2></div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>When</th><th>Scan</th><th>Result</th><th>Via</th><th>Credential</th><th class="num">Seconds</th></tr></thead>
+    <tbody>{% for h in history %}<tr><td class="nowrap">{% if can_edit %}<a href="{% url 'collect_pull' h.pull_id %}">{{ h.pull.created_at|date:"j M Y H:i" }}</a>{% else %}{{ h.pull.created_at|date:"j M Y H:i" }}{% endif %}</td><td>{{ h.pull.scope_name }}<span class="sub mono">{{ h.address }}{% if h.moved_to %} → {{ h.moved_to }}{% endif %}</span></td>
+      <td><span class="badge tone-{% if h.status == "collected" %}good{% elif h.status == "partial" %}warning{% elif h.status == "unreachable" or h.status == "device" %}muted{% elif h.status == "closed" %}warning{% else %}critical{% endif %}">{{ h.get_status_display }}</span>{% if h.detail %}<span class="sub">{{ h.detail }}</span>{% endif %}</td>
+      <td class="small">{{ h.via_label|default:"–" }}</td><td class="small">{{ h.account }}</td><td class="num">{{ h.seconds|floatformat:1 }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">No run is on file for it (the runs that read it have been cleaned up).</td></tr>{% endfor %}</tbody></table></div>
+</div>
+
+<div class="card section" id="raw">
+  <details class="fold"><summary>Raw readings ({{ raw|length }} group{{ raw|length|pluralize }})</summary>
+    <p class="muted small">Every fact the answers above are worked out from: what the host printed, as it printed it. No password, key or hash is among it: of a file that holds one only a count is read.</p>
+    {% for group in raw %}<h3 class="raw-name">{{ group.name }}</h3><pre class="log small">{% for line in group.lines %}{{ line }}
+{% endfor %}</pre>{% empty %}<p class="muted">Its security settings were not read, so there is nothing here beyond what is above.</p>{% endfor %}
+  </details>
+</div>
+{% endblock %}

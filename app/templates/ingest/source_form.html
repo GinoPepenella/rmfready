@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{{ source.name }} · Watched folders{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'imports' %}">Import</a> / <a href="{% url 'sources' %}">Watched folders</a> /</div>
+  <h1>{{ source.name }}</h1>
+</div></div>
+<div class="card" style="max-width: 980px">
+  <form method="post" data-path-form data-check-url="{% url 'import_check' %}">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid">{% include "partials/form_fields.html" with wide_fields="path" %}</div>
+    <p class="path-state faint small" data-path-state aria-live="polite"></p>
+    <div class="form-actions">
+      <button class="btn btn-primary">Save</button>
+      
+      <a class="btn btn-ghost" href="{% url 'sources' %}">Cancel</a>
+    </div>
+  </form>
+  <form method="post" action="{% url 'source_delete' source.pk %}" class="form-actions" data-confirm="Stop watching this folder? What was imported from it stays on file.">{% csrf_token %}
+    <button class="btn btn-danger">{% icon "trash" %}Stop watching</button>
+    <span class="faint small">The folder itself is not touched.</span>
+  </form>
+</div>
+{% endblock %}

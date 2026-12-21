@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% load monitoring viz humanize charts %}
+{% block title %}{{ system.acronym }} dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ system.name }}</h1>
+    <p class="lede">{{ system.get_auth_status_display }}{% if system.package_id %} · eMASS {{ system.package_id }}{% endif %}{% if system.system_type %} · {{ system.system_type }}{% endif %}
+      · NIST SP 800-53 Rev {{ system.revision }} · {{ system.baseline_label }}{% if system.assessment_date %} · next assessment {{ system.assessment_date|date:"j M Y" }}{% endif %}</p>
+  </div>
+  <div class="actions no-print">
+  </div>
+</div>
+
+{% if card.score is None %}
+<div class="card"><div class="empty">{% icon "upload" %}<h3>No evidence for {{ system.acronym }} yet</h3>
+  <p>Upload the STIG checklists (a .zip of .ckl / .cklb files works) and the Nessus scans for this ATO.</p>
+  {% if can_edit %}<p><a class="btn btn-primary" href="{% url 'imports' %}">{% icon "upload" %}Import</a></p>{% endif %}</div></div>
+{% else %}
+
+{% include "posture/_glance.html" with ledger_url="#ledger" %}
+
+<div class="hero section">
+  <div class="card" id="conditions">
+    <div class="card-head"><h2>Conditions</h2>
+      <div class="tools"><span class="badge tone-{% if card.failed_gates %}warning{% else %}good{% endif %}">{{ card.met_gates|length }} of {{ gates|length }} met</span></div></div>
+    {# What is not met is shown in full, with the page it is fixed on and what fixing it is worth; what is met is a line each. #}
+    <ul class="gates">
+      {% for gate in failing %}
+      <li><a class="gate {{ gate.state }}" href="{% url gate.link %}">
+        {% icon "triangle-alert" %}
+        <span><span class="gate-label">{{ gate.label }}</span><br><span class="gate-detail">{{ gate.detail }}{% if gate.measure or gate.gain %} <span class="gate-limit">{% if gate.measure %}{{ gate.measure }}{% endif %}{% if gate.measure and gate.gain %} · {% endif %}{% if gate.gain %}fixing it is worth about +{{ gate.gain|floatformat:1 }} on the score{% endif %}</span>{% endif %}</span></span>
+        <span class="gate-value">{{ gate.value }}<span class="th">{{ gate.threshold }}</span></span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% if gates and not card.failed_gates %}<p class="rv-allclear">{% icon "circle-check" %}<span>{% if card.unknown_gates %}None fails: {{ card.met_gates|length }} of {{ card.gates|length }} met, {{ card.unknown_gates|length }} not evaluated yet.{% else %}All {{ card.gates|length }} met.{% endif %}</span></p>{% endif %}
+    {% if card.failed_gates|length < gates|length %}
+    {% if card.failed_gates %}<h3 class="sub-h">Met</h3>{% endif %}
+    <ul class="rv-checks">{% for gate in gates %}{% if gate.state == "pass" %}<li>{% icon "check" %}<a href="{% url gate.link %}" title="{{ gate.detail }}">{{ gate.label }}</a><span class="faint">{{ gate.value }}</span></li>{% endif %}{% endfor %}</ul>
+    {% for gate in gates %}{% if gate.state == "unknown" %}{% ifchanged gate.state %}<h3 class="sub-h">Not evaluated{% info "No evidence yet to check these conditions against." %}</h3>{% endifchanged %}<ul class="rv-checks off"><li>{% icon "circle-help" %}<a href="{% url gate.link %}">{{ gate.label }}</a></li></ul>{% endif %}{% endfor %}
+    {% endif %}
+  </div>
+  <div class="card" id="ledger">
+    <div class="card-head"><h2>Points lost{% info "Every measure that loses points, the largest loss first. The losses add up to 100 less the score." %}</h2><span class="sub">100 − {{ ledger.lost|floatformat:1 }} lost = <strong>{{ card.score|score }}</strong></span></div>
+    {% if contributions %}
+    {% segbar contributions tall=True show="value" unit=" pts" %}
+    <div class="legend">{% for part in contributions %}<span class="key s-{{ part.tone }}"><span class="swatch"></span>{{ part.label }} <span class="val">{{ part.value|floatformat:1 }}</span><span class="faint">of {{ part.max|floatformat:"-1" }}</span></span>{% endfor %}</div>
+    {% endif %}
+    {% include "posture/_ledger.html" %}
+    <details class="fold score-how"><summary>How the score is worked out</summary>
+      <p>Each measure reads from 0 to 100. An area is the weighted average of its measures, and the score is the weighted average of the areas: nothing is added and nothing is taken away afterwards. So a measure carries a fixed number of the 100 points and loses them in proportion to what it lacks to 100, and the losses above add up to what the score lacks to 100.</p>
+      <ul class="reasons">{% for reason in card.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+    </details>
+    <p class="card-foot"><a href="{% url 'scoring' %}">How the score is worked out</a></p>
+  </div>
+</div>
+
+<div class="card flush cat1-focus section">
+  <div class="card-head"><h2>CAT I and critical</h2><span class="sub">{{ focus.total }} distinct open item{{ focus.total|pluralize }}</span>
+    <div class="tools">{% if checklist.todo %}<a class="btn btn-ghost btn-sm no-print" href="{% url 'remediate_checklist' %}">{% icon "list-checks" %}Remediation checklist{% if checklist.todo %} ({{ checklist.todo }}){% endif %}</a>{% endif %}<a class="btn btn-ghost btn-sm no-print" href="{% url 'cat1' %}">All {% icon "arrow-right" %}</a></div></div>
+  {% if focus.items %}
+  <form method="post" action="{% url 'remediate_checklist' %}" data-pick-form>{% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="table-wrap"><table class="table pick-table">
+    <thead><tr>{% if can_edit %}<th class="pick">{% if focus.pickable %}<label class="pick-box" title="Select or clear every CAT I rule shown"><input type="checkbox" data-action="select-all" data-name="rule" aria-label="Select or clear every CAT I rule shown"></label>{% endif %}</th>{% endif %}<th>Severity</th><th>Reference</th><th>Finding</th><th class="num">Assets</th><th class="num">Age</th><th>POA&amp;M</th></tr></thead>
+    <tbody>{% for i in focus.items %}
+      <tr{% if can_edit and i.kind == "stig" %} data-pick-row{% endif %}>
+        {% if can_edit %}<td class="pick">{% if i.kind == "stig" %}<label class="pick-box"><input type="checkbox" name="rule" value="{{ i.rule_id }}" aria-label="Select {{ i.ref }}"></label>{% endif %}</td>{% endif %}
+        <td class="nowrap">{% if i.kind == "stig" %}{% cat_badge 1 %}{% else %}{% sev_badge i.severity %}{% endif %}</td>
+        <td class="nowrap">{% if i.kind == "stig" %}<a class="primary mono" href="{% url 'stig_rule' i.rule_id %}">{{ i.ref }}</a>{% else %}<a class="primary mono" href="{% url 'vuln_plugin' i.ref %}">{{ i.ref }}</a>{% endif %}</td>
+        <td class="title">{{ i.title|truncatechars:120 }}<span class="sub">{% if i.kind == "stig" %}{{ i.context }}{% else %}Nessus plugin{% endif %}{% if i.kev %} · <strong>known exploited</strong>{% elif i.exploit %} · exploit available{% endif %}{% if i.listed %} · <a class="badge has-icon tone-accent" href="{% url 'remediate_checklist' %}">{% icon "list-checks" %}on the remediation checklist</a>{% endif %}</span></td>
+        <td class="num">{{ i.assets }}</td>
+        <td class="num nowrap">{% if i.age is not None %}{{ i.age }} d{% if i.overdue %} <span class="badge has-icon tone-critical" title="Past the remediation deadline">{% icon "clock" %}late</span>{% endif %}{% else %}<span class="zero">–</span>{% endif %}</td>
+        <td class="nowrap">{% if i.poam %}<a href="{% url 'poam_detail' i.poam %}">On POA&amp;M</a>{% elif i.tracked %}On POA&amp;M{% elif i.needs_poam %}<span class="badge tone-serious">None</span>{% else %}<span class="faint" title="Inside its remediation window: a POA&amp;M item is needed only if it is still open after the deadline">Not needed yet</span>{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if can_edit and focus.pickable %}<div class="pick-actions no-print">
+    <button class="btn btn-primary" name="then" value="list" data-needs-pick="rule">{% icon "list-checks" %}Add to checklist</button>
+    <button class="btn" formaction="{% url 'risk_accept' %}" data-needs-pick="rule">{% icon "scale" %}Risk accept</button>
+    <span class="help" data-pick-count="rule" data-one="1 rule selected" data-many="{n} rules selected" data-none="Select the CAT I rules to work on: a click anywhere on a row completes it.">Select the CAT I rules to work on: a click anywhere on a row completes it.</span>
+    {% if focus.stig_rules > focus.pickable %}<a class="btn btn-ghost btn-sm" href="{% url 'cat1' %}?kind=stig">All {{ focus.stig_rules }} CAT I rules {% icon "arrow-right" %}</a>{% endif %}
+  </div>{% endif %}
+  </form>
+  {% else %}
+  <div class="empty">{% icon "shield-check" %}<h3>No open CAT I or critical findings</h3><p>No open CAT I STIG findings and no critical or high vulnerabilities for this ATO.</p></div>
+  {% endif %}
+  {% if accepted.vuln or accepted.stig or documented.vuln or documented.stig %}<p class="card-foot" style="padding: 0 18px 14px">{% icon "scale" %} Not counted above:{% if accepted.vuln or accepted.stig %} <strong>{{ accepted.vuln|intcomma }}</strong> scan finding{{ accepted.vuln|pluralize }} and <strong>{{ accepted.stig|intcomma }}</strong> STIG finding{{ accepted.stig|pluralize }} under a risk acceptance ({{ accepted.cat1|intcomma }} of them CAT I, critical or high){% endif %}{% if documented.vuln or documented.stig %}{% if accepted.vuln or accepted.stig %};{% endif %} <strong>{{ documented.vuln|intcomma }}</strong> scan and <strong>{{ documented.stig|intcomma }}</strong> STIG finding{{ documented.stig|pluralize }} on the POA&amp;M (not counted, for or against){% endif %}. <a href="{% url 'risk' %}">Risk acceptance</a></p>{% endif %}
+  {% if whitelisted.hosts %}<p class="card-foot" style="padding: 0 18px 14px">{% icon "circle-slash" %} Not counted above: <strong>{{ whitelisted.total|intcomma }}</strong> scan finding{{ whitelisted.total|pluralize }} on <strong>{{ whitelisted.hosts }}</strong> whitelisted host{{ whitelisted.hosts|pluralize }}. <a href="{% url 'vuln_hosts' %}">Hosts and whitelist</a></p>{% endif %}
+  {% if excluded_stigs.checklists %}<p class="card-foot" style="padding: 0 18px 14px">{% icon "circle-slash" %} Not counted above: {{ excluded_stigs.checklists }} checklist{{ excluded_stigs.checklists|pluralize }} of {{ excluded_stigs.benchmarks }} STIG{{ excluded_stigs.benchmarks|pluralize }} taken out of the metrics. <a href="{% url 'stig_library' %}?used=here">STIG library</a></p>{% endif %}
+</div>
+{% if acceptance.expired %}<div class="notice tone-critical section">{% icon "clock" %}<div><p><strong>{{ acceptance.expired }} risk acceptance{{ acceptance.expired|pluralize }} {{ acceptance.expired|pluralize:"has,have" }} expired.</strong> The findings {{ acceptance.expired|pluralize:"it,they" }} covered count as open again. <a href="{% url 'risk' %}">Renew or remove</a></p></div></div>
+{% elif acceptance.expiring %}<div class="notice tone-warning section">{% icon "clock" %}<div><p>{{ acceptance.expiring }} risk acceptance{{ acceptance.expiring|pluralize }} expire{{ acceptance.expiring|pluralize:"s," }} within {{ cfg.risk_acceptance.expiring_days }} days. <a href="{% url 'risk' %}">Risk acceptance</a></p></div></div>{% endif %}
+
+<div class="grid cols-3">
+  <div class="card">
+    <div class="card-head"><h2>STIG checks</h2><span class="sub">{{ facts.stig.checklists }} checklist{{ facts.stig.checklists|pluralize }}, {{ facts.stig.benchmarks }} STIG{{ facts.stig.benchmarks|pluralize }}</span>
+      <div class="tools"><a class="btn btn-ghost btn-sm no-print" href="{% url 'stigs' %}">Open {% icon "arrow-right" %}</a></div></div>
+    {% segbar stig_status tall=True %}
+    <div class="legend">{% for s in stig_status %}<span class="key s-{{ s.tone }}"><span class="swatch"></span>{{ s.label }} <span class="val">{{ s.value|intcomma }}</span></span>{% endfor %}</div>
+    <table class="table compact mini">
+      <thead><tr><th>Category</th><th>Results</th><th class="num">Open</th><th class="num">Not reviewed</th></tr></thead>
+      <tbody>{% for row in stig_by_cat %}<tr><td class="nowrap">{% cat_badge row.cat %}</td><td class="meter-cell">{% segbar row.segments %}</td><td class="num">{{ row.open|zero_dash }}</td><td class="num">{{ row.nr|zero_dash }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Open vulnerabilities</h2>
+      <div class="tools">{% include "partials/table_toggle.html" %}<a class="btn btn-ghost btn-sm no-print" href="{% url 'vulns' %}">Open {% icon "arrow-right" %}</a></div></div>
+    {% echart spec.vuln 190 "Open vulnerabilities by severity" %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Controls</h2><span class="sub">{{ controls.total }} in the control set</span>
+      <div class="tools"><a class="btn btn-ghost btn-sm no-print" href="{% url 'controls' %}">Open {% icon "arrow-right" %}</a></div></div>
+    {% segbar control_segments tall=True %}
+    <div class="legend">{% for s in control_segments %}<span class="key s-{{ s.tone }}"><span class="swatch"></span>{{ s.label }} <span class="val">{{ s.value|intcomma }}</span></span>{% endfor %}</div>
+    {% if controls.satisfied %}
+    <p class="muted small" style="margin: 14px 0 6px">Satisfied by{% info "What answers each satisfied control: STIG results on the hosts, a capability, or both." %}</p>
+    {% segbar source_segments %}
+    <div class="legend">{% for s in source_segments %}<span class="key s-{{ s.tone }}"><span class="swatch"></span>{{ s.label }} <span class="val">{{ s.value|intcomma }}</span></span>{% endfor %}</div>
+    {% endif %}
+    {% if lift %}<p class="card-foot">The capabilities applied to {{ system.acronym }} are worth <strong>{{ lift.change|signed }}</strong> point{{ lift.change|pluralize }}: it scores {{ lift.with|score }} with them and {{ lift.without|score }} without.</p>{% endif %}
+    {% if controls.partial %}<p class="card-foot">{{ controls.partial|intcomma }} control{{ controls.partial|pluralize }} {{ controls.partial|pluralize:"is,are" }} partially satisfied: {{ facts.stig.compensated|default:0|intcomma }} open host finding{{ facts.stig.compensated|default:0|pluralize }} on a requirement a capability answers.</p>{% endif %}
+  </div>
+</div>
+
+{% if controls.evidenced %}
+{% monitoring_card system %}
+
+{% endif %}
+
+<div class="grid cols-2">
+  <div class="card"><div class="card-head"><h2>CAT I trend{% info "Open CAT I STIG findings, and critical and high vulnerabilities, on the day of each scan and checklist." %}</h2>{% if spec.cat1 %}<span class="sub">since {{ spec.cat1_since|isodate }}</span>{% endif %}{% if spec.cat1 %}<div class="tools">{% include "partials/table_toggle.html" %}</div>{% endif %}</div>
+    {% if spec.cat1 %}{% echart spec.cat1 300 "Open CAT I STIG findings and critical and high vulnerabilities over time" %}{% else %}<div class="empty compact"><p>The lines begin with the second day there is evidence for.</p></div>{% endif %}</div>
+  <div class="card">
+    <div class="card-head"><h2>By STIG{% info "Open STIG findings by STIG and category." %}</h2><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% if spec.benchmarks %}{% echart spec.benchmarks 300 "Open STIG findings by STIG and category" %}{% else %}<div class="empty compact"><p>No checklists yet.</p></div>{% endif %}
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><h2>Riskiest assets{% info "The assets whose open findings weigh most, weighted by severity." %}</h2><span class="sub">open findings weighted CAT I ×{{ cfg.severity_weights.cat1|floatformat:"-1" }}, II ×{{ cfg.severity_weights.cat2|floatformat:"-1" }}, III ×{{ cfg.severity_weights.cat3|floatformat:"-1" }}</span>
+      <div class="tools"><a class="btn btn-ghost btn-sm no-print" href="{% url 'assets' %}">All assets {% icon "arrow-right" %}</a></div></div>
+    {% if weakest %}{% hbars weakest "40%" %}
+    <div class="legend"><span class="key s-critical"><span class="swatch"></span>CAT I, critical, high</span><span class="key s-serious"><span class="swatch"></span>CAT II, medium</span><span class="key s-warning"><span class="swatch"></span>CAT III, low</span></div>
+    {% else %}<div class="empty compact"><p>No open findings on any asset.</p></div>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Evidence currency{% info "How recent the scans and checklists on file are, and how many STIG checks have a result." %}</h2></div>
+    <div class="meter-list">
+      {% for row in currency %}
+      <a class="meter-row" href="{% url row.url %}{{ row.query }}">
+        <span class="meter-name">{{ row.label }}{% info row.about %}</span>
+        <span class="meter-figure">{% if row.pct is None %}–{% else %}{{ row.pct|pct:0 }}{% endif %} <span class="faint">{{ row.value|intcomma }} of {{ row.of|intcomma }}</span></span>
+        {% meter row.pct label=row.label %}
+      </a>
+      {% endfor %}
+    </div>
+    {% if facts.software.reports %}<p class="card-foot">Software baseline: {{ facts.software.titles|intcomma }} titles on {{ facts.software.hosts }} host{{ facts.software.hosts|pluralize }}{% if facts.software.unapproved %}, {{ facts.software.unapproved }} unapproved{% endif %}. <a href="{% url 'software' %}">Open</a></p>{% endif %}
+  </div>
+</div>
+
+<div class="card flush section">
+    <div class="card-head"><h2>Top fixes{% info "The open STIG rules on the most assets: one fix closes many findings." %}</h2></div>
+    {% if top_rules %}
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Rule</th><th>CAT</th><th>Requirement</th><th class="num">Assets</th></tr></thead>
+      <tbody>{% for r in top_rules %}<tr>
+        <td class="nowrap"><a class="primary mono" href="{% url 'stig_rule' r.rule_id %}">{{ r.ref }}</a></td>
+        <td class="nowrap">{% cat_badge r.cat %}</td>
+        <td class="title">{{ r.title|truncatechars:100 }}<span class="sub">{{ r.context }}</span></td>
+        <td class="num">{{ r.assets }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="empty compact"><p>No open STIG findings.</p></div>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

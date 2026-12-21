@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ capability.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'capabilities' %}">Capabilities</a> / {{ capability.category }} /</div>
+    <h1>{{ capability.name }}</h1>
+    <p class="lede">{{ capability.summary }}</p>
+  </div>
+  <div class="actions no-print">
+    {% if can_edit %}
+      {% if not capability.builtin %}<a class="btn" href="{% url 'capability_edit' capability.key %}">{% icon "pencil" %}Edit</a>
+      <form class="inline-form" method="post" action="{% url 'capability_delete' capability.key %}" data-confirm="Delete {{ capability.name }} from the catalog?">{% csrf_token %}<button class="btn btn-danger">{% icon "trash" %}Delete</button></form>
+      {% else %}<form class="inline-form" method="post" action="{% url 'capability_copy' capability.key %}">{% csrf_token %}<button class="btn" title="Make an editable copy to change what it maps to">{% icon "copy" %}Copy to edit</button></form>{% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" class="cap-apply">{% csrf_token %}
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><h2>{% if existing %}Applied to {{ system.acronym }}{% else %}Apply to {{ system.acronym }}{% endif %}</h2>
+      {% if existing %}<span class="sub">since {{ existing.created_at|date:"j M Y" }}{% if existing.created_by %} by {{ existing.created_by }}{% endif %}</span>{% endif %}</div>
+    <fieldset class="plain">
+      <legend>Which parts are in effect</legend>
+      {% for c in components %}
+      <label class="option{% if c.checked %} current{% endif %}"><input type="checkbox" name="components" value="{{ c.component.key }}"{% if c.checked %} checked{% endif %}{% if not can_edit %} disabled{% endif %}>
+        <span><span class="primary">{{ c.component.label }}</span>
+          <span class="sub">{{ c.controls|length }} control{{ c.controls|length|pluralize }}{% if c.system_count %}, {{ c.system_count }} enforced system-wide{% else %}, all for the device itself{% endif %} · {{ c.component.source }}</span></span></label>
+      {% endfor %}
+    </fieldset>
+    <div class="form-grid" style="margin-top: 14px">
+      <div class="field"><label for="cap-status">Status</label><select id="cap-status" name="status"{% if not can_edit %} disabled{% endif %}>{% for value, text in status_choices %}<option value="{{ value }}"{% if values.status == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="cap-provider">Provided by</label><input type="text" id="cap-provider" name="provider" value="{{ values.provider }}" maxlength="200" placeholder="System-specific, or inherited from …"{% if not can_edit %} disabled{% endif %}>
+        <span class="help">For an inherited capability, name the providing ATO.</span></div>
+      <div class="field wide"><label for="cap-mode">Counts as</label><select id="cap-mode" name="mode"{% if not can_edit %} disabled{% endif %}>{% for value, text in mode_choices %}<option value="{{ value }}"{% if values.mode == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+        <span class="help">As mapped, the capability takes precedence over open {% for c in offset_cats %}{{ c|cat_label }}{% if not forloop.last %}, {% endif %}{% empty %}no{% endfor %} host findings on a requirement it answers: such a control shows as partially satisfied (<a href="{% url 'scoring' %}#m-controls">how the score is worked out</a>). As evidence only, it fills gaps and never stands in for an open finding.</span></div>
+      <div class="field wide"><label for="cap-statement">Implementation statement</label><textarea id="cap-statement" name="statement" rows="4"{% if not can_edit %} disabled{% endif %}>{{ values.statement }}</textarea>
+        <span class="help">How this is implemented for {{ system.acronym }}, as you would tell the assessor: models, where it sits, who operates it. It is shown as the justification on every control this capability answers.</span></div>
+      {% if other_systems and can_edit %}
+      <fieldset class="plain field wide"><legend>Apply it to these ATOs as well</legend>
+        <div class="also-list">{% for o in other_systems %}<label class="tailor-check" style="font-weight: 400"><input type="checkbox" name="also" value="{{ o.system.pk }}"{% if o.checked %} checked{% endif %}> {{ o.system.acronym }}{% if o.has %} <span class="faint">(has it: its settings are replaced with these)</span>{% endif %}</label>{% endfor %}</div>
+        <span class="help">Ticked ATOs get this capability with the same parts, status, statement and settings when you apply it here.</span>
+      </fieldset>
+      {% endif %}
+    </div>
+    {% if can_edit %}
+    <div class="form-actions">
+      <button class="btn" name="action" value="preview">{% icon "eye" %}Preview</button>
+      <button class="btn btn-primary" name="action" value="apply">{% icon "check" %}{% if existing %}Save changes{% else %}Apply to {{ system.acronym }}{% endif %}</button>
+      {% if existing %}<span class="spacer" style="flex: 1"></span><button class="btn btn-danger" formaction="{% url 'capability_remove' capability.key %}" formnovalidate data-confirm="Remove {{ capability.name }} from {{ system.acronym }}? The controls it answers go back to what the checklists alone show.">{% icon "x" %}Remove</button>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Effect{% info "What applying it changes for the controls of this ATO." %}</h2>{% if can_edit and preview %}<span class="sub">untick what it should not claim</span>{% endif %}</div>
+    <input type="hidden" name="had_excluded" value="{{ values.excluded|join:',' }}">
+    <input type="hidden" name="had_rule_added" value="{{ values.rules_added|join:' ' }}">
+    <input type="hidden" name="had_rule_removed" value="{{ values.rules_removed|join:' ' }}">
+    {% if preview %}
+    <p><span class="big-number">{{ flips }}</span> control{{ flips|pluralize }} become{{ flips|pluralize:"s," }} satisfied{% if partials %} and <strong>{{ partials }}</strong> partially satisfied{% endif %}; {{ answered }} in the control set {{ answered|pluralize:"is,are" }} answered by it{% if preview_outside %} (and {{ preview_outside }} outside the set){% endif %}{% if unclaimed %}; <strong>{{ unclaimed }}</strong> {{ unclaimed|pluralize:"is,are" }} not claimed from it{% endif %}.</p>
+    <input type="hidden" name="ctl_shown" value="{% for r in preview %}{{ r.control_id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+    <div class="table-wrap preview-table"><table class="table compact pick-table edit-table">
+      <thead><tr><th class="pick"><span class="sr-only">Claimed from it</span></th><th>Control</th><th>Now</th><th></th><th>With it</th></tr></thead>
+      <tbody>{% for r in preview %}{% if r.control_id == first_outside %}<tr class="group-row"><th colspan="5" scope="colgroup">Outside the set</th></tr>{% endif %}
+      <tr class="{% if r.changed %}changed{% endif %}{% if not r.claimed %} off{% endif %}"{% if can_edit %} data-pick-row{% endif %}>
+        <td class="pick"><label class="pick-box"><input type="checkbox" name="ctl_on" value="{{ r.control_id }}" aria-label="{{ r.control_id }} is claimed from this capability"{% if r.claimed %} checked{% endif %}{% if not can_edit %} disabled{% endif %}></label></td>
+        <td><a class="primary" href="{% url 'control_detail' r.control_id %}" title="{{ r.title }}">{{ r.control_id }}</a></td>
+        <td>{% if r.before %}{% control_badge r.before.status %}{% else %}{% control_badge "none" %}{% endif %}</td>
+        <td class="faint">{% icon "arrow-right" %}</td>
+        <td>{% if r.claimed %}{% control_badge r.after.status %}{% if r.offset > 0 %}<span class="sub">over {{ r.offset }} open finding{{ r.offset|pluralize }}</span>{% endif %}{% else %}<span class="muted">not claimed</span>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% elif values.status == "planned" %}<p class="muted">A planned capability is recorded but does not count until it is in place.</p>
+    {% else %}<p class="muted">With the selected parts it answers no control in {{ system.acronym }}'s control set.</p>{% endif %}
+    <div class="field" style="margin-top: 14px"><label for="cap-claimed">Controls it also answers for {{ system.acronym }}</label>
+      <input type="text" id="cap-claimed" name="claimed" value="{{ form.claimed }}" placeholder="e.g. SC-7(21), CM-7 b, CCI-001097"{% if not can_edit %} disabled{% endif %}>
+      <span class="help">Controls, lettered items or CCIs the catalog does not map it to but that it answers here. They show on those controls with your implementation statement; empty the box to take them back.</span></div>
+    {% if in_use %}<p class="card-foot">Also applied to: {% for a in in_use %}<span class="tag">{{ a.system.acronym }}</span> {% endfor %}</p>{% endif %}
+  </div>
+</div>
+
+<div class="card section" id="rules">
+  <div class="card-head"><h2>STIG rules{% info "The STIG rules of this ATO whose open findings it takes precedence over." %}</h2>
+    {% if not rules.why_not %}<span class="sub">{{ rules.findings|intcomma }} open finding{{ rules.findings|pluralize }} held{% if rules.added %} · {{ rules.added }} rule{{ rules.added|pluralize }} added by hand{% endif %}{% if rules.removed %} · {{ rules.removed }} subtracted{% endif %}</span>{% endif %}</div>
+  {% if rules.why_not == "evidence" %}<p class="muted">Applied as evidence only, it takes precedence over no host finding, so there is no rule to list. Choose “As mapped” under How it counts to let it answer open findings.</p>
+  {% elif rules.why_not == "planned" %}<p class="muted">Nothing yet: a capability answers findings once it is in place with at least one part.</p>
+  {% else %}
+  <p class="muted">The capability takes precedence over the open findings of these rules{% if offset_cats|length < 3 %} ({% for c in offset_cats %}{{ c|cat_label }}{% if not forloop.last %}, {% endif %}{% empty %}no category{% endfor %} only){% endif %}. On the checklists they stay Open; the controls they belong to show as partially satisfied.
+    {% if can_edit %}Untick a rule (an SV) it does not really answer for {{ system.acronym }}: the finding counts as open again. Add a rule it answers although the mapping does not reach it.{% endif %}</p>
+  {% if rules.rows %}
+  <input type="hidden" name="rule_shown" value="{% for r in rules.rows %}{{ r.token }} {% endfor %}">
+  <div class="table-wrap rules-table"><table class="table compact pick-table edit-table">
+    <thead><tr><th class="pick"><span class="sr-only">Answered by it</span></th><th>Rule</th><th>Category</th><th>Requirement</th><th class="num">Open</th></tr></thead>
+    <tbody>{% for r in rules.rows %}
+    <tr class="{% if r.state == 'removed' %}off{% endif %}"{% if can_edit %} data-pick-row{% endif %}>
+      <td class="pick"><label class="pick-box"><input type="checkbox" name="rule_on" value="{{ r.token }}" aria-label="{{ r.token }} is answered by this capability"{% if r.state != 'removed' %} checked{% endif %}{% if not can_edit %} disabled{% endif %}></label></td>
+      <td class="nowrap">{% if r.rule_pk %}<a class="primary mono" href="{% url 'stig_rule' r.rule_pk %}">{{ r.token }}</a>{% else %}<span class="primary mono">{{ r.token }}</span>{% endif %}{% if r.stig_id %}<span class="sub mono">{{ r.stig_id }}</span>{% endif %}</td>
+      <td class="nowrap">{% cat_badge r.cat %}</td>
+      <td>{{ r.title|truncatechars:150 }}
+        {% if r.state == "added" %}<span class="badge tone-accent">added by hand</span>{% if not r.held %} <span class="badge tone-warning" title="A capability does not take precedence over findings of this category">not held: {{ r.cat|cat_label }}</span>{% endif %}{% elif r.state == "removed" %}<span class="badge tone-muted">subtracted: stays open</span>{% endif %}
+        {% if r.benchmark %}<span class="sub">{{ r.benchmark }}</span>{% endif %}</td>
+      <td class="num nowrap">{% if r.n %}{{ r.n|intcomma }}<span class="sub">on {{ r.hosts }} host{{ r.hosts|pluralize }}</span>{% else %}<span class="zero">–</span><span class="sub">none now</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if rules.more %}<p class="card-foot">And {{ rules.more|intcomma }} more rule{{ rules.more|pluralize }} answered through the mapping, with fewer open findings. To subtract one that is not listed, type its number below.</p>{% endif %}
+  {% else %}<p class="muted">{{ system.acronym }} has no open finding this capability answers{% if not preview %} with these settings{% endif %}.</p>{% endif %}
+  {% if can_edit %}
+  <div class="form-grid" style="margin-top: 14px">
+    <div class="field"><label for="cap-rules-add">Additional rules</label>
+      <input type="text" id="cap-rules-add" name="rules_add" value="{{ form.rules_add }}" placeholder="SV-257777, V-257778 or a STIG ID such as RHEL-09-211010">
+      <span class="help">Rules whose open findings this capability answers for {{ system.acronym }} although no CCI it maps to reaches them. Several can be entered, separated by commas or spaces.</span></div>
+    <div class="field"><label for="cap-rules-subtract">Subtract rules</label>
+      <input type="text" id="cap-rules-subtract" name="rules_subtract" value="{{ form.rules_subtract }}" placeholder="SV-257779">
+      <span class="help">Rules it does not answer here, by number: the same as unticking them above. Their findings stay open.</span></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn" name="action" value="preview">{% icon "eye" %}Preview</button>
+    <button class="btn btn-primary" name="action" value="apply">{% icon "check" %}{% if existing %}Save changes{% else %}Apply to {{ system.acronym }}{% endif %}</button>
+    <span class="help">A rule is kept by its SV number without the revision, so a choice made here still holds when DISA revises the rule.</span>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+</form>
+
+<div class="card section">
+  <div class="card-head"><h2>Mapping{% info "The controls and CCIs it answers, with the DISA requirements behind each." %}</h2><span class="sub">NIST SP 800-53 Rev {{ system.revision }} · through DISA's CCIs</span></div>
+  <p class="muted"><span class="badge tone-accent">System-wide</span> the capability enforces the requirement for the whole boundary.
+    <span class="badge tone-muted">The device itself</span> the requirement is met on the capability's own platform. Either way, where a host has an open finding on the same CCI the capability takes precedence and the control is partially satisfied.</p>
+  {% for c in components %}
+  <details class="fold cap-component"{% if c.checked %} open{% endif %}>
+    <summary>{{ c.component.label }} <span class="faint">{{ c.controls|length }} control{{ c.controls|length|pluralize }} · {{ c.component.get_basis_display }}</span></summary>
+    <p class="muted small">{{ c.component.source }}</p>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Control</th><th>Scope</th><th>CCIs{% info "Each CCI, with the DISA requirements behind it." %}</th></tr></thead>
+      <tbody>{% for control in c.controls %}<tr>
+        <td class="nowrap"><a class="primary" href="{% url 'control_detail' control.control_id %}">{{ control.control_id }}</a><span class="sub">{{ control.title|truncatechars:38 }}</span></td>
+        <td class="nowrap">{% if control.system %}<span class="badge tone-accent">System-wide</span>{% else %}<span class="badge tone-muted">The device itself</span>{% endif %}</td>
+        <td>{% for cci in control.ccis %}<div class="cci-line"><span class="mono">{{ cci.cci_id }}</span> <span class="faint">{{ cci.item }}</span>
+          {% if cci.requirements %}{% for r in cci.requirements|slice:":2" %}<span class="sub"><span class="mono">{{ r.0 }}</span> {{ r.1|truncatechars:170 }}</span>{% endfor %}
+          {% elif cci.why %}<span class="sub">{{ cci.why }}</span>{% else %}<span class="sub">{{ cci.definition|truncatechars:170 }}</span>{% endif %}</div>{% endfor %}</td>
+      </tr>{% empty %}<tr><td colspan="3" class="muted">Maps to no control of Revision {{ system.revision }}.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% endfor %}
+</div>
+{% endblock %}

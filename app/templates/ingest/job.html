@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ job.label|default:"Upload" }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs">{% if job.system %}<a href="{% url 'overview' %}">{{ job.system.acronym }}</a> / {% endif %}<a href="{% url 'imports' %}">Import</a> /</div>
+    <h1>{{ job.label|default:"Upload" }}</h1>
+    <p class="lede">{{ job.created_at|date:"j M Y H:i" }}{% if job.username %} by {{ job.username }}{% endif %}{% if job.seconds %} · took {{ job.seconds|floatformat:0 }} s{% endif %}{% if job.source %} · watched folder <a href="{% url 'sources' %}">{{ job.source.name }}</a>{% endif %}</p></div>
+  <div class="actions no-print">
+    {% if undoable and can_edit %}<form class="inline-form" method="post" action="{% url 'undo' %}" data-confirm="Undo this upload? Everything it changed goes back to how it was.">{% csrf_token %}<input type="hidden" name="action" value="{{ job.action.pk }}"><input type="hidden" name="next" value="{% url 'import_job' job.pk %}"><button class="btn" data-busy="Undoing…">{% icon "undo" %}Undo upload</button></form>{% endif %}
+    {% if job.system %}<a class="btn btn-primary" href="{% url 'overview' %}">{% icon "gauge" %}Dashboard</a>{% endif %}
+  </div>
+</div>
+
+{% if not job.is_finished %}
+<div class="card" data-job-watch="{{ job.pk }}" data-status-url="{% url 'import_status' %}" data-reload="1">
+  <div class="card-head"><h2>{% if job.status == "queued" %}Queued{% else %}Importing{% endif %}</h2><span class="sub" data-job-progress>{{ progress }}</span></div>
+  <div class="meter thick tone-accent{% if job.phase == "scanning" or job.phase == "copying" %} busy{% endif %}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ job.percent }}"><span data-job-bar style="width: {{ job.percent }}%"></span></div>
+  <p class="card-foot">{% if job.source_path %}Reading <span class="mono">{{ job.source_path }}</span>. {% endif %}This page shows the result when the import has finished. You can leave it; the import carries on.</p>
+</div>
+{% else %}
+
+{% if job.action and job.action.state == "undone" %}<div class="notice tone-warning">{% icon "undo" %}<div><p><strong>This upload was undone</strong>{% if job.action.undone_by %} by {{ job.action.undone_by }}{% endif %} on {{ job.action.undone_at|date:"j M Y H:i" }}. The figures below describe what it did at the time. Redo is on the <a href="{% url 'history' %}">History</a> page.</p></div></div>{% endif %}
+{% if job.status == "failed" %}<div class="notice tone-critical">{% icon "octagon-alert" %}<div><p><strong>{{ job.message|default:"The import failed." }}</strong></p></div></div>
+{% elif job.message %}<div class="notice">{% icon "info" %}<div><p>{{ job.message }}</p></div></div>{% endif %}
+
+{% if scan %}
+<div class="card section scan-summary">
+  <div class="card-head"><h2>{% icon "folder-input" %} {{ scan.path }}</h2><span class="sub">{% if scan.kind == "file" %}one file{% elif scan.recursive %}with the folders inside it{% else %}this folder only{% endif %}</span></div>
+  <dl class="facts">
+    <div><dt>Files seen</dt><dd>{{ scan.walked|intcomma }}</dd></div>
+    <div><dt>Likely evidence</dt><dd>{{ scan.evidence_named|intcomma }}</dd><span class="sub">by their name</span></div>
+    <div><dt>Read</dt><dd>{{ scan.queued|intcomma }}</dd><span class="sub">new, or changed since the last import</span></div>
+    <div><dt>Unchanged</dt><dd>{{ scan.unchanged|intcomma }}</dd><span class="sub">since the last import</span></div>
+    <div><dt>Not evidence</dt><dd>{{ scan.other_count|intcomma }}</dd><span class="sub">{% for ext, count in scan.other.items|slice:":5" %}{{ count|intcomma }} {{ ext }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>
+  </dl>
+  {% if scan.over_limit %}<p class="card-foot"><strong>{{ scan.over_limit|intcomma }} more evidence file{{ scan.over_limit|pluralize }} {{ scan.over_limit|pluralize:"was,were" }} left for the next import</strong>: one import reads 20,000 files. Import from the folder again to go on.</p>{% endif %}
+  {% if scan.failed_before %}<p class="card-foot">{{ scan.failed_before }} file{{ scan.failed_before|pluralize }} that could not be imported before {{ scan.failed_before|pluralize:"has,have" }} not changed and {{ scan.failed_before|pluralize:"was,were" }} not tried again. Start the import by hand to try {{ scan.failed_before|pluralize:"it,them" }}.</p>{% endif %}
+  {% if scan.unreadable_count %}<p class="card-foot"><strong>{{ scan.unreadable_count }} place{{ scan.unreadable_count|pluralize }} under the folder could not be opened</strong> with this account: {{ scan.unreadable|slice:":4"|join:"; " }}{% if scan.unreadable_count > 4 %}…{% endif %}</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="kpi-row section">
+  <a class="tile ok" href="?show=done"><span class="tile-label">Imported</span><span class="tile-value">{{ counts.done|intcomma }}</span><span class="tile-sub">file{{ counts.done|pluralize }}</span></a>
+  <a class="tile {% if counts.skipped %}warn{% endif %}" href="?show=skipped"><span class="tile-label">Skipped</span><span class="tile-value">{{ counts.skipped|intcomma }}</span><span class="tile-sub">already on file</span></a>
+  <a class="tile {% if counts.failed %}alert{% else %}ok{% endif %}" href="?show=failed"><span class="tile-label">Failed</span><span class="tile-value">{{ counts.failed|intcomma }}</span><span class="tile-sub">not readable or not recognised</span></a>
+  {% if summary.stig.checklists %}<div class="tile"><span class="tile-label">Checklists</span><span class="tile-value">{{ summary.stig.checklists|intcomma }}</span><span class="tile-sub">{{ summary.stig.replaced|default:0 }} replaced an older one · {{ summary.stig.assets_new|default:0 }} new asset{{ summary.stig.assets_new|default:0|pluralize }}</span></div>{% endif %}
+  {% if summary.library.benchmarks %}<a class="tile" href="{% url 'stig_library' %}"><span class="tile-label">STIGs added{% info "Added to the STIG library." %}</span><span class="tile-value">{{ summary.library.benchmarks|intcomma }}</span><span class="tile-sub">{{ summary.library.rules|default:0|intcomma }} rule{{ summary.library.rules|default:0|pluralize }} · {{ summary.library.mapped|default:0|intcomma }} mapped to controls{% if summary.library.unmapped %} · {{ summary.library.unmapped }} without a CCI{% endif %}{% if summary.library.capabilities %} · {{ summary.library.capabilities }} capabilit{{ summary.library.capabilities|pluralize:"y,ies" }} of the catalog now follow{{ summary.library.capabilities|pluralize:"s," }} the newer release{% endif %}</span></a>{% endif %}
+  {% if summary.vuln.scans %}<div class="tile"><span class="tile-label">Scans</span><span class="tile-value">{{ summary.vuln.scans|intcomma }}</span><span class="tile-sub">{{ summary.vuln.hosts|default:0 }} host{{ summary.vuln.hosts|default:0|pluralize }} · {{ summary.vuln.new_findings|default:0|intcomma }} new, {{ summary.vuln.fixed|default:0|intcomma }} fixed</span></div>{% endif %}
+  {% if summary.poam %}<div class="tile"><span class="tile-label">POA&amp;M items</span><span class="tile-value">{{ summary.poam.items|intcomma }}</span><span class="tile-sub">{{ summary.poam.ongoing }} ongoing · {{ summary.poam.overdue }} overdue</span></div>{% endif %}
+  {% if summary.monitoring %}<a class="tile" href="{% url 'conmon' %}"><span class="tile-label">Monitoring exports</span><span class="tile-value">{{ summary.monitoring.files|intcomma }}</span><span class="tile-sub">{{ summary.monitoring.rows|intcomma }} row{{ summary.monitoring.rows|pluralize }}: {{ summary.monitoring.names|slice:":3"|join:", " }}</span></a>{% endif %}
+  {% if summary.network %}<a class="tile" href="{% url 'network_evidence' %}"><span class="tile-label">Network evidence</span><span class="tile-value">{{ summary.network.files|intcomma }}</span><span class="tile-sub">{% if summary.network.devices %}{{ summary.network.devices|length }} device{{ summary.network.devices|length|pluralize }}: {{ summary.network.devices|slice:":4"|join:", " }}{% if summary.network.devices|length > 4 %}…{% endif %}{% endif %}{% if summary.network.scans %}{% if summary.network.devices %} · {% endif %}{{ summary.network.scans }} scan{{ summary.network.scans|pluralize }} of a network{% endif %}{% if summary.network.subnets %} · {{ summary.network.subnets|length }} subnet{{ summary.network.subnets|length|pluralize }} put on file{% endif %}</span></a>{% endif %}
+  {% if summary.software %}<div class="tile"><span class="tile-label">Software titles</span><span class="tile-value">{{ summary.software.titles|intcomma }}</span><span class="tile-sub">{{ summary.software.reports }} report{{ summary.software.reports|pluralize }}: {{ summary.software.names|join:", " }}{% if summary.software.unapproved %} · {{ summary.software.unapproved }} unapproved{% endif %}</span></div>{% endif %}
+</div>
+
+{% if summary.timeline %}<div class="notice section">{% icon "trending-up" %}<div><p><strong>Older results were added to the timeline:</strong> {% if summary.timeline.scans %}{{ summary.timeline.scans }} scan{{ summary.timeline.scans|pluralize }}{% endif %}{% if summary.timeline.scans and summary.timeline.checklists %} and {% endif %}{% if summary.timeline.checklists %}{{ summary.timeline.checklists }} checklist{{ summary.timeline.checklists|pluralize }}{% endif %}, {% if summary.timeline.first == summary.timeline.last %}of {{ summary.timeline.first|isodate }}{% else %}from {{ summary.timeline.first|isodate }} to {{ summary.timeline.last|isodate }}{% endif %}. Newer ones decide what is open now. A finding an older scan also reports counts from that scan, so it may now be overdue and lower the score. See {% if summary.timeline.scans %}<a href="{% url 'vulns' %}">Vulnerabilities</a>{% endif %}{% if summary.timeline.scans and summary.timeline.checklists %} and {% endif %}{% if summary.timeline.checklists %}<a href="{% url 'stigs' %}">STIGs</a>{% endif %}, “Open over time”.</p></div></div>{% endif %}
+
+{% if changes %}
+<div class="card flush section">
+  <div class="card-head"><h2>Changes</h2><span class="sub">{{ job.system.acronym }}</span></div>
+  <div class="table-wrap"><table class="table change-table">
+    <thead><tr><th>Measure</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th></tr></thead>
+    <tbody>{% for c in changes %}<tr>
+      <td class="primary">{{ c.label }}</td>
+      <td class="num">{% if c.before is None %}<span class="zero">–</span>{% elif c.score %}{{ c.before|score }}{% else %}{{ c.before|intcomma }}{% endif %}</td>
+      <td class="num"><strong>{% if c.after is None %}–{% elif c.score %}{{ c.after|score }}{% else %}{{ c.after|intcomma }}{% endif %}</strong></td>
+      <td class="num">{% if c.delta is None %}<span class="zero">–</span>{% else %}{% delta c.delta good=c.good digits=c.score|yesno:"1,0" %}{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if summary.stig.newly_open or summary.stig.newly_closed %}<p class="card-foot" style="padding: 0 18px 14px">Against the checklists they replaced: {{ summary.stig.newly_open|default:0 }} finding{{ summary.stig.newly_open|default:0|pluralize }} newly open, {{ summary.stig.newly_closed|default:0 }} closed.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if summary.warnings %}
+<div class="card section"><div class="card-head"><h2>Warnings</h2></div>
+  <ul class="reasons">{% for w in summary.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+  {% if summary.ignored_count %}<p class="card-foot">{{ summary.ignored_count }} file{{ summary.ignored_count|pluralize }} in the archive {{ summary.ignored_count|pluralize:"was,were" }} not evidence and {{ summary.ignored_count|pluralize:"was,were" }} left out{% if summary.ignored %}: {{ summary.ignored|slice:":8"|join:", " }}{% if summary.ignored_count > 8 %}…{% endif %}{% endif %}</p>{% endif %}
+</div>
+{% elif summary.ignored_count %}
+<div class="card section"><p class="muted">{{ summary.ignored_count }} file{{ summary.ignored_count|pluralize }} in the archive {{ summary.ignored_count|pluralize:"was,were" }} not evidence and {{ summary.ignored_count|pluralize:"was,were" }} left out: {{ summary.ignored|slice:":8"|join:", " }}{% if summary.ignored_count > 8 %}…{% endif %}</p></div>
+{% endif %}
+
+<div class="card flush section" id="files">
+  <div class="card-head"><h2>Files</h2>
+    <div class="tools"><div class="seg-control"><a href="?"{% if not show %} class="on"{% endif %}>All</a><a href="?show=done"{% if show == "done" %} class="on"{% endif %}>Imported</a><a href="?show=skipped"{% if show == "skipped" %} class="on"{% endif %}>Skipped</a><a href="?show=failed"{% if show == "failed" %} class="on"{% endif %}>Failed</a></div></div></div>
+  {% include "partials/pager.html" with at="top" anchor="files" %}
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>File</th><th>Kind</th><th>Result</th><th>Detail</th></tr></thead>
+    <tbody>{% for f in page %}<tr>
+      <td class="title"><span class="primary">{{ f.name }}</span><span class="sub">{{ f.size|filesize }}{% if f.archive %} · from {{ f.archive }}{% endif %}{% if f.origin and f.origin != f.name %} · <span class="mono">{{ f.origin }}</span>{% endif %}</span></td>
+      <td class="nowrap">{{ kind_label|get:f.kind|default:"–" }}</td>
+      <td class="nowrap">{% if f.status == "done" %}<span class="badge tone-good">Imported</span>{% elif f.status == "skipped" %}<span class="badge tone-warning">Skipped</span>{% elif f.status == "failed" %}<span class="badge tone-critical">Failed</span>{% else %}<span class="badge tone-muted">Queued</span>{% endif %}</td>
+      <td class="small">{% if f.message %}{{ f.message }}{% endif %}
+        {% with s=f.summary %}
+        {% if s.type == "checklist" %}<span class="primary">{{ s.asset }}</span>{% if s.asset_created %} <span class="badge tone-accent">new asset</span>{% endif %}
+          {% for stig in s.stigs %}<span class="sub">{{ stig.stig }} {{ stig.version }}{% if stig.skipped %}: skipped ({{ stig.skipped }}){% elif stig.history %}: of {{ stig.dated|isodate }}, added to the timeline ({{ stig.open }} open){% else %}: {{ stig.open }} open{% if stig.cat1_open %} ({{ stig.cat1_open }} CAT I){% endif %}, {{ stig.not_reviewed }} not reviewed{% if stig.replaced_previous %} · replaced the one on file{% endif %}{% endif %}</span>{% endfor %}
+        {% elif s.type == "benchmark" %}{% for b in s.benchmarks %}<span class="primary"><a href="{% url 'stig_benchmark' b.benchmark %}">{{ b.stig }}</a> {{ b.version }}</span> <span class="badge tone-muted">{{ b.origin }}</span>
+          <span class="sub">Added to the STIG library: {{ b.rules }} rule{{ b.rules|pluralize }}{% if b.new_rules and b.new_rules != b.rules %} ({{ b.new_rules }} new){% endif %}, {{ b.mapped }} mapped to controls through CCIs{% if b.derived %} ({{ b.derived }} through the SRG requirement or control they name){% endif %}{% if b.unmapped %}, {{ b.unmapped }} without a CCI{% endif %}. No result for a host is in this file.</span>{% endfor %}
+        {% elif s.type == "nessus" and s.hosts is not None %}{{ s.hosts }} host{{ s.hosts|pluralize }}: {{ s.critical }} critical, {{ s.high }} high, {{ s.medium }} medium, {{ s.low }} low
+          <span class="sub">{{ s.new_findings }} new · {{ s.still_open }} still open · {{ s.fixed }} fixed · {{ s.reopened }} reopened</span>
+        {% elif s.type == "dataset" %}{{ s.name }}: {{ s.rows|intcomma }} row{{ s.rows|pluralize }}<span class="sub">{{ s.role_label }}{% if s.matched %} · {{ s.matched|intcomma }} matched to {{ job.system.acronym }}{% endif %}</span>
+        {% elif s.type == "poam" %}{{ s.items }} item{{ s.items|pluralize }}: {{ s.ongoing }} ongoing, {{ s.risk_accepted }} risk accepted, {{ s.completed }} completed<span class="sub">names {{ s.controls }} control{{ s.controls|pluralize }} · {{ s.milestones }} milestone{{ s.milestones|pluralize }}</span>
+        {% elif s.type == "software" %}{{ s.report }}: {{ s.titles }} title{{ s.titles|pluralize }}{% if s.hosts %} on {{ s.hosts }} host{{ s.hosts|pluralize }}{% endif %}<span class="sub">{{ s.tables|join:", " }}{% if s.unapproved %} · {{ s.unapproved }} unapproved{% endif %}</span>{% endif %}
+        {% for w in s.warnings|slice:":3" %}<span class="sub">{{ w }}</span>{% endfor %}
+        {% endwith %}</td>
+    </tr>{% empty %}<tr><td colspan="4" class="muted">No file{% if show %} with this result{% endif %}.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="files" %}
+</div>
+{% endif %}
+{% endblock %}

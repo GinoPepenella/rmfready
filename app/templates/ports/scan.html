@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ scan.name }} · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ scan.name }}</h1>
+    <p class="lede">{{ scan.get_port_set_display }}{% if scan.port_list %} ({{ scan.port_list }}){% endif %}: {{ scan.ports|intcomma }} port{{ scan.ports|pluralize }} of each of {{ scan.total }} host{{ scan.total|pluralize }}. Started {{ scan.created_at|date:"j M Y H:i" }}{% if scan.started_by %} by {{ scan.started_by }}{% endif %}.</p></div>
+  <div class="actions">{% if not scan.finished %}<form method="post" action="{% url 'ports_scan_stop' scan.pk %}">{% csrf_token %}<button class="btn">{% icon "x" %}Stop</button></form>{% endif %}
+    <a class="btn" href="{% url 'ports' %}">{% icon "list-checks" %}PPSM comparison</a></div>
+</div>
+<div class="card"{% if not scan.finished %} data-pull-watch="{{ scan.pk }}" data-status-url="{% url 'ports_scan_status' %}"{% endif %}>
+  <div class="card-head"><h2>{{ scan.get_status_display }}</h2><span class="sub" data-pull-text>{{ scan.message }}</span></div>
+  {% if not scan.finished %}<div class="pad"><div class="progress"><span data-pull-bar style="width: {{ scan.percent }}%"></span></div></div>{% endif %}
+  {% if found %}<div class="table-wrap"><table class="table compact"><thead><tr><th>Host</th><th class="num">Open ports</th></tr></thead>
+    <tbody>{% for f in found %}<tr><td>{{ f.name }}{% if f.address and f.address != f.name %} <span class="faint mono">{{ f.address }}</span>{% endif %}</td><td class="num">{{ f.ports }}</td></tr>{% endfor %}</tbody></table></div>
+    <p class="card-foot pad">Each host's ports are on <a href="{% url 'ports_open' %}?source=scan">Open ports</a>, and held against the PPSM on <a href="{% url 'ports' %}">PPSM comparison</a>.</p>{% endif %}
+</div>
+<details class="card section ports-log"{% if scan.status == "failed" %} open{% endif %}><summary class="card-head"><h2>Log</h2></summary><pre class="log">{{ scan.log|default:"Nothing yet." }}</pre></details>
+{% endblock %}

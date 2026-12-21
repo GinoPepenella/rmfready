@@ -1,0 +1,12 @@
+# What the app image is built from (podman and docker read this file): the application, its pinned requirements,
+# the version and the image's own files. Nothing else of the folder goes into the build.
+*
+!app
+!requirements.txt
+!VERSION
+!build/app
+app/tests
+app/staticfiles
+app/var
+**/__pycache__
+**/*.pyc

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{{ artifact.name }} · evidence{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'evidence' %}">Documentation and evidence</a> /{% if artifact.deployment %} <a href="{% url 'deployment_detail' artifact.deployment.pk %}">{{ artifact.deployment.name }}</a> /{% endif %}</div>
+    <h1>{{ artifact.name }}</h1>
+    <p class="lede">{{ artifact.get_kind_display }}{% if artifact.detected %}, told by the file's own content{% elif artifact.is_parsed_kind %}, as stated at upload (the file was not recognised){% else %}, as stated at upload{% endif %}. Uploaded by {{ artifact.uploaded_by }} on {{ artifact.uploaded_at|date:"j M Y H:i" }}{% if artifact.asset %} for <a href="{% url 'asset_detail' artifact.asset.pk %}">{{ artifact.asset.hostname }}</a>{% elif artifact.deployment %} for the deployment{% else %} for {{ system.acronym }}{% endif %}.</p></div>
+  <div class="actions no-print">{% if can_download and on_disk %}<a class="btn" href="{% url 'artifact_download' artifact.pk %}">{% icon "download" %}Original</a>{% endif %}</div>
+</div>
+
+{% if artifact.withdrawn %}<div class="notice tone-muted section">{% icon "circle-slash" %}<div><p><strong>Withdrawn</strong> on {{ artifact.withdrawn_at|date:"j M Y H:i" }} by {{ artifact.withdrawn_by }}: {{ artifact.withdrawn_reason }} The file was deleted; this record of it stays. It stands as evidence of nothing.</p></div></div>
+{% elif artifact.undone %}<div class="notice tone-warning section">{% icon "undo" %}<div><p><strong>Its import was undone</strong> (History). What the file said was taken back out of the findings: it stands as evidence of nothing until it is read again.</p></div></div>{% endif %}
+
+<div class="grid cols-2 section">
+  <div class="card">
+    <div class="card-head"><h2>Status{% info "What became of the file when it was read." %}</h2><div class="tools">{% include "artifacts/_status.html" with a=artifact %}</div></div>
+    <p>{{ artifact.message|default:"Nothing has been done with it yet." }}</p>
+    {% if errors %}<h3 class="sub-h">Errors</h3><ul class="plain-list">{% for text in errors %}<li class="tone-critical-ink">{{ text }}</li>{% endfor %}</ul>{% endif %}
+    {% if not_read %}<h3 class="sub-h">Not read</h3><ul class="plain-list">{% for text in not_read %}<li>{{ text }}</li>{% endfor %}</ul>{% endif %}
+    {% if warnings %}<h3 class="sub-h">Warnings</h3><ul class="plain-list">{% for text in warnings %}<li class="muted">{{ text }}</li>{% endfor %}</ul>{% endif %}
+    {% if extracted %}<h3 class="sub-h">Extracted</h3><dl class="kv">{% for label, value in extracted %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>{% endif %}
+    {% if stigs %}<table class="table compact" style="margin-top: 10px"><thead><tr><th>STIG</th><th class="num">Rules</th><th class="num">Open</th><th class="num">CAT I open</th><th class="num">Not reviewed</th><th>Note</th></tr></thead><tbody>
+      {% for s in stigs %}<tr><td class="small">{{ s.stig }} <span class="faint">{{ s.version }}</span></td><td class="num">{{ s.rules|default:"–" }}</td><td class="num">{{ s.open|default_if_none:"–" }}</td><td class="num">{{ s.cat1_open|default_if_none:"–" }}</td><td class="num">{{ s.not_reviewed|default_if_none:"–" }}</td><td class="small muted">{{ s.skipped }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    <p class="card-foot">Reading a file is not finding a system compliant. A requirement is satisfied by an evaluation that names the artifact it rests on, or by a reviewer's assessment of it.</p>
+    {% if can_evidence and not artifact.withdrawn and not artifact.in_flight and artifact.status != "parsed" and artifact.is_parsed_kind and artifact.detected and on_disk %}<form method="post" action="{% url 'artifact_retry' artifact.pk %}" class="no-print split">{% csrf_token %}
+      {% if artifact.asset %}<label class="choice sm"><input type="checkbox" name="assume" value="1"><span>It is of {{ artifact.asset.hostname }}, whatever it calls the host</span></label>{% endif %}
+      <button class="btn btn-sm">{% icon "refresh" %}Reprocess</button></form>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Provenance</h2></div>
+    <dl class="kv">
+      <dt>File</dt><dd>{{ artifact.name }} · {{ artifact.size|filesize }}</dd>
+      <dt>SHA-256</dt><dd class="mono small">{{ artifact.sha256 }}</dd>
+      <dt>Uploaded</dt><dd>{{ artifact.uploaded_at|date:"j M Y H:i:s" }} by {{ artifact.uploaded_by }}</dd>
+      <dt>Evidence date</dt><dd>{% if artifact.evidence_at %}{{ artifact.evidence_at|date:"j M Y H:i" }} ({{ artifact.age_days }} day{{ artifact.age_days|pluralize }} old){% else %}<span class="faint">the file does not say; the day it was uploaded is gone by</span>{% endif %}</dd>
+      <dt>ATO</dt><dd>{{ system.acronym }}</dd>
+      {% if artifact.deployment %}<dt>Deployment</dt><dd><a href="{% url 'deployment_detail' artifact.deployment.pk %}">{{ artifact.deployment.name }}</a></dd>{% endif %}
+      {% if artifact.asset %}<dt>System</dt><dd><a href="{% url 'asset_detail' artifact.asset.pk %}">{{ artifact.asset.hostname }}</a></dd>{% endif %}
+      <dt>Kept</dt><dd>{% if artifact.withdrawn %}No: deleted when it was withdrawn{% elif not on_disk %}<span class="tone-critical-ink">The file is not where it was kept</span>{% elif artifact.sealed %}As uploaded, encrypted where it lies{% else %}As uploaded, unchanged{% endif %}</dd>
+      {% if artifact.processed_at %}<dt>Read</dt><dd>{{ artifact.processed_at|date:"j M Y H:i:s" }}{% if artifact.job_id %} · <a href="{% url 'import_job' artifact.job_id %}">import {{ artifact.job_id }}</a>{% endif %}</dd>{% endif %}
+      {% if artifact.note %}<dt>Note</dt><dd>{{ artifact.note }}</dd>{% endif %}
+      {% if same %}<dt>Same content</dt><dd>{% for other in same %}<a href="{% url 'artifact' other.pk %}">{{ other.name|truncatechars:40 }}</a> ({{ other.uploaded_at|date:"j M Y" }}){% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+    </dl>
+  </div>
+</div>
+
+<div class="card flush section" id="subjects">
+  <div class="card-head pad-head"><h2>Systems{% info "The systems this file speaks of." %}</h2></div>
+  {% if subjects %}<div class="table-wrap"><table class="table compact"><thead><tr><th>System</th><th>Kind</th><th>File says</th><th>Current</th><th class="no-print"></th></tr></thead><tbody>
+    {% for s in subjects %}<tr><td><a class="primary" href="{% url 'asset_detail' s.asset.pk %}">{{ s.asset.hostname }}</a>{% if s.asset.is_onboarding %}<span class="sub">pending deployment</span>{% endif %}</td>
+      <td class="small">{{ s.get_what_display }}<span class="sub">{{ s.label }}</span></td>
+      <td class="small">{% if s.what == "checklist" %}{{ s.summary.open|get:"1"|default:0 }} CAT I, {{ s.summary.open|get:"2"|default:0 }} CAT II, {{ s.summary.open|get:"3"|default:0 }} CAT III open · {{ s.summary.not_a_finding }} not a finding · {{ s.summary.not_applicable }} n/a{% if s.summary.compliance is not None %} · {{ s.summary.compliance }}% of applicable rules pass{% endif %}
+        {% elif s.what == "scan" %}{{ s.summary.critical }} critical, {{ s.summary.high }} high, {{ s.summary.medium }} medium, {{ s.summary.low }} low · {% if s.summary.credentialed %}credentialed{% elif s.summary.credentialed is False %}no login{% else %}login not stated{% endif %}{% if s.summary.note %}<span class="sub">{{ s.summary.note }}</span>{% endif %}
+        {% elif s.what == "config" %}{{ s.summary.platform }}{% if s.summary.model %} · {{ s.summary.model }}{% endif %}{% if s.summary.version %} · {{ s.summary.version }}{% endif %} · {{ s.summary.interfaces }} interface{{ s.summary.interfaces|pluralize }}{% endif %}</td>
+      <td class="small">{% if s.current %}<span class="badge tone-good">This file</span>{% else %}<span class="badge tone-muted" title="A newer file of the same has taken its place: the system's record now says what that one says">Superseded by a newer file</span>{% endif %}</td>
+      <td class="no-print right small">{% if s.what == "checklist" %}<a href="{% url 'stig_findings' %}?asset={{ s.asset.pk }}">STIG findings</a>{% elif s.what == "scan" %}<a href="{% url 'vuln_findings' %}?asset={{ s.asset.pk }}">Scan findings</a>{% elif s.network_evidence_id %}<a href="{% url 'network_evidence_item' s.network_evidence_id %}">What was read</a>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="empty compact">{% icon "server" %}<h3>It was not tied to a system</h3><p>{% if artifact.is_parsed_kind and artifact.detected %}Nothing was read out of it for any system.{% else %}Nothing here reads this kind of file: what it shows, and of what, is for a reviewer to say.{% endif %}</p></div>{% endif %}
+</div>
+
+{% if rules %}<div class="card flush section">
+  <div class="card-head pad-head"><h2>Configuration rules{% info "The rules of the configuration this file was held to." %}</h2></div>
+  {% for requirement, rows in rules %}<div class="pad"><h3 class="sub-h">{{ requirement.title }}{% if requirement.member_id %} · {{ requirement.member.asset.hostname }}{% endif %}</h3>
+    <table class="table compact"><tbody>{% for rule in rows %}<tr><td>{{ rule.title }}</td><td class="nowrap">{% if rule.passed %}<span class="badge tone-good">Passes</span>{% else %}<span class="badge tone-critical">Does not pass</span>{% endif %}</td><td class="small muted">{{ rule.detail }}</td></tr>{% endfor %}</tbody></table></div>{% endfor %}
+</div>{% endif %}
+
+<div class="grid cols-2 section">
+  <div class="card">
+    <div class="card-head"><h2>Requirements{% info "Deployment requirements that rest on this file." %}</h2></div>
+    {% if links %}<ul class="plain-list">{% for link in links %}{% with r=link.requirement %}<li><a href="{% if r.member_id %}{% url 'deployment_system' r.deployment_id r.member_id %}{% else %}{% url 'deployment_detail' r.deployment_id %}{% endif %}#r-{{ r.pk }}">{{ r.title }}</a>
+      <span class="badge tone-{{ r.tone }}">{{ r.get_status_display }}</span><span class="sub">{% if r.member_id %}{{ r.member.asset.hostname }} · {% endif %}{{ r.deployment.name }} · {% if link.automatic %}tied by the evaluation{% else %}tied by {{ link.linked_by }}{% endif %}</span></li>{% endwith %}{% endfor %}</ul>
+    {% else %}<p class="muted">No requirement of a deployment rests on it.</p>{% endif %}
+  </div>
+  <div class="card" id="review">
+    <div class="card-head"><h2>Review</h2></div>
+    {% if artifact.review %}<p><span class="badge tone-{% if artifact.review == 'validated' %}good{% else %}critical{% endif %}">{{ artifact.get_review_display }}</span> by {{ artifact.reviewed_by }} on {{ artifact.reviewed_at|date:"j M Y H:i" }}.</p><p>{{ artifact.review_note|linebreaksbr }}</p>
+    {% else %}<p class="muted">Nobody has reviewed it.{% if artifact.status == "manual" %} Nothing here reads this kind of file, so it stands as evidence only once somebody who may review has validated it.{% endif %}</p>{% endif %}
+    {% if can_review and not artifact.withdrawn %}<form method="post" action="{% url 'artifact_review' artifact.pk %}" class="no-print dq-form">{% csrf_token %}
+      <div class="field"><label for="rv-note">Notes</label><textarea id="rv-note" name="note" rows="3" maxlength="4000" required></textarea></div>
+      <div class="form-actions"><button class="btn btn-sm btn-primary" name="verdict" value="validated"{% if artifact.uploaded_by == user.username %}{% endif %}>{% icon "circle-check" %}Validate</button>
+        <button class="btn btn-sm btn-danger" name="verdict" value="rejected">{% icon "circle-x" %}Reject</button></div></form>{% endif %}
+    {% if may_withdraw and not artifact.withdrawn %}<details class="fold no-print" style="margin-top: 12px"><summary>Take it back</summary>
+      <form method="post" action="{% url 'artifact_withdraw' artifact.pk %}" class="dq-form" data-confirm="Take {{ artifact.name }} back? The file is deleted. The record that it was uploaded stays.">{% csrf_token %}
+        <div class="field"><label for="wd-reason">Why</label><input type="text" id="wd-reason" name="reason" maxlength="300" required placeholder="Uploaded by mistake, wrong system, superseded…"></div>
+        <div class="form-actions"><button class="btn btn-sm btn-danger">Withdraw</button></div></form></details>{% endif %}
+  </div>
+</div>
+{% endblock %}

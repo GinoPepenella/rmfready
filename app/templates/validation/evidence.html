@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Network evidence · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Network evidence</h1>
+</div>
+  <div class="actions">{% if not map_on %}<a class="btn" href="{% url 'topology' %}">{% icon "network" %}Network map (off)</a>{% endif %}</div>
+</div>
+
+<nav class="page-parts no-print" aria-label="On this page"><a href="#bring">Import</a><a href="#devices">Devices <span class="count">{{ with_output }} of {{ devices|length }}</span></a><a href="#discover">Discovery</a>
+  <a href="#unknown"{% if unknown_total %} class="alert"{% endif %}>Unlisted <span class="count{% if unknown_total %} alert{% endif %}">{{ unknown_total }}</span></a>
+  <a href="#stale">Not seen in {{ stale_days }} days <span class="count">{{ stale_total }}</span></a><a href="#conflicts">Conflicts <span class="count">{{ conflicts|length }}</span></a></nav>
+
+<div class="card section">
+  <div class="card-head"><h2>Sources{% info "What is believed, in this order: the first source that speaks of something is the one taken." %}</h2></div>
+  <div class="ev-sources">{% for s in sources %}<div class="ev-source{% if s.none %} none{% endif %}" title="{{ s.about }}"><span class="rank">{{ s.rank }}</span><span class="what">{{ s.what }}</span><span class="have">{{ s.have }}</span></div>{% endfor %}</div>
+  <p class="card-foot">A link a person entered and a subnet a person entered are kept as entered. Evidence older than {{ stale_days }} days is past: it is kept and shown, and nothing is worked out from it.</p>
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card" id="bring">
+    <div class="card-head"><h2>{% icon "folder-input" %}Import{% info "Device output and scans of the network." %}</h2></div>
+    {% if can_validate %}
+    <form method="post" action="{% url 'network_evidence_upload' %}" enctype="multipart/form-data" class="stack">{% csrf_token %}
+      <label class="drop-zone" data-drop-zone><input type="file" name="files" multiple required aria-label="Files to bring in"><br>
+        <span class="small">Choose files, or drop them here. Up to {{ max_mb }} MB each.</span></label>
+      <button class="btn btn-primary" data-busy="Reading…">{% icon "folder-input" %}Import</button>
+    </form>
+    {% else %}<p class="muted">The ISSO, the ISSM, an administrator or a validator brings evidence in.</p>{% endif %}
+    <dl class="check-list" style="margin-top: 12px">
+      <dt>Cisco</dt><dd>A <span class="mono">show tech-support</span>, a log of show commands, or a configuration by itself: IOS, IOS XE, NX-OS, ASA. Arista EOS is read the same way.<span class="why">The more of these the file holds, the more is drawn from it: <span class="mono">show running-config</span>, <span class="mono">show version</span>, <span class="mono">show cdp neighbors detail</span>, <span class="mono">show lldp neighbors detail</span>, <span class="mono">show mac address-table</span>, <span class="mono">show ip arp</span>, <span class="mono">show interfaces status</span>, <span class="mono">show clock</span>.</span></dd>
+      <dt>Juniper</dt><dd><span class="mono">show configuration</span> (in braces, or <span class="mono">| display set</span>), or a request support information.</dd>
+      <dt>Palo Alto</dt><dd>The exported <span class="mono">running-config.xml</span>, or <span class="mono">set</span> format; <span class="mono">show system info</span> beside it for the version.</dd>
+      <dt>Fortinet</dt><dd>A FortiGate backup or <span class="mono">show full-configuration</span>; <span class="mono">get system status</span> beside it.</dd>
+      <dt>Check Point</dt><dd><span class="mono">show configuration</span> of a Gaia gateway.</dd>
+      <dt>nmap</dt><dd>Its XML output (<span class="mono">-oX</span>), or greppable output (<span class="mono">-oG</span>): run from wherever it may be run, with whatever options suit the network.</dd>
+    </dl>
+    <p class="small muted">Only facts are kept: names, addresses, VLANs, neighbours, tables, versions. No password, hash, community string or key is stored, and the file itself is not kept. Files in a folder or an archive are brought in under <a href="{% url 'imports' %}">Import</a> as well.</p>
+  </div>
+
+  <div class="card" id="discover">
+    <div class="card-head"><h2>{% icon "radar" %}Discovery{% info "Ask the network what is on it. No login is made." %}</h2><span class="sub">with {{ tool.label }}</span></div>
+    {% if running %}<div class="notice tone-accent" data-pull-watch="{{ running.pk }}" data-status-url="{% url 'discovery_status' %}" data-reload="1">{% icon "hourglass" %}<div>
+      <p><strong>A discovery is running</strong>{% if not mine %} (for another ATO){% endif %}: <span data-pull-text>{{ running.message|default:"starting" }}</span></p>
+      <div class="progress"><span data-pull-bar style="width: {{ running.percent }}%"></span></div>
+      {% if can_validate and mine %}<form method="post" action="{% url 'discovery_stop' running.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm">Stop</button></form>{% endif %}</div></div>
+    {% elif can_validate %}
+    <form method="post" action="{% url 'discovery_start' %}" class="stack">{% csrf_token %}
+      {% if suggested %}<fieldset class="choices"><legend class="small muted">The subnets on file for {{ system.acronym }}</legend>
+        {% for s in suggested %}<label class="choice"><input type="checkbox" name="subnet" value="{{ s.cidr }}"><span>{{ s.subnet.name }} <span class="mono">{{ s.cidr }}</span>
+          <span class="faint small">· {% if s.asked %}asked {{ s.days }} day{{ s.days|pluralize }} ago{% else %}never asked{% endif %}</span></span></label>{% endfor %}</fieldset>{% endif %}
+      <label class="field"><span class="field-label">Other networks</span>
+        <textarea name="networks" rows="2" spellcheck="false" placeholder="10.1.20.0/24  10.1.30.10-40">{{ prefill }}</textarea>
+        <span class="help">Subnets, addresses and ranges. At most {{ max_addresses|intcomma }} addresses in one discovery.</span></label>
+      <label class="field"><span class="field-label">How much to ask</span>
+        <select name="depth"><option value="ports">What answers, and what it is: the ports that tell the kinds of machine apart, and what the servers on them say</option><option value="quick">Only which addresses answer</option></select></label>
+      <button class="btn btn-primary" data-busy="Starting…" data-confirm="Ask every address of the networks chosen? Each is tried on a handful of ports. No login is made to anything.">{% icon "radar" %}Start discovery</button>
+    </form>
+    {% else %}<p class="muted">The ISSO, the ISSM, an administrator or a validator starts a discovery.</p>{% endif %}
+    <p class="small muted" style="margin-top: 10px">No login is made and no account is named: an address is tried on a few ports, and what answers is asked what it is (an SSH server's first line, the name a Windows host gives before a login, the name on a certificate).
+      An nmap result made elsewhere, with the rights to send raw packets, can be brought in above and tells more (operating systems, MAC addresses).</p>
+    {% if runs %}<div class="table-wrap"><table class="table compact"><thead><tr><th>When</th><th>Networks</th><th>Answered</th><th>By</th></tr></thead><tbody>
+      {% for run in runs %}<tr><td class="small nowrap">{{ run.created_at|date:"j M Y H:i" }}</td><td class="small mono">{{ run.networks|truncatechars:60 }}<span class="sub">{{ run.get_depth_display|truncatechars:40 }} · {{ run.tool }}</span></td>
+        <td class="small">{% if run.evidence_id %}<a href="{% url 'network_evidence_item' run.evidence_id %}">{{ run.found }} of {{ run.total|intcomma }}</a>{% else %}{{ run.found }} of {{ run.total|intcomma }}{% endif %}<span class="sub">{{ run.get_status_display }}{% if run.status == "failed" %}: {{ run.message|truncatechars:80 }}{% endif %}</span></td>
+        <td class="small">{{ run.started_by }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  </div>
+</div>
+
+<div class="card flush section" id="devices">
+  <div class="card-head"><h2>Network devices</h2><span class="sub">{{ with_output }} of {{ devices|length }} with their own output on file{% if older %} · {{ older }} older reading{{ older|pluralize }} kept{% endif %}</span></div>
+  {% if devices %}<div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Device</th><th>Output</th><th>Read</th><th class="num">Interfaces</th><th class="num">Neighbours</th><th class="num">ARP</th><th class="num">MAC</th><th>Software</th><th></th></tr></thead>
+    <tbody>{% for row in devices %}<tr>
+      <td class="title"><span class="primary"><a href="{% url 'asset_detail' row.view.asset.pk %}">{{ row.view.name }}</a></span><span class="sub">{{ row.view.role|title }}{% if row.view.asset.ip_address %} · <span class="mono">{{ row.view.asset.ip_address }}</span>{% endif %}</span></td>
+      {% if row.evidence %}{% with e=row.evidence %}
+      <td class="small"><a href="{% url 'network_evidence_item' e.pk %}">{{ row.label }}</a><span class="sub">{{ e.name|truncatechars:44 }}</span></td>
+      <td class="small nowrap">{{ e.captured_at|date:"j M Y" }}{% if row.old %} <span class="tag tag-warn" title="Older than {{ stale_days }} days: nothing is worked out from it any more">past</span>{% endif %}{% if not e.captured_known %}<span class="sub">the day it was brought in</span>{% endif %}</td>
+      <td class="num">{{ e.summary.addressed }}<span class="faint"> / {{ e.summary.interfaces }}</span></td><td class="num">{{ e.summary.neighbors|zero_dash }}</td><td class="num">{{ e.summary.arp|zero_dash }}</td><td class="num">{{ e.summary.mac|zero_dash }}</td>
+      <td class="small">{{ e.facts.device.os }} <span class="mono">{{ e.facts.device.version }}</span>{% if e.facts.device.model %}<span class="sub">{{ e.facts.device.model }}</span>{% endif %}</td>
+      <td class="nowrap">{% if can_validate %}<form method="post" action="{% url 'network_evidence_delete' e.pk %}" class="inline-form" data-confirm="Take the output of {{ row.view.name }} off file? What was read from it is no longer drawn.">{% csrf_token %}<button class="btn btn-sm btn-ghost" title="Take it off file">{% icon "trash" %}<span class="sr-only">Remove</span></button></form>{% endif %}</td>
+      {% endwith %}{% else %}
+      <td class="small" colspan="7"><span class="faint">No output on file: its links are {% if row.view.place and row.view.place.uplinks %}as its checklists say{% else %}assumed from the kind of device{% endif %}. Import its show tech-support or its configuration.</span></td><td></td>
+      {% endif %}
+    </tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="empty compact">{% icon "network" %}<h3>No network device is on file for {{ system.acronym }}</h3><p>A device becomes an asset when its output is brought in here, or when a checklist or a scan of it is imported.</p></div>{% endif %}
+  {% if scans %}<div class="card-head"><h2>Network scans</h2></div>
+  <div class="table-wrap"><table class="table compact"><thead><tr><th>When</th><th>What</th><th>Networks</th><th class="num">Answered</th><th></th></tr></thead><tbody>
+    {% for e in scans %}<tr{% if e.superseded %} class="faint"{% endif %}><td class="small nowrap">{{ e.captured_at|date:"j M Y H:i" }}</td>
+      <td class="small"><a href="{% url 'network_evidence_item' e.pk %}">{{ e.get_kind_display }}</a>{% if e.superseded %} <span class="tag">an older reading</span>{% endif %}<span class="sub">{{ e.name|truncatechars:60 }}</span></td>
+      <td class="small mono">{{ e.networks|truncatechars:70 }}</td><td class="num">{{ e.summary.up }}<span class="faint"> / {{ e.summary.asked|intcomma }}</span></td>
+      <td>{% if can_validate %}<form method="post" action="{% url 'network_evidence_delete' e.pk %}" class="inline-form" data-confirm="Take this scan off file?">{% csrf_token %}<button class="btn btn-sm btn-ghost" title="Take it off file">{% icon "trash" %}<span class="sr-only">Remove</span></button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</div>
+
+<div class="card flush section" id="unknown">
+  <div class="card-head"><h2>Unlisted{% info "Addresses that answer, or that a switch has in its tables, and that no ATO lists as an asset." %}</h2><span class="sub">{{ unknown_total }} address{{ unknown_total|pluralize:"es" }}</span></div>
+  {% if unknown %}
+  {% if can_validate %}<form method="post" action="{% url 'network_unknown_add' %}">{% csrf_token %}{% endif %}
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr>{% if can_validate %}<th class="sv-tick"><span class="sr-only">Choose</span></th>{% endif %}<th>Address</th><th>Name</th><th>Most likely</th><th>Seen</th><th>Where</th></tr></thead>
+    <tbody>{% for row in unknown %}{% with u=row.item %}<tr>
+      {% if can_validate %}<td class="sv-tick"><input type="checkbox" name="address" value="{{ u.address }}" aria-label="Choose {{ u.address }}"></td>{% endif %}
+      <td class="title mono">{{ u.address }}{% if u.mac %}<span class="sub">{{ u.mac }}{% if u.vendor %} · {{ u.vendor }}{% endif %}</span>{% endif %}</td>
+      <td class="small">{{ u.names|join:", "|default:"–" }}</td>
+      <td class="small">{{ u.os|default:"not told" }}{% if u.role and u.role != "unknown" %} <span class="tag">{{ u.role }}</span>{% endif %}{% if u.why %}<span class="sub">{{ u.why|join:"; "|truncatechars:120 }}</span>{% endif %}
+        {% if u.ports %}<span class="sub mono">{% for p in u.ports|slice:":8" %}{{ p.port }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</td>
+      <td class="small nowrap">{{ row.last|date:"j M Y" }}<span class="sub">{% for s in u.seen|slice:":2" %}{{ s.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></td>
+      <td class="small">{% if row.switch %}{{ row.switch.hostname }} <span class="mono">{{ u.port }}</span>{% if u.behind %}<span class="sub">behind {{ u.behind }}, which is on no list either</span>{% endif %}{% if u.heard %}<span class="sub">heard there as a neighbour</span>{% endif %}{% if u.vlan %}<span class="sub">VLAN {{ u.vlan }}</span>{% endif %}{% else %}<span class="faint">–</span>{% endif %}</td>
+    </tr>{% endwith %}{% endfor %}</tbody></table></div>
+  {% if can_validate %}<div class="sv-pick-bar no-print"><button class="btn btn-sm">{% icon "plus" %}Add to inventory</button><span class="faint small">An asset is what a checklist, a scan and a host scan are kept under. Something that should not be on the network is a finding, not an asset.</span></div></form>{% endif %}
+  {% if unknown_total > unknown|length %}<p class="card-foot pad">The first {{ unknown|length }} are shown.</p>{% endif %}
+  {% else %}<div class="empty compact">{% icon "circle-check" %}<h3>Nothing is on the network that is on no list</h3><p>As far as the evidence on file reaches: every address a device's tables hold, and every address that answered a discovery, is an asset of an ATO. {% if not with_output and not scans %}Nothing has been brought in or asked yet, so this says little.{% endif %}</p></div>{% endif %}
+</div>
+
+<div class="card flush section" id="stale">
+  <div class="card-head"><h2>Not seen in {{ stale_days }} days{% info "Assets that no scan, agent, switch or checklist has seen since." %}</h2><span class="sub">{{ stale_total }} asset{{ stale_total|pluralize }}</span></div>
+  {% if stale %}<div class="table-wrap"><table class="table compact"><thead><tr><th>Asset</th><th>Last seen</th><th>By</th><th>Open findings</th></tr></thead><tbody>
+    {% for view in stale %}<tr><td class="title"><span class="primary"><a href="{% url 'asset_detail' view.asset.pk %}">{{ view.name }}</a></span><span class="sub"><span class="mono">{{ view.asset.ip_address }}</span>{% if view.asset.os_label %} · {{ view.asset.os_label }}{% endif %}</span></td>
+      <td class="small nowrap">{{ view.last_seen|date:"j M Y" }}<span class="sub">{{ view.seen_days }} days ago</span></td><td class="small">{{ view.seen_by }}</td>
+      <td class="small">{% if view.cat1 or view.critical %}<span class="tone-critical-ink">{{ view.cat1 }} CAT I · {{ view.critical }} critical</span>{% else %}<span class="faint">none at the top severity</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  <p class="card-foot pad">They stay on file, and what is open on them stays in the counts of findings: a finding of a machine that may be gone still weighs on the ATO. Nothing else is worked out from them: they stand as “not verified”, in no count of what is protected, and apart in the picture. A machine that is gone is taken off the inventory; one that is there is scanned.</p>
+  {% else %}<div class="empty compact">{% icon "circle-check" %}<h3>Every asset has been seen within {{ stale_days }} days</h3></div>{% endif %}
+</div>
+
+<div class="card flush section" id="conflicts">
+  <div class="card-head"><h2>Conflicts{% info "Where a record on file contradicts what the network says." %}</h2></div>
+  {% if conflicts %}<ul class="topo-conflicts">{% for c in conflicts %}<li><span class="who">{{ c.label }}</span><span><span class="says">{{ c.says|capfirst }};</span> <span class="but">{{ c.but }}.</span></span></li>{% endfor %}</ul>
+  <p class="card-foot pad">The network's own word stands. Put the record right (a checklist's target comment, a subnet entered here), or the network.</p>
+  {% else %}<div class="empty compact">{% icon "circle-check" %}<h3>Nothing on file contradicts the network</h3></div>{% endif %}
+  {% if not map_on %}<p class="card-foot pad muted">Listed here: an address two machines are on file with, and a subnet entered one way that a device routes another. Where a checklist's note of the cabling differs from what a switch says is found only when the picture is drawn: it is listed with the <a href="{% url 'topology' %}">network map</a>, which is off for you.</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+Trivy, on requirements.txt of RMF Ready 5.9.0 (every package, with its hash). 2026-12-21
+
+requirements.txt (pip): 12 packages, 0 vulnerabilities, 0 secrets
+

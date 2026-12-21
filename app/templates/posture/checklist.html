@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Remediation checklist · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Remediation checklist</h1>
+</div>
+  <div class="actions no-print">
+    {% if todo %}<a class="btn" href="{% url 'remediate_checklist_export' %}" title="One line per rule, with the hosts it is open on and the fix">{% icon "download" %}CSV by rule</a>
+    <a class="btn" href="{% url 'remediate_checklist_export' %}?layout=hosts" title="One line per host and rule">{% icon "download" %}CSV by host</a>{% endif %}
+    {% if todo %}<a class="btn" href="{% url 'remediate_checklist_export' %}?format=xlsx">{% icon "file-spreadsheet" %}Excel</a>{% endif %}
+    <a class="btn" href="{% url 'cat1' %}?kind=stig">{% icon "plus" %}Add CAT I rules</a>
+    <a class="btn" href="{% url 'remediate' %}">{% icon "plus" %}Add rules</a>
+  </div>
+</div>
+
+<div class="kpi-row section">
+  <div class="tile {% if totals.cat1 %}alert{% endif %}"><span class="tile-label">Rules to fix</span><span class="tile-value">{{ totals.rules }}</span><span class="tile-sub">{{ totals.cat1 }} CAT I</span></div>
+  <div class="tile"><span class="tile-label">Open findings</span><span class="tile-value">{{ totals.findings|intcomma }}</span><span class="tile-sub">on {{ totals.hosts }} host{{ totals.hosts|pluralize }}</span></div>
+  <div class="tile {% if totals.nothing_open %}ok{% endif %}"><span class="tile-label">Fixed{% info "Rules no checklist reports open any more since they were put on the list." %}</span><span class="tile-value">{{ totals.nothing_open }}</span><span class="tile-sub">rule{{ totals.nothing_open|pluralize }} no checklist reports open any more</span></div>
+</div>
+<p class="muted section">A to-do list for whoever fixes the rules. It changes no finding and no score: a rule closes when a newer checklist reports it fixed. <a href="{% url 'imports' %}">Upload a checklist</a></p>
+
+{% if not todo %}
+<div class="card section"><div class="empty">{% icon "list-checks" %}<h3>Nothing on the list to fix</h3>
+  <p>Select rules on the <a href="{% url 'overview' %}">Dashboard</a>, the <a href="{% url 'cat1' %}?kind=stig">CAT I list</a> or <a href="{% url 'remediate' %}">Remediate</a> and send them here.</p></div></div>
+{% else %}
+<form method="post" class="card flush section" id="list">{% csrf_token %}
+  <div class="card-head"><h2>To fix{% info "CAT I first, then the rule open on the most hosts." %}</h2><span class="sub">{{ totals.rules }} rule{{ totals.rules|pluralize }}</span></div>
+  <div class="table-wrap"><table class="table pick-table pool-table">
+    <thead><tr>
+      <th>CAT</th><th>Rule</th><th>Requirement</th><th class="num">Hosts</th><th>Note{% info "What whoever fixes it needs to know." %}</th><th class="pick">Take off</th></tr></thead>
+    <tbody>{% for r in todo %}
+      <tr>
+        <td class="nowrap">{% cat_badge r.cat %}</td>
+        <td class="nowrap"><a class="primary mono" href="{% url 'stig_rule' r.rule.pk %}">{{ r.rule.ref }}</a><span class="sub mono">{{ r.rule.vuln_num }}</span><span class="sub mono" title="Rule ID">{{ r.rule.sv_id }}</span></td>
+        <td class="title">{{ r.rule.title|truncatechars:170 }}<span class="sub">{{ r.benchmark.short_title }}{% if r.controls %} · {{ r.controls|slice:":6"|join:", " }}{% if r.controls|length > 6 %}…{% endif %}{% endif %}</span>
+          <span class="sub">{% if r.poam %}<a class="badge tone-warning" href="{% url 'poam_detail' r.poam %}">on the POA&amp;M</a> {% endif %}{% if not r.open %}<span class="badge tone-good" title="No checklist on file reports this rule open any more: take it off the list">nothing open now</span>{% elif r.accepted %}<span class="badge tone-accent" title="Some of its open findings are under a risk acceptance">{{ r.accepted }} risk accepted</span>{% endif %}</span>
+          {% if r.rule.fix_text %}<details class="fold host-fold"><summary>the fix</summary><div class="prose small">{{ r.rule.fix_text|truncatechars:3000 }}</div></details>{% endif %}</td>
+        <td class="num nowrap">{{ r.hosts|length }}<span class="sub">{{ r.open }} finding{{ r.open|pluralize }}</span>
+          {% if r.hosts %}<details class="fold host-fold"><summary>hosts</summary><div class="small">{{ r.hosts|join:", " }}</div></details>{% endif %}</td>
+        <td><textarea name="note-{{ r.item.pk }}" rows="2" aria-label="Note for {{ r.rule.ref }}" placeholder="What its fixer needs to know: the GPO, the change ticket, the maintenance window"{% if not can_edit %} disabled{% endif %}>{{ r.item.note }}</textarea></td>
+        <td class="pick"><label class="pick-box"><input type="checkbox" name="remove" value="{{ r.item.pk }}" aria-label="Take {{ r.rule.ref }} off the checklist"{% if not can_edit %} disabled{% endif %}></label></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if can_edit %}
+  <div class="pick-actions no-print"><button class="btn" name="action" value="save">{% icon "check" %}Save</button>
+    <span class="help">Saves what is written beside the rules and takes the ones selected on the right off the list. Export the checklist after saving.</span></div>
+  {% endif %}
+</form>
+{% endif %}
+{% endblock %}

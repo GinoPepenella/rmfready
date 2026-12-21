@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}PPSM · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>PPSM</h1>
+    <p class="lede">The ports, protocols and services {{ system.acronym }} has registered.{% if held %} {{ held.filename }}, uploaded {{ held.uploaded_at|date:"j M Y" }}{% if held.uploaded_by %} by {{ held.uploaded_by }}{% endif %}.{% endif %}</p></div>
+  <div class="actions">{% if held %}<a class="btn" href="{% url 'ports_ppsm_map' held.pk %}">{% icon "table" %}Edit columns</a><a class="btn" href="?format=csv">{% icon "download" %}CSV</a>{% endif %}</div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="card ports-upload">{% csrf_token %}
+  <div class="card-head"><h2>{% if held %}New version{% else %}Upload{% endif %}</h2></div>
+  <div class="form-grid">
+    <div class="field wide"><label for="ppsm-file">CSV or workbook (.xlsx)</label>
+      <div class="ports-file"><input type="file" name="file" id="ppsm-file" accept=".csv,.txt,.xlsx,.xlsm" required><button class="btn btn-primary">{% icon "upload" %}Upload</button></div>
+      <span class="help">As the program keeps it: the columns are found by their names and what is in them, and you check them before anything is kept.</span></div>
+  </div>
+</form>
+
+{% if held %}
+{% if every %}<p class="ports-alert tone-warning section">{% icon "triangle-alert" %} {{ every|length }} line{{ every|length|pluralize }} cover{{ every|length|pluralize:"s," }} every port ({% for e in every|slice:":3" %}row {{ e.row }}{% if not forloop.last %}, {% endif %}{% endfor %}): every open port of that protocol reads as registered.</p>{% endif %}
+<div class="card flush section" id="lines">
+  <div class="card-head"><h2>Lines</h2><span class="sub">{{ entries|length|intcomma }}{% if held.skipped %} · {{ held.skipped|length }} row{{ held.skipped|length|pluralize }} named no port{% endif %}</span></div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Ports</th><th>Protocol</th><th>Service</th><th>Direction</th><th>Boundary</th><th>Data service</th><th>Approved</th><th class="num">Row</th></tr></thead>
+    <tbody>{% for e in entries %}<tr>
+      <td class="mono nowrap">{{ e.ports }}</td><td>{{ e.protocol_label }}</td><td>{{ e.service|default:"—" }}{% if e.note %}<span class="sub">{{ e.note|truncatechars:90 }}</span>{% endif %}</td>
+      <td class="small">{{ e.direction }}</td><td class="small">{{ e.boundary }}</td><td class="small">{{ e.data_service }}</td>
+      <td class="small">{% if e.approved is None %}<span class="faint">not said</span>{% elif e.approved %}Yes{% else %}<span class="tone-warning-ink">No</span>{% endif %}</td><td class="num faint">{{ e.row }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% if versions|length > 1 %}
+<div class="card flush section" id="versions">
+  <div class="card-head"><h2>Versions</h2></div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Uploaded</th><th>File</th><th class="num">Lines</th><th></th></tr></thead>
+    <tbody>{% for v in versions %}<tr>
+      <td class="nowrap">{{ v.uploaded_at|date:"j M Y H:i" }}{% if v.uploaded_by %}<span class="sub">{{ v.uploaded_by }}</span>{% endif %}</td>
+      <td>{{ v.filename }}</td><td class="num">{{ v.entries_count }}</td>
+      <td class="nowrap">{% if v.current %}<span class="badge tone-good">Held</span>{% else %}<form method="post" action="{% url 'ports_ppsm_use' v.pk %}">{% csrf_token %}<button class="btn btn-sm">Keep</button></form>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,10 @@
+# What RMF Ready asks for by name. requirements.txt pins these and what they need, each with its hashes:
+#   pip-compile --allow-unsafe --generate-hashes --output-file=requirements.txt requirements.in
+# Every one is pure Python (a py3-none-any wheel), so nothing is compiled in the image.
+defusedxml==0.7.1        # XML parsed without entities or DTDs
+django==5.2.20           # the web application
+gunicorn==26.2.0         # its HTTP server, behind nginx
+ldap3==2.9.1             # Active Directory
+openpyxl==3.1.5          # Excel workbooks
+psycopg==3.3.8           # PostgreSQL (the pure-Python implementation, PSYCOPG_IMPL=python)
+whitenoise==6.12.0       # the static files

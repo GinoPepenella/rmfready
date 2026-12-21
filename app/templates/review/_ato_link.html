@@ -1,0 +1,2 @@
+{# The name of an ATO, leading to one of its own pages: `system`, `to` (an address, default the dashboard), `label`. Choosing it makes it the ATO the pages are about. #}
+<form class="inline-form" method="post" action="{% url 'set_scope' %}">{% csrf_token %}<input type="hidden" name="system" value="{{ system.pk }}"><input type="hidden" name="next" value="{{ to|default:'/dashboard/' }}"><button class="link-btn{% if not label %} acr{% endif %}" title="Open {{ system.acronym }}">{{ label|default:system.acronym }}</button></form>

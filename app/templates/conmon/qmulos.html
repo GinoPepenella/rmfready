@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Qmulos · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Qmulos</h1></div>
+  <div class="actions no-print">
+    {% if can_edit and control_feed %}<form class="inline-form" method="post" action="{% url 'conmon_feed_run' control_feed.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'conmon_qmulos' %}"><button class="btn" data-busy="Reading…">{% icon "refresh" %}Sync now</button></form>{% endif %}
+    {% if answered %}<a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>{% endif %}
+  </div>
+</div>
+
+{% if not answered %}
+<div class="card"><div class="empty">{% icon "radar" %}<h3>{% if control_feed %}Q-Compliance has no control of {{ system.acronym }} yet{% else %}Nothing has been read from Q-Compliance yet{% endif %}</h3>
+  <p>{% if control_feed %}Its control status was read{% if control_feed.last_run_at %} on {{ control_feed.last_run_at|date:"j M Y H:i" }}{% endif %}, and none of its systems is linked to {{ system.acronym }}. Say which of its systems this ATO is on the <a href="{% url 'conmon_setup' %}">Splunk connection</a> page.{% else %}Connect to the Splunk that Qmulos runs on: its answers to the controls are read from then on, every hour.{% endif %}</p>
+  {% if is_admin %}<p><a class="btn btn-primary" href="{% url 'conmon_setup' %}">{% icon "plug" %}Splunk connection</a></p>{% endif %}
+</div></div>
+{% else %}
+
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">{% icon "shield-check" %}In Q-Compliance</span><span class="tile-value">{{ answered|intcomma }}</span><span class="tile-sub">control{{ answered|pluralize }}{% if profile %} of “{{ profile.name }}”{% endif %}</span></div>
+  <a class="tile {% if reviewed == answered %}ok{% elif not reviewed %}warn{% endif %}" href="{% qs show='unreviewed' page=None %}#answers"><span class="tile-label">{% icon "circle-check" %}Reviewed{% info "Controls with an assessment or an audit in Q-Compliance; the rest are Not Reviewed there." %}</span><span class="tile-value">{{ reviewed|intcomma }}<span class="unit">of {{ answered|intcomma }}</span></span></a>
+  <a class="tile {% if controls.differ %}warn{% else %}ok{% endif %}" href="{% qs show='differ' page=None %}#answers"><span class="tile-label">{% icon "scale" %}Different{% info "Controls where Q-Compliance says one thing and the checklists and scans here another." %}</span><span class="tile-value">{{ controls.differ|intcomma }}</span></a>
+  <a class="tile" href="{% qs show='data' page=None %}#answers"><span class="tile-label">{% icon "activity" %}Technical data{% info "Controls with technical evidence panels in Q-Compliance." %}</span><span class="tile-value">{{ coverage.complete|add:coverage.incomplete|intcomma }}</span><span class="tile-sub">{{ coverage.missing }} wait for data · {{ coverage|dict_get:"no visuals" }} have none defined</span></a>
+  <a class="tile {% if alerts_open %}warn{% endif %}" href="#review"><span class="tile-label">{% icon "siren" %}For review{% info "Events Q-Audit counted in the last 7 days, for the ISSO's review." %}</span><span class="tile-value">{{ isso_total|intcomma }}</span><span class="tile-sub">7 days · {{ alerts_open|intcomma }} alert{{ alerts_open|pluralize }} not acknowledged</span></a>
+</div>
+
+{% if profile %}<p class="muted small" style="margin-top: 8px">{{ system.acronym }} is “{{ profile.name }}” in Q-Compliance{% if profile.baseline %} · {{ profile.baseline }}{% endif %}{% for name, value in profile.attributes.items %} · {{ name }}: {{ value }}{% endfor %}{% if control_feed.last_run_at %} · read {{ control_feed.last_run_at|timesince }} ago{% endif %}.</p>{% endif %}
+
+<div class="card flush section" id="answers">
+  <div class="card-head"><h2>Control answers{% info "What Q-Compliance holds for each control, beside the evidence here." %}</h2><span class="sub">{{ shown|intcomma }} of {{ answered|intcomma }}</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    <div class="seg-control">
+      <a href="{% qs show=None page=None %}#answers"{% if not show %} class="on"{% endif %}>All</a>
+      <a href="{% qs show='differ' page=None %}#answers"{% if show == "differ" %} class="on"{% endif %}>Different ({{ controls.differ }})</a>
+      <a href="{% qs show='reviewed' page=None %}#answers"{% if show == "reviewed" %} class="on"{% endif %}>Reviewed ({{ reviewed }})</a>
+      <a href="{% qs show='unreviewed' page=None %}#answers"{% if show == "unreviewed" %} class="on"{% endif %}>Not reviewed</a>
+      <a href="{% qs show='nodata' page=None %}#answers"{% if show == "nodata" %} class="on"{% endif %}>No data ({{ coverage.missing }})</a>
+      {% if controls.outside %}<a href="{% qs show='outside' page=None %}#answers"{% if show == "outside" %} class="on"{% endif %}>Outside the set ({{ controls.outside }})</a>{% endif %}
+    </div>
+    {% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+    <select name="family" data-autosubmit aria-label="Control family"><option value="">Every family</option>{% for f in families %}<option value="{{ f }}"{% if family == f %} selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+    <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Control, title, or words of a statement, a finding or a record…" aria-label="Find a control"></div>
+    <button class="btn">{% icon "search" %}Find</button>
+    {% if show or family or q %}<a class="btn btn-ghost" href="{% url 'conmon_qmulos' %}#answers">Clear</a>{% endif %}
+  </form>
+  {% include "partials/pager.html" with page=listed at="top" anchor="answers" %}
+  <div class="table-wrap"><table class="table answers">
+    <thead><tr><th>Control</th><th>Q-Compliance says</th><th>Implementation{% info "The implementation statement, and the last record made in Q-Compliance." %}</th><th>Technical evidence</th><th>Evidence here</th></tr></thead>
+    <tbody>{% for row in listed %}<tr>
+      <td class="title">{% if row.verdict == "outside" %}<span class="primary">{{ row.control.control_id }}</span>{% else %}<a class="primary" href="{% url 'control_detail' row.control.control_id %}#qmulos">{{ row.control.control_id }}</a>{% endif %}<span class="sub">{{ row.control.title|truncatechars:60 }}</span></td>
+      <td><span class="badge tone-{{ row.reading_tone }}">{{ row.reading.get_status_display }}</span>
+        <span class="sub">Assessment: {{ row.answer.assessment|default:"–" }}{% if row.answer.audit %} · Audit: {{ row.answer.audit }}{% endif %}{% if row.reading.assessed_at %} · {{ row.reading.assessed_at|date:"j M Y" }}{% endif %}</span>
+        {% for name, review in row.answer.reviews %}{% if review.note %}<span class="sub" title="{{ name }}{% if review.by %}, {{ review.by }}{% endif %}">“{{ review.note|truncatechars:110 }}”</span>{% endif %}{% endfor %}
+        {% if row.answer.applicability and not row.answer.system_specific %}<span class="sub">{{ row.answer.applicability }}{% if row.answer.inherited_from %} from {{ row.answer.inherited_from }}{% endif %}</span>{% endif %}</td>
+      <td class="statement">{% if row.answer.statement %}{% if row.answer.statement|length > 220 %}<details class="fold"><summary>{{ row.answer.statement|truncatechars:200 }}</summary><div class="prose">{{ row.answer.statement|linebreaksbr }}</div></details>{% else %}<span>{{ row.answer.statement }}</span>{% endif %}{% elif row.answer.statement_status %}<span class="tag">{{ row.answer.statement_status }}</span>{% elif not row.answer.record %}<span class="zero">–</span>{% endif %}
+        {% if row.answer.record %}<span class="sub" title="The last control record{% if row.answer.recorded_by %}, by {{ row.answer.recorded_by }}{% endif %}">{% if row.answer.recorded %}{{ row.answer.recorded|date:"j M" }}: {% endif %}{{ row.answer.record|truncatechars:90 }}</span>{% endif %}
+        {% if row.answer.parameters %}<span class="sub">{{ row.answer.parameters }} parameter{{ row.answer.parameters|pluralize }} set</span>{% endif %}</td>
+      <td>{% if row.answer.coverage %}<span class="badge tone-{{ row.answer.coverage_tone }}" title="{{ row.answer.coverage_means }}">{{ row.answer.coverage_label }}</span>{% if row.answer.panels_total %}<span class="sub" title="{{ row.answer.panels|join:', ' }}">{{ row.answer.panels_with_data }} of {{ row.answer.panels_total }} panel{{ row.answer.panels_total|pluralize }} {{ row.answer.panels_total|pluralize:"has,have" }} data</span>{% endif %}{% else %}<span class="zero">–</span>{% endif %}</td>
+      <td>{% if row.verdict == "outside" %}<span class="faint">Not in this ATO's control set</span>{% else %}{% control_badge row.control.evidence_status %}<span class="sub{% if row.verdict == 'platform_better' or row.verdict == 'platform_worse' %} tone-critical-ink{% endif %}">{{ row.verdict_label }}</span>{% if row.control.by_monitoring %}<span class="sub">counted as Q-Compliance has it</span>{% endif %}{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty compact">{% icon "circle-check" %}<h3>{% if show == "differ" %}Q-Compliance and the evidence here agree on every control both speak to{% else %}No control like that{% endif %}</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with page=listed anchor="answers" %}
+  <p class="card-foot pad">{% if with_statement %}{{ with_statement|intcomma }} control{{ with_statement|pluralize }} {{ with_statement|pluralize:"has,have" }} an implementation somebody wrote in Q-Compliance.{% else %}Nobody has written an implementation for a control in Q-Compliance yet.{% endif %} {% if with_record %}{{ with_record|intcomma }} {{ with_record|pluralize:"has,have" }} a control record besides “Control Applied”.{% endif %}
+    {% if parameters %}{{ parameters_set|intcomma }} of {{ parameters|intcomma }} parameters have a value{% if parameter_feed %} (<a href="{% url 'conmon_dataset' parameter_feed.pk %}">all of them</a>){% endif %}.{% endif %}
+    {% if controls.outside %}{{ controls.outside }} of the controls Q-Compliance holds {{ controls.outside|pluralize:"is,are" }} not in the control set of {{ system.acronym }} (another baseline or revision): {{ controls.outside|pluralize:"it is,they are" }} listed with Q-Compliance's answer and held against nothing here.{% endif %}
+    {% if counts %}What Q-Compliance says of a control is counted as that control's status where nothing on file here speaks to it ({{ counted }} control{{ counted|pluralize }} now){% if counts_against %}, and a control it finds not compliant is not satisfied here either{% endif %} (<a href="{% url 'scoring' %}#m-controls">how the score is worked out</a>).{% else %}This is a second opinion: it changes no status and no score here.{% endif %}</p>
+</div>
+
+<div class="grid cols-2 section" id="review">
+  <div class="card flush">
+    <div class="card-head"><h2>ISSO review{% info "What Q-Audit counted in the last 7 days, for the ISSO's review." %}</h2><span class="sub">last 7 days{% if isso_at %} · read {{ isso_at|timesince }} ago{% endif %}</span>
+      {% if isso_feed %}<div class="tools no-print"><a class="btn btn-sm" href="{% url 'conmon_dataset' isso_feed.pk %}">Rows</a></div>{% endif %}</div>
+    {% if not isso_feed %}<div class="empty compact">{% icon "activity" %}<h3>Q-Audit was not found on this Splunk</h3><p>Its review metrics are read where the app is installed.</p></div>
+    {% else %}
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Event</th><th class="num">Count</th><th class="num">Hosts</th><th class="num">Users</th><th>Last</th></tr></thead>
+      <tbody>{% for row in isso %}<tr{% if not row.events %} class="off"{% endif %}>
+        <td class="title"><span class="primary">{{ row.metric }}</span></td>
+        <td class="num">{% if row.events %}<strong>{{ row.events|intcomma }}</strong>{% else %}<span class="zero">0</span>{% endif %}</td>
+        <td class="num">{{ row.hosts|zero_dash }}</td><td class="num">{{ row.users|zero_dash }}</td>
+        <td class="nowrap small">{% if row.latest %}{{ row.latest|date:"j M H:i" }}{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="5"><div class="empty compact"><p>Q-Audit has counted nothing in the last 7 days.</p></div></td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </div>
+  <div class="card flush">
+    <div class="card-head"><h2>Q-Audit alerts</h2><span class="sub">last 7 days{% if alerts_at %} · read {{ alerts_at|timesince }} ago{% endif %}</span>
+      {% if alert_feed %}<div class="tools no-print"><a class="btn btn-sm" href="{% url 'conmon_dataset' alert_feed.pk %}">Rows</a></div>{% endif %}</div>
+    {% if not alert_feed %}<div class="empty compact">{% icon "siren" %}<h3>Q-Audit was not found on this Splunk</h3></div>
+    {% elif not alerts %}<div class="empty compact">{% icon "circle-check" %}<h3>No alert in the last 7 days</h3></div>
+    {% else %}
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Alert</th><th class="num">Raised</th><th class="num">Unacknowledged</th><th class="num">Hosts</th><th>Last</th></tr></thead>
+      <tbody>{% for row in alerts %}<tr>
+        <td class="title"><span class="primary">{{ row.alert }}</span><span class="sub">{{ row.family }}{% if row.severity %} · severity {{ row.severity }}{% endif %}</span></td>
+        <td class="num">{{ row.events|intcomma }}</td>
+        <td class="num">{% if row.open %}<span class="badge tone-warning">{{ row.open|intcomma }}</span>{% else %}<span class="zero">0</span>{% endif %}</td>
+        <td class="num">{{ row.hosts|zero_dash }}</td>
+        <td class="nowrap small">{% if row.latest %}{{ row.latest|date:"j M H:i" }}{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </div>
+</div>
+<p class="muted small section">The events and alerts are those of every system Q-Audit watches on this Splunk: it does not keep them by system.{% if other %} Also read from Qmulos: {% for feed in other %}<a href="{% url 'conmon_dataset' feed.pk %}">{{ feed.name }}</a> ({{ feed.last_rows|intcomma }}){% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Connection · Tenable.sc{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'tenable' %}">Tenable.sc</a> /</div>
+  <h1>{% if connection %}{{ connection.name }}{% else %}Connect to Tenable.sc{% endif %}</h1>
+</div></div>
+<div class="card" style="max-width: 760px">
+  {% if connection and connection.status %}<p><span class="badge tone-{% if connection.status == 'ok' %}good{% else %}critical{% endif %}">{% if connection.status == "ok" %}Connected{% else %}Not answering{% endif %}</span> <span class="muted">{{ connection.message }}{% if connection.checked_at %} · {{ connection.checked_at|date:"j M Y H:i" }}{% endif %}</span></p>{% endif %}
+  <form method="post" autocomplete="off">{% csrf_token %}
+    {% include "conmon/_connection_fields.html" %}
+    <div class="form-actions"><button class="btn btn-primary" data-busy="Connecting…">{% icon "plug" %}{% if connection %}Save and connect{% else %}Connect{% endif %}</button><a class="btn btn-ghost" href="{% url 'tenable' %}">Cancel</a></div>
+  </form>
+  <p class="card-foot">The secret key is kept {% if secret_scheme == "dpapi" %}protected by Windows for your account{% else %}in this program's data folder{% endif %} and is never shown again. The keys act as the user they were generated for: give that user a role that may see the scan results and repositories to pull, and nothing more.</p>
+  {% if connection %}<form method="post" action="{% url 'tenable_connection_delete' %}" class="form-actions" data-confirm="Remove the connection to {{ connection.name }}, with the result files pulled from it? What was imported into the ATOs stays.">{% csrf_token %}
+    <button class="btn btn-danger">{% icon "trash" %}Remove connection</button></form>{% endif %}
+</div>
+{% endblock %}

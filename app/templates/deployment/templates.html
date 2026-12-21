@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Checklist templates{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Checklist templates</h1>
+</div>
+  <div class="actions no-print">{% if can_edit %}<a class="btn btn-primary" href="{% url 'checklist_template_new' %}">{% icon "plus" %}New template</a>{% endif %}</div>
+</div>
+
+<div class="card flush">
+  <div class="card-head pad-head"><h2>Per system{% info "Asked of each system of a deployment." %}</h2></div>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Template</th><th>Applies to</th><th>In force</th><th class="num">Requirements</th><th class="num">Mandatory</th><th class="num">Automatic{% info "Requirements worked out from records on file." %}</th><th class="num">Systems</th></tr></thead><tbody>
+    {% for row in systems %}{% with t=row.template %}<tr{% if not t.enabled %} class="is-withdrawn"{% endif %}>
+      <td><a class="primary" href="{% url 'checklist_template' t.pk %}">{{ t.name }}</a><span class="sub">{{ t.description|truncatechars:110 }}</span></td>
+      <td class="small">{{ t.system_types|join:", "|default:"any type" }}{% if t.os_patterns %}<span class="sub">by operating system</span>{% else %}<span class="sub">any operating system</span>{% endif %}</td>
+      <td class="small nowrap">{% if row.published %}{{ row.published.label }}<span class="sub">{{ row.published.published_at|date:"j M Y" }} · {{ row.published.published_by }}</span>{% else %}<span class="badge tone-warning">not published</span>{% endif %}{% if row.draft %}<span class="sub"><span class="badge tone-accent">draft {{ row.draft.label }} open</span></span>{% endif %}{% if not t.enabled %}<span class="sub">switched off</span>{% endif %}</td>
+      <td class="num">{{ row.requirements }}</td><td class="num">{{ row.mandatory }}</td><td class="num">{{ row.automatic }}</td><td class="num">{{ row.systems|zero_dash }}</td></tr>{% endwith %}{% endfor %}
+  </tbody></table></div>
+</div>
+<div class="card flush section">
+  <div class="card-head pad-head"><h2>Per deployment{% info "Asked once, of the deployment as a whole." %}</h2></div>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Template</th><th>Applies to</th><th>In force</th><th class="num">Requirements</th><th class="num">Mandatory</th></tr></thead><tbody>
+    {% for row in own %}{% with t=row.template %}<tr><td><a class="primary" href="{% url 'checklist_template' t.pk %}">{{ t.name }}</a><span class="sub">{{ t.description|truncatechars:120 }}</span></td><td class="small">{{ t.get_scenario_display }}</td>
+      <td class="small nowrap">{% if row.published %}{{ row.published.label }}<span class="sub">{{ row.published.published_at|date:"j M Y" }}</span>{% else %}<span class="badge tone-warning">not published</span>{% endif %}{% if row.draft %}<span class="sub"><span class="badge tone-accent">draft open</span></span>{% endif %}</td>
+      <td class="num">{{ row.requirements }}</td><td class="num">{{ row.mandatory }}</td></tr>{% endwith %}{% endfor %}
+  </tbody></table></div>
+</div>
+{% if can_edit %}<div class="card section no-print"><div class="card-head"><h2>Import{% info "Load a template from a JSON file, as a draft." %}</h2></div>
+  <form method="post" enctype="multipart/form-data" action="{% url 'checklist_template_load' %}" class="split">{% csrf_token %}<input type="file" name="file" accept=".json,application/json" required aria-label="Template file"><button class="btn">{% icon "file-up" %}Import as draft</button></form></div>
+{% else %}<p class="muted small section">An administrator keeps the templates. Everybody may read them: they say what a system is asked.</p>{% endif %}
+{% endblock %}

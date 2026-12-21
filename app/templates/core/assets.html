@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}System inventory · {{ scope.system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>System inventory</h1>
+</div>
+  <div class="actions no-print"><a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a></div>
+</div>
+<form class="filters no-print" method="get">
+  <div class="seg-control">
+    <a href="{% qs flag='' page=None %}"{% if not flag %} class="on"{% endif %}>In the inventory {{ total }}</a>
+    {% if pending_count or flag == "pending" %}<a href="{% qs flag='pending' page=None kind=None %}"{% if flag == "pending" %} class="on"{% endif %} title="Systems a deployment is still bringing in: counted in none of the ATO's figures">Pending deployment {{ pending_count }}</a>{% endif %}
+    <a href="{% qs flag='cat1' page=None %}"{% if flag == "cat1" %} class="on"{% endif %}>CAT I / critical</a>
+    <a href="{% qs flag='noscan' page=None %}"{% if flag == "noscan" %} class="on"{% endif %}>No recent scan</a>
+    <a href="{% qs flag='nochecklist' page=None %}"{% if flag == "nochecklist" %} class="on"{% endif %}>No recent checklist</a>
+    <a href="{% qs flag='accepted' page=None %}"{% if flag == "accepted" %} class="on"{% endif %}>Risk accepted</a>
+    <a href="{% qs flag='whitelisted' page=None %}"{% if flag == "whitelisted" %} class="on"{% endif %}>Whitelisted</a>
+  </div>
+  <select name="kind" data-autosubmit aria-label="Asset type"><option value="">Any type</option>{% for k in kinds %}<option value="{{ k.key }}"{% if kind == k.key %} selected{% endif %}>{{ k.label }} ({{ k.n }})</option>{% endfor %}</select>
+  {% if flag %}<input type="hidden" name="flag" value="{{ flag }}">{% endif %}
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Host, IP or operating system…" aria-label="Search assets"></div>
+  <button class="btn">{% icon "search" %}Search</button>
+</form>
+<div class="card flush" id="assets">
+  {% include "partials/pager.html" with at="top" anchor="assets" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Asset</th><th>Open STIG findings <span class="faint">I / II / III</span></th><th class="num">Not reviewed</th><th>Open vulnerabilities <span class="faint">C / H / M / L</span></th><th>Last scan</th><th>Last checklist</th></tr></thead>
+    <tbody>{% for r in page %}
+      <tr>
+        <td><a class="primary" href="{% url 'asset_detail' r.asset.pk %}">{{ r.asset.hostname }}</a><span class="sub">{{ r.asset.ip_address }}{% if r.asset.os_name %} · {{ r.asset.os_name|truncatechars:48 }}{% endif %}{% if r.asset.system_type %} · {{ r.asset.get_system_type_display }}{% endif %}{% if r.asset.owner %} · {{ r.asset.owner }}{% endif %}</span>{% if flag == "pending" %}<span class="sub">{% if r.member %}<a class="badge tone-accent" href="{% url 'deployment_system' r.member.deployment_id r.member.pk %}">Pending: {{ r.member.deployment.name|truncatechars:40 }}</a>{% else %}<span class="badge tone-muted" title="Its deployment was cancelled, or it was taken out of it: it enters the inventory when a deployment that brings it in is approved">Pending, in no deployment</span>{% endif %}</span>{% endif %}{% if r.accepted or r.documented or r.whitelisted %}<span class="sub">{% if r.accepted %}<span class="badge tone-accent" title="Findings on this asset under a risk acceptance: not counted in the columns to the right">{{ r.accepted|intcomma }} risk accepted</span> {% endif %}{% if r.documented %}<span class="badge tone-muted" title="Findings on this asset that an ongoing POA&amp;M item lists: not counted (not in the columns to the right), and not risk accepted">{{ r.documented|intcomma }} on POA&amp;M</span> {% endif %}{% if r.whitelisted %}<a class="badge tone-muted" href="{% url 'vuln_hosts' %}?show=listed">whitelisted{% if r.listed %} · {{ r.listed|intcomma }} finding{{ r.listed|pluralize }}{% endif %}</a>{% endif %}</span>{% endif %}</td>
+        <td class="nowrap">{% if r.stig|dict_get:1 %}<span class="badge cat1">{{ r.stig|dict_get:1 }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ r.stig|dict_get:2 }} <span class="faint">/</span> {{ r.stig|dict_get:3 }}<span class="sub">{{ r.checklists }} checklist{{ r.checklists|pluralize }}</span></td>
+        <td class="num">{{ r.stig.nr|zero_dash }}</td>
+        <td class="nowrap">{% if r.vulns|dict_get:4 %}<span class="badge tone-critical">{{ r.vulns|dict_get:4 }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ r.vulns|dict_get:3 }} <span class="faint">/</span> {{ r.vulns|dict_get:2 }} <span class="faint">/</span> {{ r.vulns|dict_get:1 }}</td>
+        <td class="nowrap">{% if r.asset.last_scan_at %}{{ r.asset.last_scan_at|days_ago }}{% if r.scan_stale %} <span class="badge tone-warning">stale</span>{% endif %}{% else %}<span class="badge tone-serious">never</span>{% endif %}</td>
+        <td class="nowrap">{% if r.asset.last_checklist_at %}{{ r.asset.last_checklist_at|days_ago }}{% if r.checklist_stale %} <span class="badge tone-warning">stale</span>{% endif %}{% else %}<span class="badge tone-serious">none</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6"><div class="empty">{% icon "server" %}<h3>No system matches</h3><p>{% if flag == "pending" %}No system of {{ scope.system.acronym }} is pending a deployment.{% else %}Systems appear when checklists and scans are imported, and when a deployment that brings them in is approved.{% endif %}</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="assets" %}
+</div>
+{% endblock %}

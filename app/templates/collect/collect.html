@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Scans · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Scans</h1>
+</div>
+  <div class="actions">{% if can_edit %}<a class="btn btn-primary" href="{% url 'collect_scope_new' %}">{% icon "plus" %}New scan</a>{% endif %}</div>
+</div>
+
+{% if not ssh %}<div class="notice tone-warning">{% icon "terminal" %}<div><p>This computer has no <code>ssh</code> program, so Linux hosts cannot be scanned from it. On Windows, add the optional feature <em>OpenSSH Client</em> (Settings → System → Optional features).</p></div></div>{% endif %}
+
+{% if running %}
+<div class="card section" data-pull-watch="{{ running.pk }}" data-status-url="{% url 'collect_status' %}">
+  <div class="card-head"><h2>{% icon "activity" %} Running: {{ running.scope_name }}</h2><span class="sub" data-pull-text>{{ running.message|default:"Starting" }}</span>
+    <div class="tools"><a class="btn btn-sm" href="{% url 'collect_pull' running.pk %}">Watch</a>
+      <form class="inline-form" method="post" action="{% url 'collect_stop' running.pk %}">{% csrf_token %}<button class="btn btn-sm btn-ghost">Stop</button></form></div></div>
+  <div class="progress"><span data-pull-bar style="width: {{ running.percent }}%"></span></div>
+</div>
+{% endif %}
+
+<div class="card flush section">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Scan</th><th>Targets</th><th class="num">Hosts</th><th>Credentials</th><th>Schedule</th><th>Last run</th><th></th></tr></thead>
+    <tbody>{% for row in scopes %}<tr>
+      <td class="title"><a class="primary" href="{% url 'collect_scope' row.scope.pk %}">{{ row.scope.name }}</a>
+        {% for problem in row.problems|slice:":3" %}<span class="sub tone-text-critical">{{ problem }}</span>{% endfor %}</td>
+      <td class="small">{{ row.scope.get_targets_display }}<span class="sub">{{ row.targets }}</span></td>
+      <td class="num">{{ row.hosts|intcomma }}</td>
+      <td class="small">{% for account in row.credentials %}<span class="badge plain" title="{{ account.username }} · {{ account.get_kind_display }}{% if account.stopped %} · stopped{% endif %}">{{ account.name }}</span> {% empty %}<span class="badge tone-warning">none</span>{% endfor %}</td>
+      <td class="small">{{ row.scope.get_schedule_display }}</td>
+      <td class="small">{% if row.last %}<a href="{% url 'collect_pull' row.last.pk %}">{{ row.last.created_at|date:"j M Y H:i" }}</a><span class="sub">{{ row.last.message|truncatechars:70 }}</span>{% else %}<span class="faint">never</span>{% endif %}</td>
+      <td class="right nowrap">{% if can_edit %}<form class="inline-form" method="post" action="{% url 'collect_run' row.scope.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary" data-busy="Starting…"{% if running or not row.credentials or not row.hosts %} disabled{% endif %}{% if not row.credentials %} title="Add a credential to this scan first"{% elif not row.hosts %} title="This scan has no host to go to"{% endif %}>{% icon "play" %}Launch</button></form>
+        <a class="btn btn-sm" href="{% url 'collect_scope' row.scope.pk %}" title="Edit">{% icon "pencil" %}<span class="sr-only">Edit {{ row.scope.name }}</span></a>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="7"><div class="empty">{% icon "radar" %}<h3>No scan yet</h3><p>Name it, say what to scan, add a credential, launch.</p>{% if can_edit %}<p><a class="btn btn-primary" href="{% url 'collect_scope_new' %}">{% icon "plus" %}New scan</a></p>{% endif %}</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if summary.hosts %}<p class="card-foot">On file from scans: {{ summary.hosts|intcomma }} host{{ summary.hosts|pluralize }} of {{ summary.assets|intcomma }} asset{{ summary.assets|pluralize }} · <a href="{% url 'hardware' %}">Hardware</a> ({{ summary.with_hardware|intcomma }}) · <a href="{% url 'software' %}">Software</a> ({{ summary.with_software|intcomma }}) · <a href="{% url 'collect_results' %}">Scan results</a></p>{% endif %}
+</div>
+{% endblock %}

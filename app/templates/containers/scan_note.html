@@ -1,0 +1,1 @@
+{% load humanize %}{% if show %}<p class="card-foot">Containers: {% if hosts %}{{ containers|intcomma }} on {{ hosts }} host{{ hosts|pluralize }}{% if unread %}; {{ unread }} not fully read{% endif %}: <a href="{% url 'containers' %}">Containers</a>{% else %}no Podman or Docker on these hosts{% endif %}.</p>{% endif %}

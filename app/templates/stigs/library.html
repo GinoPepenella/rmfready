@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}STIG library{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>STIG library</h1>
+</div>
+</div>
+
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Benchmarks</span><span class="tile-value">{{ totals.benchmarks|intcomma }}</span><span class="tile-sub">{{ totals.other }} not published by DISA</span></div>
+  <div class="tile"><span class="tile-label">Rules</span><span class="tile-value">{{ totals.rules|intcomma }}</span><span class="tile-sub">across every benchmark and release seen</span></div>
+  <div class="tile {% if totals.unmapped %}warn{% else %}ok{% endif %}"><span class="tile-label">Mapped{% info "Rules that reach a control through their CCIs." %}</span><span class="tile-value">{% if totals.mapped_pct is None %}–{% else %}{{ totals.mapped_pct|pct }}{% endif %}</span><span class="tile-sub">{{ totals.mapped|intcomma }} rule{{ totals.mapped|pluralize }} through their CCIs{% if totals.unmapped %} · {{ totals.unmapped|intcomma }} cite none{% endif %}</span></div>
+  <a class="tile" href="?used=here"><span class="tile-label">In use</span><span class="tile-value">{{ totals.here }}</span><span class="tile-sub">STIG{{ totals.here|pluralize }} with a checklist</span></a>
+  <a class="tile {% if totals.excluded %}warn{% endif %}" href="?used=excluded"><span class="tile-label">Excluded{% info "STIGs taken out of the metrics: their checklists are not counted." %}</span><span class="tile-value">{{ totals.excluded }}</span><span class="tile-sub">{% if totals.excluded %}{{ totals.excluded_checklists }} checklist{{ totals.excluded_checklists|pluralize }} not counted{% else %}every STIG counts{% endif %}</span></a>
+  <a class="tile {% if outdated_here %}warn{% else %}ok{% endif %}" href="?used=outdated"><span class="tile-label">Older release{% info "Checklists evaluated against an older release than the newest in this library." %}</span><span class="tile-value">{{ outdated_here }}</span><span class="tile-sub">checklist{{ outdated_here|pluralize }}</span></a>
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card">
+    <div class="card-head"><h2>DISA library</h2>{% if library.label %}<span class="badge tone-accent">{{ library.label }}</span>{% endif %}</div>
+    {% if library.library %}
+    <dl class="kv">
+      <dt>Library</dt><dd class="mono">{{ library.library }}</dd>
+      <dt>On file since</dt><dd>{% if library.loaded %}{{ library.loaded|date:"j M Y H:i" }}{% else %}–{% endif %}{% if library.source == "bundled" %} · came with this release of RMF Ready{% elif library.by %} · uploaded by {{ library.by }}{% endif %}</dd>
+      <dt>It holds</dt><dd>{{ library.benchmarks|intcomma }} benchmark{{ library.benchmarks|pluralize }}, {{ library.rules|intcomma }} rule{{ library.rules|pluralize }}</dd>
+      {% if library.source == "uploaded" %}<dt>It changed</dt><dd>{{ library.updated|default:0 }} benchmark{{ library.updated|default:0|pluralize }} moved to a newer release, {{ library.created|default:0 }} new, {{ library.new_rules|default:0|intcomma }} new rule{{ library.new_rules|default:0|pluralize }}</dd>{% endif %}
+    </dl>
+    {% if library.changes %}<details class="fold" style="margin-top: 8px"><summary>Releases it moved forward ({{ library.changes|length }}{% if library.updated > library.changes|length %} of {{ library.updated }}{% endif %})</summary><ul class="reasons">{% for line in library.changes %}<li>{{ line }}</li>{% endfor %}</ul></details>{% endif %}
+    {% else %}<p class="muted">No DISA library has been loaded. Benchmarks get here when a checklist of them is imported, or when a STIG or the library is uploaded on the right.</p>{% endif %}
+    <p class="card-foot">DISA republishes the library every quarter. Upload the new one and every STIG's newest release, its rules and their CCIs are brought up to date: checklists evaluated against an older release are flagged, and the controls each rule reaches are read from the new release.</p>
+    {% if library.vendor_bundled.benchmarks %}
+    <div class="card-head" style="margin-top: 14px"><h2>VMware STIGs</h2><span class="badge tone-accent">{{ library.vendor_bundled.benchmarks }} benchmarks</span></div>
+    <p class="muted">The STIG Readiness Guides VMware publishes for the products DISA has no STIG for yet (Cloud Foundation, Aria, Avi Load Balancer, Cloud Director, Identity Manager, Photon OS, and vSphere 8 and NSX 4 as VMware words them) came with this release: {{ library.vendor_bundled.rules|intcomma }} rules, each with the CCIs it cites. They are the benchmarks VMware's scan profiles are written for, so the results of a CINC Auditor scan, as a <span class="mono">.ckl</span> or as the scanner's own <span class="mono">.json</span> report, land on them and reach their controls. <a href="?origin=other&amp;q=vmware">Show them</a></p>
+    <p class="small faint mono">{{ library.vendor_bundled.library }}</p>
+    {% endif %}
+  </div>
+  {% if can_edit %}
+  <div class="card">
+    <div class="card-head"><h2>Add or update</h2></div>
+    <form method="post" enctype="multipart/form-data" class="na-form">{% csrf_token %}
+      <label for="lib-files">DISA's quarterly <code>U_SRG-STIG_Library_&lt;Month&gt;_&lt;Year&gt;.zip</code>, a single STIG's <code>.zip</code> as published, a vendor's readiness guide, or an <code>-xccdf.xml</code></label>
+      <input type="file" id="lib-files" name="files" multiple accept=".zip,.xml" required>
+      <div class="form-actions"><button class="btn btn-primary" data-busy="Reading…">{% icon "upload" %}Upload</button></div>
+    </form>
+    <p class="card-foot">The whole library takes a minute or two to read. On the server the same is done with <code>./deploy.sh manage stig_library &lt;file&gt;</code>. A rule that cites no CCI is mapped through the DISA SRG requirement it names{% if srg.requirements %} ({{ srg.requirements|intcomma }} requirements of {{ srg.srgs }} SRGs){% endif %} or the SP 800-53 control it names, and is marked as such.</p>
+  </div>
+  {% endif %}
+</div>
+
+<form class="filters no-print section" method="get">
+  <div class="seg-control">
+    <a href="{% qs used=None page=None %}"{% if not used %} class="on"{% endif %}>All {{ totals.benchmarks }}</a>
+    <a href="{% qs used='here' page=None %}"{% if used == "here" %} class="on"{% endif %}>In use ({{ totals.here }})</a>
+    <a href="{% qs used='excluded' page=None %}"{% if used == "excluded" %} class="on"{% endif %}>Excluded ({{ totals.excluded }})</a>
+    <a href="{% qs used='outdated' page=None %}"{% if used == "outdated" %} class="on"{% endif %}>Older release</a>
+  </div>
+  {% if used %}<input type="hidden" name="used" value="{{ used }}">{% endif %}
+  <select name="origin" data-autosubmit aria-label="Publisher"><option value="">DISA and others</option><option value="disa"{% if origin == "disa" %} selected{% endif %}>DISA</option><option value="other"{% if origin == "other" %} selected{% endif %}>Vendor or other</option></select>
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Benchmark title or identifier…" aria-label="Search benchmarks"></div>
+  <button class="btn">{% icon "search" %}Search</button>
+  {% if origin or used or q %}<a class="btn btn-ghost" href="{% url 'stig_library' %}">Clear</a>{% endif %}
+</form>
+
+<form method="post" class="card flush" id="benchmarks">{% csrf_token %}<input type="hidden" name="action" value="include"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="card-head"><h2>Benchmarks</h2><span class="sub">{{ shown }} shown · those {{ system.acronym }} has checklists of come first · controls counted against SP 800-53 Rev {{ system.revision }}</span></div>
+  {% include "partials/pager.html" with at="top" anchor="benchmarks" %}
+  <div class="table-wrap"><table class="table pick-table">
+    <thead><tr><th class="pick">{% if can_edit %}<input type="checkbox" data-action="select-all" data-name="included" aria-label="Select or clear every STIG shown" title="Select or clear every STIG shown">{% endif %} In metrics</th>
+      <th>Benchmark</th><th>Newest release</th><th class="num">Rules</th><th>Mapped{% info "Rules that cite a CCI." %}</th><th class="num">Controls</th><th class="num">Checklists</th></tr></thead>
+    <tbody>{% for r in rows %}<tr class="{% if not r.included %}off{% elif r.here %}picked{% endif %}">
+      <td class="pick"><input type="hidden" name="shown" value="{{ r.benchmark.pk }}"><input type="checkbox" name="included" value="{{ r.benchmark.pk }}" id="inc-{{ r.benchmark.pk }}" aria-label="Count {{ r.benchmark.short_title }} in the metrics"{% if r.included %} checked{% endif %}{% if not can_edit %} disabled{% endif %}></td>
+      <td class="title"><a class="primary" href="{% url 'stig_benchmark' r.benchmark.pk %}">{{ r.benchmark.short_title }}</a>{% if not r.benchmark.is_disa %} <span class="badge tone-accent">{{ r.benchmark.origin_label }}</span>{% endif %}{% if not r.included %} <span class="badge has-icon tone-muted">{% icon "circle-slash" %}not counted</span>{% endif %}<span class="sub mono">{{ r.benchmark.stig_id|truncatechars:70 }}</span></td>
+      <td class="nowrap">{{ r.benchmark.latest_label|default:"–" }}{% if r.benchmark.latest_release_info %}<span class="sub">{{ r.benchmark.latest_release_info|truncatechars:44 }}</span>{% endif %}</td>
+      <td class="num">{{ r.rules|intcomma }}</td>
+      <td class="meter-cell">{% if r.rules %}<span class="num-line">{{ r.mapped|intcomma }} of {{ r.rules|intcomma }}{% if r.unmapped %} · <a href="{% url 'stig_benchmark' r.benchmark.pk %}?show=unmapped">{{ r.unmapped }} without</a>{% endif %}</span>{% meter r.mapped_pct label="Rules mapped to a CCI" %}{% if r.derived %}<span class="sub">{{ r.derived }} through an SRG or control</span>{% endif %}{% else %}<span class="zero">–</span>{% endif %}</td>
+      <td class="num">{{ r.controls|zero_dash }}</td>
+      <td class="num">{% if r.here %}<a href="{% url 'stig_checklists' %}?benchmark={{ r.benchmark.pk }}">{{ r.here }}</a>{% if r.outdated %}<span class="sub"><span class="badge tone-warning" title="Evaluated against an older release than {{ r.benchmark.latest_label }}">{{ r.outdated }} on an older release</span></span>{% endif %}{% else %}<span class="zero">0</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="8"><div class="empty">{% icon "book-open" %}<h3>No benchmark{% if origin or used or q %} matches{% else %} yet{% endif %}</h3><p>Import checklists, or upload a STIG or the DISA library above.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if can_edit and rows %}<div class="pick-actions no-print"><button class="btn btn-primary">{% icon "check" %}Save</button>
+    <span class="help">Only the STIGs shown on this page are changed. Clearing a box takes that STIG's checklists out of every figure of {{ system.acronym }}: STIG compliance, the CAT I counts, the controls. It can be undone from the history.</span></div>{% endif %}
+  {% include "partials/pager.html" with anchor="benchmarks" %}
+</form>
+{% endblock %}

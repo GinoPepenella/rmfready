@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load viz humanize container_tags %}
+{% block title %}{{ pull.scope_name }} · {{ pull.created_at|date:"j M Y H:i" }} · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'collect' %}">Scans</a> / <a href="{% url 'collect_results' %}">Scan results</a> /</div>
+  <h1>{{ pull.scope_name }}</h1>
+  <p class="lede">Started {{ pull.created_at|date:"j M Y H:i" }}{% if pull.username %} by {{ pull.username }}{% endif %}.</p></div>
+  <div class="actions">{% if not pull.finished %}<form class="inline-form" method="post" action="{% url 'collect_stop' pull.pk %}">{% csrf_token %}<button class="btn">Stop</button></form>
+    {% elif pull.scope and can_edit %}<form class="inline-form" method="post" action="{% url 'collect_run' pull.scope.pk %}">{% csrf_token %}<button class="btn btn-primary" data-busy="Starting…">{% icon "play" %}Run again</button></form><a class="btn" href="{% url 'collect_scope' pull.scope.pk %}">{% icon "pencil" %}Edit scan</a>{% endif %}</div></div>
+
+<div class="card"{% if not pull.finished %} data-pull-watch="{{ pull.pk }}" data-status-url="{% url 'collect_status' %}" data-reload="1"{% endif %}>
+  <div class="card-head"><h2><span class="badge tone-{% if pull.status == "done" and pull.collected == pull.total %}good{% elif pull.status == "done" %}warning{% elif pull.status == "failed" %}critical{% elif pull.status == "stopped" %}warning{% else %}accent{% endif %}">{{ pull.get_status_display }}</span></h2>
+    <span class="sub" data-pull-text>{{ pull.message }}</span></div>
+  {% if not pull.finished %}<div class="progress"><span data-pull-bar style="width: {{ pull.percent }}%"></span></div>{% endif %}
+  <dl class="facts">
+    <div><dt>Hosts</dt><dd>{{ pull.total|intcomma }}</dd></div>
+    <div><dt>Scanned</dt><dd>{{ pull.collected|intcomma }}</dd></div>
+    {% for label, count in counts.items %}{% if label != "Scanned" %}<div><dt>{{ label }}</dt><dd>{{ count|intcomma }}</dd></div>{% endif %}{% endfor %}
+  </dl>
+  {% if pull.finished and pull.collected %}<p class="card-foot">What was read, host by host, is behind each name below. For the whole ATO: <a href="{% url 'hardware' %}">Hardware</a> · <a href="{% url 'software' %}">Software</a> · <a href="{% url 'validation' %}">System health</a> · <a href="{% url 'readiness' %}">Inspection checklist</a></p>{% endif %}
+  {% if pull.finished and deployments %}<p class="card-foot">{% icon "package" %} {% for d in deployments %}{{ d.systems }} of these hosts {{ d.systems|pluralize:"is a system,are systems" }} of the deployment <a href="{% url 'deployment_detail' d.deployment.pk %}#checklist">{{ d.deployment.name }}</a>: the lines of {{ d.systems|pluralize:"its,their" }} checklist that a machine can answer now read what this scan found.{% if not forloop.last %} {% endif %}{% endfor %}</p>{% endif %}
+  {% container_scan_note pull hosts %}
+</div>
+
+{% if hosts %}
+<div class="card flush section">
+  <div class="card-head"><h2>Hosts</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Host</th><th>Via</th><th>Result</th><th class="num">Software</th><th>Hardware</th><th>Credential</th><th class="num">Seconds</th><th><span class="sr-only">Open</span></th></tr></thead>
+    <tbody>{% for host in hosts %}<tr>
+      <td class="title"><span class="primary">{% if host.facts_id %}<a href="{% url 'collect_host' host.facts_id %}">{{ host.name|default:host.address }}</a>{% else %}{{ host.name|default:host.address }}{% endif %}</span>{% if host.name %}<span class="sub mono">{{ host.address }}{% if host.moved_to %} → {{ host.moved_to }}{% endif %}</span>{% elif host.moved_to %}<span class="sub mono">→ {{ host.moved_to }}</span>{% endif %}
+        {% if host.facts %}{% with f=host.facts %}<span class="sub">{{ f.os_name }} {{ f.os_version }}{% if f.model %} · {{ f.manufacturer }} {{ f.model }}{% endif %}</span>{% endwith %}{% endif %}</td>
+      <td class="small">{% if host.via %}{{ host.via_label }}{% elif host.kind == "linux" %}SSH{% elif host.kind == "windows" %}SMB{% endif %}{% if host.kind %}<span class="sub">{{ host.kind|title }}</span>{% endif %}</td>
+      <td><span class="badge tone-{% if host.status == "collected" %}good{% elif host.status == "partial" or host.status == "closed" %}warning{% elif host.status == "unreachable" or host.status == "device" %}muted{% else %}critical{% endif %}">{{ host.get_status_display }}</span>{% if host.detail %}<span class="sub">{{ host.detail }}</span>{% endif %}{% if host.root %}<span class="sub scan-root">As root: {{ host.root }}</span>{% endif %}
+        {% if host.key_changed and user.role == "issm" or host.key_changed and user.role == "admin" %}<form class="inline-form" method="post" action="{% url 'collect_forget_key' host.pk %}" data-confirm="Trust the SSH key {{ host.address }} shows now? Do this when the host was rebuilt or its key was replaced.">{% csrf_token %}<button class="btn btn-sm">Trust new key</button></form>{% endif %}</td>
+      <td class="num">{{ host.software|default_if_none:"" }}</td><td>{% if host.hardware %}{% icon "check" %}{% endif %}</td><td class="small">{{ host.account }}</td><td class="num">{{ host.seconds|floatformat:1 }}</td>
+      <td class="nowrap">{% if host.facts_id %}<a class="btn btn-sm" href="{% url 'collect_host' host.facts_id %}">Details {% icon "arrow-right" %}</a>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if silent %}<p class="card-foot pad">{{ silent }} host{{ silent|pluralize }} did not answer. An address handed out by DHCP changes: {% if can_discover %}<a href="{% url 'discovery' %}?near={{ pull.pk }}">look for what answers on {{ silent|pluralize:"its subnet,their subnets" }}</a> to see where {{ silent|pluralize:"it is,they are" }} now.{% else %}a discovery of the subnet (Network evidence) shows what answers on it now.{% endif %}</p>{% endif %}
+</div>
+{% endif %}
+
+{% if log %}<div class="card section"><details class="fold"{% if pull.collected != pull.total or not pull.finished %} open{% endif %}><summary>Log</summary>
+  <pre class="log">{% for line in log %}{{ line }}
+{% endfor %}</pre></details></div>{% endif %}
+{% endblock %}

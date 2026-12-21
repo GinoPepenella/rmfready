@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Watched folders · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Watched folders</h1>
+</div>
+</div>
+
+<div class="card flush">
+  <div class="card-head"><h2>Folders{% if elsewhere %}{% info "Folders of other ATOs are shown when that ATO is chosen in the box at the top." %}{% endif %}</h2><span class="sub">{{ system.acronym }}{% if elsewhere %} · {{ elsewhere }} more in other ATOs{% endif %}</span></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Folder</th><th>Schedule</th><th>Last import</th><th>Next</th><th></th></tr></thead>
+    <tbody>{% for source in sources %}<tr{% if source.active %} data-job-watch="{{ source.active.pk }}" data-status-url="{% url 'import_status' %}" data-reload="1"{% endif %}>
+      <td class="title"><span class="primary">{{ source.name }}</span><span class="sub mono">{{ source.path }}</span>{% if not source.recursive %}<span class="sub">this folder only</span>{% endif %}</td>
+      <td class="nowrap">{% if source.enabled %}{{ source.schedule_label }}{% else %}<span class="badge tone-muted">Paused</span>{% endif %}</td>
+      <td class="small">{% if source.active %}<span class="badge tone-accent">Importing…</span>
+        {% elif source.last_run_at %}{% if source.last_status == "failed" %}<span class="badge tone-critical">Failed</span>{% else %}<span class="badge tone-good">Done</span>{% endif %} {{ source.last_run_at|date:"j M Y H:i" }}
+          <span class="sub">{{ source.last_message|truncatechars:140 }}</span>{% else %}<span class="faint">not yet</span>{% endif %}</td>
+      <td class="nowrap small">{% if not source.enabled or source.schedule == "manual" %}<span class="faint">when asked</span>{% elif source.schedule == "start" %}when the program starts{% elif source.next_run_at %}{{ source.next_run_at|date:"j M H:i" }}{% else %}shortly{% endif %}</td>
+      <td class="right nowrap">{% if source.last_job %}<a class="btn btn-sm btn-ghost" href="{% url 'import_job' source.last_job.pk %}">Changes</a>{% endif %}
+        {% if can_edit %}<form class="inline-form" method="post" action="{% url 'source_run' source.pk %}">{% csrf_token %}<button class="btn btn-sm" data-busy="Starting…">{% icon "refresh" %}Import now</button></form>
+        <a class="btn btn-sm" href="{% url 'source_edit' source.pk %}">{% icon "pencil" %}<span class="sr-only">Edit {{ source.name }}</span></a>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty">{% icon "eye" %}<h3>No folder is watched yet</h3><p>Add the folder new scans and checklists arrive in.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+{% if can_edit %}
+<div class="card section" style="max-width: 980px">
+  <div class="card-head"><h2>Watch a folder</h2></div>
+  <form method="post" data-path-form data-check-url="{% url 'import_check' %}">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid">{% include "partials/form_fields.html" with wide_fields="path" %}</div>
+    <p class="path-state faint small" data-path-state aria-live="polite"></p>
+    <div class="form-actions"><button class="btn btn-primary">{% icon "eye" %}Watch folder</button></div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

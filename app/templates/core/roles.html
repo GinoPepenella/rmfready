@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Role Management{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Role Management</h1></div>
+  <div class="actions"><a class="btn" href="{% url 'users' %}">{% icon "users" %}User Management</a></div>
+</div>
+
+<div class="role-grid section">
+  {% for row in matrix %}
+  <section class="card role-card" aria-labelledby="role-{{ row.key }}-h">
+    <div class="card-head"><h2 id="role-{{ row.key }}-h">{{ row.label }}</h2><div class="tools"><span class="badge plain" title="Active accounts with this role">{{ row.active }} active</span></div></div>
+    <p class="role-about">{{ row.about }}</p>
+    <ul class="plain-list role-can">
+      {% for line in row.ranks %}<li>{% icon "check" %}<span>{{ line }}</span></li>{% endfor %}
+      {% for line in row.abilities %}<li>{% icon "check" %}<span>{{ line }}</span></li>{% endfor %}
+    </ul>
+    {% if row.people %}<p class="role-who"><span class="muted">Held by</span> {% for p in row.people %}<a href="{% url 'user_edit' p.pk %}"{% if not p.is_active %} class="faint" title="Disabled"{% endif %}>{{ p.username }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    {% else %}<p class="role-who muted">Nobody holds this role.</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+<div class="card flush section" id="assign">
+  <div class="card-head"><h2>Assignments{% info "Who holds which role." %}</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>User</th><th>Account type</th><th>Role</th><th></th></tr></thead>
+    <tbody>{% for u in people %}<tr>
+      <td><span class="primary">{{ u.username }}</span><span class="sub">{{ u.label }}{% if not u.is_active %} · disabled{% endif %}</span></td>
+      <td>{{ u.get_source_display }}</td>
+      {% if u.source == "local" %}
+      <td colspan="2"><form method="post" class="split role-form">{% csrf_token %}<input type="hidden" name="user" value="{{ u.pk }}">
+        <select name="role" aria-label="Role of {{ u.username }}">{% for value, label in choices %}<option value="{{ value }}"{% if u.role == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button class="btn btn-sm">Save</button></form></td>
+      {% else %}
+      <td><span class="badge plain">{{ u.get_role_display }}</span></td><td class="small muted">taken from directory group membership at every sign-in</td>
+      {% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+{% if ldap.enabled %}
+<div class="card section">
+  <div class="card-head"><h2>Directory roles{% info "The roles of directory accounts: taken from their group membership at every sign-in." %}</h2></div>
+  <dl class="kv">
+    {% for role, label, groups in ldap.role_groups %}<dt>{{ label }}</dt><dd>{{ groups|join:"; "|default:"–" }}</dd>
+    {% endfor %}<dt>Everyone else</dt><dd>{% if ldap.default_role %}{{ ldap.default_role|title }}{% else %}Denied{% endif %}</dd>
+  </dl>
+  <p class="card-foot">The groups are set on the server: <code>RMF_AD_…</code> in <code>.env</code>.</p>
+</div>
+{% endif %}
+{% endblock %}

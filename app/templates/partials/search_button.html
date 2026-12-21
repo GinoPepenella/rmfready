@@ -1,0 +1,4 @@
+{% load viz %}{# (5.7) Advanced search: at the foot of the left menu in every module, above the version (core/search/). In the rail, its icon. #}
+{% if user.is_authenticated %}{% with here=request.resolver_match.url_name %}
+<a class="nav-search no-print{% if here == 'advanced_search' %} on{% endif %}" href="{% url 'advanced_search' %}" title="Advanced search: software, CVEs, STIG rules, hosts and more, in every program"{% if here == 'advanced_search' %} aria-current="page"{% endif %}>{% icon "search" %}<span>Advanced search</span></a>
+{% endwith %}{% endif %}

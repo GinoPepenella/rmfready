@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}STIG findings · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>STIG findings</h1>
+    {% if asset_obj %}<p class="lede">On <a href="{% url 'asset_detail' asset_obj.pk %}">{{ asset_obj.hostname }}</a>.</p>{% endif %}
+    {% if rule_obj %}<p class="lede">The rule <a class="mono" href="{% url 'stig_rule' rule_obj.pk %}">{{ rule_obj.ref }}</a>, host by host.</p>{% endif %}
+    {% if control %}<p class="lede">Checks that map to <a href="{% url 'control_detail' control %}">{{ control }}</a> through their CCIs.</p>{% endif %}
+    {% if cci %}<p class="lede">Checks that cite {{ cci }}.</p>{% endif %}
+    {% if acceptance %}<p class="lede">Covered by the risk acceptance <a href="{% url 'risk_detail' acceptance.pk %}">{{ acceptance.title }}</a>.</p>{% endif %}
+    {% if unmapped %}<p class="lede">Checks whose rule cites no CCI: they count toward STIG compliance but cannot be read against a control.</p>{% endif %}
+    {% if looking_at_excluded or status == "excluded" %}<p class="lede"><span class="badge has-icon tone-muted">{% icon "circle-slash" %}not counted</span> These belong to a STIG that has been taken out of the metrics of {{ system.acronym }} in the <a href="{% url 'stig_library' %}?used=excluded">STIG library</a>: they are on file and count in nothing.</p>{% endif %}</div>
+  <div class="actions no-print"><a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a></div>
+</div>
+<form class="filters no-print" method="get">
+  <select name="status" data-autosubmit aria-label="Status">{% for value, text in status_choices %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+  <select name="cat" data-autosubmit aria-label="Category"><option value="">Any category</option><option value="1"{% if cat == "1" %} selected{% endif %}>CAT I</option><option value="2"{% if cat == "2" %} selected{% endif %}>CAT II</option><option value="3"{% if cat == "3" %} selected{% endif %}>CAT III</option></select>
+  <select name="benchmark" data-autosubmit aria-label="STIG"><option value="">Any STIG</option>{% for b in benchmarks %}<option value="{{ b.pk }}"{% if benchmark == b.pk|stringformat:"s" %} selected{% endif %}>{{ b.short_title }}</option>{% endfor %}</select>
+  {% if asset %}<input type="hidden" name="asset" value="{{ asset }}">{% endif %}{% if control %}<input type="hidden" name="control" value="{{ control }}">{% endif %}{% if cci %}<input type="hidden" name="cci" value="{{ cci }}">{% endif %}{% if unmapped %}<input type="hidden" name="unmapped" value="1">{% endif %}{% if acceptance %}<input type="hidden" name="acceptance" value="{{ acceptance.pk }}">{% endif %}{% if rule %}<input type="hidden" name="rule" value="{{ rule }}">{% endif %}
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Rule, Vuln ID, title or host…" aria-label="Search findings"></div>
+  <button class="btn">{% icon "search" %}Search</button>
+</form>
+{% if pickable and page.object_list %}<form class="card flush" id="findings" method="post" action="{% url 'risk_accept' %}" data-pick-form>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">{% else %}<div class="card flush" id="findings">{% endif %}
+  {% include "partials/pager.html" with at="top" anchor="findings" %}
+  <div class="table-wrap"><table class="table{% if pickable %} pick-table{% endif %}">
+    <thead><tr>{% if pickable %}<th class="pick"><label class="pick-box" title="Select or clear every finding shown"><input type="checkbox" data-action="select-all" data-name="finding" aria-label="Select or clear every finding shown"></label></th>{% endif %}<th>Asset</th><th>Rule</th><th>CAT</th><th>Requirement</th><th>Status</th><th class="num">Unresolved for</th></tr></thead>
+    <tbody>{% for x in page %}<tr{% if pickable and not x.accepted %} data-pick-row{% endif %}>
+      {% if pickable %}<td class="pick">{% if not x.accepted %}<label class="pick-box"><input type="checkbox" name="finding" value="{{ x.pk }}" aria-label="Select {{ x.rule.ref }} on {{ x.asset.hostname }}"></label>{% endif %}</td>{% endif %}
+      <td class="nowrap"><a href="{% url 'asset_detail' x.asset_id %}">{{ x.asset.hostname }}</a></td>
+      <td class="nowrap"><a class="primary mono" href="{% url 'stig_rule' x.rule_id %}">{{ x.rule.ref }}</a><span class="sub">{{ x.rule.vuln_num }}</span></td>
+      <td class="nowrap">{% cat_badge x.severity %}{% if x.severity_override %}<span class="sub">overridden</span>{% endif %}</td>
+      <td class="title">{{ x.rule.title|truncatechars:150 }}<span class="sub">{{ x.rule.benchmark.short_title }}{% if x.rule.ccis %} · {{ x.rule.ccis|join:", " }}{% else %} · no CCI{% endif %}</span>
+        {% if x.finding_details %}<details class="fold"><summary>Finding details</summary><div class="prose small">{{ x.finding_details|truncatechars:1500 }}</div>{% if x.comments %}<div class="prose small muted">{{ x.comments|truncatechars:800 }}</div>{% endif %}</details>{% endif %}</td>
+      <td class="nowrap">{% status_badge x.status %}{% if x.accepted %}<span class="sub">{% include "partials/accepted.html" %}</span>{% endif %}{% if not x.counted %}<span class="sub"><span class="badge tone-muted">not counted</span></span>{% endif %}</td>
+      <td class="num nowrap">{% if x.age_days is not None %}{{ x.age_days }} d{% else %}<span class="zero">–</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="7"><div class="empty">{% icon "shield-check" %}<h3>No finding matches</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if pickable and page.object_list %}<div class="pick-actions no-print">
+    <button class="btn btn-primary" data-needs-pick="finding">{% icon "scale" %}Risk accept</button>
+    <span class="help" data-pick-count="finding" data-one="1 finding selected" data-many="{n} findings selected" data-none="Select the findings to risk accept: a click anywhere on a row completes it.">Select the findings to risk accept: a click anywhere on a row completes it.</span>
+  </div>{% endif %}
+  {% include "partials/pager.html" with anchor="findings" %}
+{% if pickable and page.object_list %}</form>{% else %}</div>{% endif %}
+{% endblock %}

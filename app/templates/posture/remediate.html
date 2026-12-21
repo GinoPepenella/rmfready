@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Remediate · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Remediate</h1>
+</div>
+  <div class="actions no-print">
+    <a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>
+    <a class="btn" href="{% url 'remediate_checklist' %}">{% icon "list-checks" %}Remediation checklist{% if checklist.todo %} ({{ checklist.todo }}){% endif %}</a>
+    <a class="btn" href="{% url 'risk_pool' %}">{% icon "scale" %}Risk requests{% if pool_count %} ({{ pool_count }}){% endif %}</a>
+  </div>
+</div>
+
+<div class="kpi-row">
+  <a class="tile {% if top.by_cat|dict_get:1|get:'findings' %}alert{% else %}ok{% endif %}" href="?view=rules&amp;cat=1"><span class="tile-label">CAT I to fix</span><span class="tile-value">{{ top.by_cat|dict_get:1|get:"rules"|intcomma }}<span class="unit">rule{{ top.by_cat|dict_get:1|get:"rules"|pluralize }}</span></span><span class="tile-sub">{{ top.by_cat|dict_get:1|get:"findings"|intcomma }} finding{{ top.by_cat|dict_get:1|get:"findings"|pluralize }} on {{ top.by_cat|dict_get:1|get:"hosts" }} host{{ top.by_cat|dict_get:1|get:"hosts"|pluralize }}</span></a>
+  <a class="tile" href="?view=rules&amp;cat=2"><span class="tile-label">CAT II</span><span class="tile-value">{{ top.by_cat|dict_get:2|get:"rules"|intcomma }}<span class="unit">rule{{ top.by_cat|dict_get:2|get:"rules"|pluralize }}</span></span><span class="tile-sub">{{ top.by_cat|dict_get:2|get:"findings"|intcomma }} finding{{ top.by_cat|dict_get:2|get:"findings"|pluralize }}</span></a>
+  <a class="tile" href="?view=rules&amp;cat=3"><span class="tile-label">CAT III</span><span class="tile-value">{{ top.by_cat|dict_get:3|get:"rules"|intcomma }}<span class="unit">rule{{ top.by_cat|dict_get:3|get:"rules"|pluralize }}</span></span><span class="tile-sub">{{ top.by_cat|dict_get:3|get:"findings"|intcomma }} finding{{ top.by_cat|dict_get:3|get:"findings"|pluralize }}</span></a>
+  <div class="tile"><span class="tile-label">Top 10 rules{% info "The share of the open STIG findings the ten rules with the most findings would close." %}</span><span class="tile-value">{% if top.top10_pct is None %}–{% else %}{{ top.top10_pct|floatformat:0 }}%{% endif %}</span><span class="tile-sub">{{ top.top10|intcomma }} of {{ top.findings|intcomma }} open STIG findings</span></div>
+  <div class="tile"><span class="tile-label">Wide fixes{% info "Rules open on five or more hosts: one fix closes many findings." %}</span><span class="tile-value">{{ top.single_fix|intcomma }}</span><span class="tile-sub">rule{{ top.single_fix|pluralize }} open on five or more hosts</span></div>
+  <a class="tile" href="?view=patches"><span class="tile-label">Patches to apply</span><span class="tile-value">{{ patch_total|intcomma }}</span><span class="tile-sub">scanner plugin{{ patch_total|pluralize }} with open findings</span></a>
+</div>
+
+{% if packages and view == "rules" and not filtered %}
+<div class="card flush section">
+  <div class="card-head"><h2>By STIG{% info "One technology, usually one team." %}</h2>{% if package_count > packages|length %}<span class="sub">the {{ packages|length }} with the most, of {{ package_count }}</span>{% endif %}</div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>STIG</th><th>Open rules <span class="faint">I / II / III</span></th><th class="num">Findings</th><th class="num">Hosts</th><th></th></tr></thead>
+    <tbody>{% for p in packages %}<tr>
+      <td class="title"><a class="primary" href="?view=rules&amp;stig={{ p.benchmark_id }}#list">{{ p.stig }}</a>{% if p.outdated %}<span class="sub"><span class="badge tone-warning" title="Evaluated against an older release than the newest in the STIG library">{{ p.outdated }} checklist{{ p.outdated|pluralize }} on an older release</span></span>{% endif %}</td>
+      <td class="nowrap">{% if p.r|dict_get:1 %}<span class="badge cat1">{{ p.r|dict_get:1 }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ p.r|dict_get:2 }} <span class="faint">/</span> {{ p.r|dict_get:3 }}</td>
+      <td class="num">{{ p.findings|intcomma }}</td><td class="num">{{ p.hosts }}</td>
+      <td class="right nowrap no-print"><a class="btn btn-sm" href="?view=rules&amp;stig={{ p.benchmark_id }}#list">Open STIG {% icon "arrow-right" %}</a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<form class="filters no-print section" method="get" action="#list" id="list">
+  <div class="seg-control">{% for key, label in views %}<a href="{% qs view=key page=None tracked=None host=None control=None %}#list"{% if view == key %} class="on"{% endif %}>{{ label }}</a>{% endfor %}</div>
+  <input type="hidden" name="view" value="{{ view }}">{% if host %}<input type="hidden" name="host" value="{{ host }}">{% endif %}{% if control %}<input type="hidden" name="control" value="{{ control }}">{% endif %}
+  <select name="cat" data-autosubmit aria-label="Category">
+    <option value="">{% if view == "patches" %}Any severity{% else %}Every category{% endif %}</option>
+    <option value="1"{% if cat == "1" %} selected{% endif %}>{% if view == "patches" %}Critical and high{% else %}CAT I only{% endif %}</option>
+    <option value="12"{% if cat == "12" %} selected{% endif %}>{% if view == "patches" %}Critical, high and medium{% else %}CAT I and II{% endif %}</option>
+    <option value="2"{% if cat == "2" %} selected{% endif %}>{% if view == "patches" %}Medium{% else %}CAT II{% endif %}</option>
+    <option value="3"{% if cat == "3" %} selected{% endif %}>{% if view == "patches" %}Low{% else %}CAT III{% endif %}</option>
+  </select>
+  {% if view != "patches" %}
+  <select name="stig" data-autosubmit aria-label="STIG"><option value="">Any STIG</option>{% for pk, name, n in stig_choices %}<option value="{{ pk }}"{% if stig == pk|stringformat:"s" %} selected{% endif %}>{{ name }} ({{ n }})</option>{% endfor %}</select>
+  {% endif %}
+  {% if view == "rules" %}
+  <select name="tracked" data-autosubmit aria-label="Tracking"><option value="">Tracked or not</option><option value="no"{% if tracked == "no" %} selected{% endif %}>Not on the POA&amp;M</option><option value="yes"{% if tracked == "yes" %} selected{% endif %}>On the POA&amp;M</option><option value="pool"{% if tracked == "pool" %} selected{% endif %}>Risk requested</option></select>
+  {% endif %}
+  {% if view != "patches" %}<label class="tailor-check"><input type="checkbox" name="nr" value="1" data-autosubmit{% if nr %} checked{% endif %}> with Not Reviewed</label>{% endif %}
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="{% if view == 'patches' %}Plugin, CVE or host…{% elif view == 'hosts' %}Host, address or operating system…{% elif view == 'controls' %}Control number or title…{% else %}Rule, Vuln ID, requirement, STIG or host…{% endif %}" aria-label="Search"></div>
+  <button class="btn">{% icon "search" %}Search</button>
+  {% if filtered %}<a class="btn btn-ghost" href="?view={{ view }}#list">Clear</a>{% endif %}
+</form>
+{% if host_obj %}<p class="muted small">Only what is open on <a href="{% url 'asset_detail' host_obj.pk %}">{{ host_obj.hostname }}</a>. <a href="{% qs host=None page=None %}#list">Every host</a></p>{% endif %}
+{% if control %}<p class="muted small">Only the rules that speak to <a href="{% url 'control_detail' control %}">{{ control }}</a>: closing them is what satisfies it. <a href="{% qs control=None page=None %}#list">Every control</a> · <a href="{% qs view='controls' control=None page=None %}#list">back to the controls</a></p>{% endif %}
+
+{% if view == "rules" %}
+<form method="post" action="{% url 'risk_pool' %}" class="card flush" id="work" data-pick-form>{% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="card-head"><h2>Rules to fix{% info "CAT I first, then the rule open on the most hosts." %}</h2><span class="sub">{{ count|intcomma }} rule{{ count|pluralize }}{% if stig_obj %} of {{ stig_obj.short_title }}{% endif %}</span></div>
+  {% include "partials/pager.html" with at="top" anchor="work" %}
+  <div class="work-list">
+    {% for r in rows %}
+    <article class="work-item cat-{{ r.cat }}"{% if can_edit and not r.pooled %} data-pick-row{% endif %}>
+      <div class="work-pick no-print">{% if can_edit and not r.pooled %}<label class="pick-box"><input type="checkbox" name="rule" value="{{ r.rule_id }}" aria-label="Select {{ r.rule.ref }}"></label>{% endif %}</div>
+      <div class="work-main">
+        <div class="work-head">
+          {% cat_badge r.cat %}
+          <a class="primary mono" href="{% url 'stig_rule' r.rule_id %}">{{ r.rule.ref }}</a>
+          <span class="mono faint" title="Rule ID and Vuln ID">{{ r.rule.sv_id }}{% if r.rule.sv_id %} · {% endif %}{{ r.rule.vuln_num }}</span>
+          <span class="tag">{{ r.stig }}</span>
+          {% if r.listed %}<a class="badge has-icon tone-accent" href="{% url 'remediate_checklist' %}">{% icon "list-checks" %}on the remediation checklist</a>{% endif %}
+          {% if r.pooled %}<a class="badge has-icon tone-accent" href="{% url 'risk_pool' %}">{% icon "scale" %}risk requested</a>{% endif %}
+          {% if r.poam %}<a class="badge tone-warning" href="{% url 'poam_detail' r.poam %}">on the POA&amp;M</a>{% elif r.cat == 1 %}<span class="badge tone-serious" title="An open CAT I finding belongs on the POA&amp;M">no POA&amp;M item</span>{% endif %}
+        </div>
+        <p class="work-title">{{ r.rule.title }}</p>
+        <div class="work-meta">
+          <span><strong>{{ r.hosts }}</strong> host{{ r.hosts|pluralize }}</span>
+          {% if r.findings != r.hosts %}<span>{{ r.findings }} finding{{ r.findings|pluralize }}</span>{% endif %}
+          {% if r.not_reviewed %}<span>{{ r.not_reviewed }} not reviewed</span>{% endif %}
+          {% if r.age is not None %}<span>open {{ r.age }} day{{ r.age|pluralize }}</span>{% endif %}
+          {% if r.controls %}<span>answers {% for c in r.controls|slice:":6" %}<a class="tag" href="{% url 'control_detail' c %}">{{ c }}</a> {% endfor %}{% if r.controls|length > 6 %}<span class="faint">+{{ r.controls|length|add:"-6" }}</span>{% endif %}</span>{% endif %}
+        </div>
+        <div class="work-hosts"><span class="faint">On:</span> {% for h in r.host_list|slice:":14" %}<a class="tag{% if h.nr %} nr{% endif %}" href="{% url 'asset_detail' h.id %}"{% if h.nr %} title="Not reviewed"{% endif %}>{{ h.name }}</a> {% endfor %}{% if r.hosts > 14 %}<span class="faint">and {{ r.hosts|add:"-14" }} more</span>{% endif %}
+          <button type="button" class="btn btn-ghost btn-xs no-print" data-action="copy" data-copy="{{ r.host_names }}" title="Copy the host names">{% icon "copy" %}Copy hosts</button></div>
+        {% if r.fix or r.check or r.hosts > 14 %}
+        <details class="fold work-fold"><summary>How to fix it{% if r.hosts > 14 %}, and every host{% endif %}</summary>
+          {% if r.fix %}<h4 class="sub-h">Fix</h4><div class="prose small">{{ r.fix|truncatechars:6000 }}</div>{% else %}<p class="muted small">This rule's fix text is not on file. Upload the STIG, or a .ckl / .cklb checklist of it, and it is shown here.</p>{% endif %}
+          {% if r.check %}<h4 class="sub-h">Check</h4><div class="prose small">{{ r.check|truncatechars:4000 }}</div>{% endif %}
+          {% if r.hosts > 14 %}<h4 class="sub-h">Every host ({{ r.hosts }})</h4><div class="small">{{ r.host_names }}{% if r.hosts > r.host_list|length %} … the work list (CSV) has all {{ r.hosts }}{% endif %}</div>{% endif %}
+        </details>
+        {% endif %}
+      </div>
+    </article>
+    {% empty %}<div class="empty">{% icon "shield-check" %}<h3>Nothing to fix{% if filtered %} matches{% endif %}</h3><p>{% if filtered %}No open rule matches the filter.{% else %}No STIG finding is open on the endpoints of {{ system.acronym }}.{% endif %}</p></div>
+    {% endfor %}
+  </div>
+  {% if can_edit and rows %}<div class="pick-actions no-print">
+    <button class="btn btn-primary" formaction="{% url 'remediate_checklist' %}" name="then" value="list" data-needs-pick="rule">{% icon "list-checks" %}Add to checklist</button>
+    <button class="btn" formaction="{% url 'risk_accept' %}" data-needs-pick="rule">{% icon "scale" %}Risk accept</button>
+    <span class="help" data-pick-count="rule" data-one="1 rule selected" data-many="{n} rules selected" data-none="Select the rules to work on: a click anywhere on a rule completes it.">Select the rules to work on: a click anywhere on a rule completes it.</span></div>{% endif %}
+  {% include "partials/pager.html" with anchor="work" %}
+</form>
+
+{% elif view == "controls" %}
+<div class="card flush" id="work">
+  <div class="card-head"><h2>Controls{% info "Controls with open rules: those of the control set first, then the ones with a CAT I rule. A rule counts under every control it speaks to." %}</h2><span class="sub">{{ count|intcomma }} control{{ count|pluralize }}</span></div>
+  {% include "partials/pager.html" with at="top" anchor="work" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Control</th><th>Status</th><th>Open rules <span class="faint">I / II / III</span></th><th class="num">Findings</th><th class="num">Hosts</th><th>Start with</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td class="title"><a class="primary mono" href="{% url 'control_detail' r.control_id %}">{{ r.control_id }}</a><span class="sub">{{ r.title|truncatechars:70 }}{% if not r.in_scope %} · <span title="Not in the control set of {{ system.acronym }}">outside the control set</span>{% endif %}</span></td>
+      <td class="nowrap">{% if r.label %}<span class="badge tone-{{ r.tone }}">{{ r.label }}</span>{% endif %}{% if r.poam %}<span class="sub">on the POA&amp;M</span>{% endif %}</td>
+      <td class="nowrap">{% if r.r|dict_get:1 %}<span class="badge cat1">{{ r.r|dict_get:1 }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ r.r|dict_get:2 }} <span class="faint">/</span> {{ r.r|dict_get:3 }}</td>
+      <td class="num">{{ r.findings|intcomma }}</td><td class="num">{{ r.hosts }}</td>
+      <td class="small mono">{{ r.top|join:", " }}{% if r.more %} <span class="faint">+{{ r.more }}</span>{% endif %}</td>
+      <td class="right nowrap no-print"><a class="btn btn-sm" href="{% qs view='rules' control=r.control_id page=None q=None %}#list">Open control {% icon "arrow-right" %}</a></td>
+    </tr>{% empty %}<tr><td colspan="7"><div class="empty">{% icon "shield-check" %}<h3>No control has an open rule{% if filtered %} that matches{% endif %}</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="work" %}
+</div>
+
+{% elif view == "hosts" %}
+<div class="card flush" id="work">
+  <div class="card-head"><h2>Endpoints{% info "Hosts with something open, those with CAT I first." %}</h2><span class="sub">{{ count|intcomma }} host{{ count|pluralize }}</span></div>
+  {% include "partials/pager.html" with at="top" anchor="work" %}
+  <div class="work-list">
+    {% for r in rows %}
+    <article class="work-item{% if r.c|dict_get:1 %} cat-1{% endif %}">
+      <div class="work-main">
+        <div class="work-head">
+          <a class="primary" href="{% url 'asset_detail' r.asset_id %}">{{ r.name }}</a><span class="faint">{{ r.ip }}{% if r.os %} · {{ r.os }}{% endif %}</span>
+          <span class="work-counts">{% if r.c|dict_get:1 %}<span class="badge cat1">{{ r.c|dict_get:1 }} CAT I</span>{% endif %} <span class="badge cat2">{{ r.c|dict_get:2 }} CAT II</span> <span class="badge cat3">{{ r.c|dict_get:3 }} CAT III</span></span>
+          {% if r.age is not None %}<span class="faint">oldest {{ r.age }} d</span>{% endif %}
+          <a class="btn btn-ghost btn-xs no-print" href="?view=rules&amp;host={{ r.asset_id }}#list">as rules {% icon "arrow-right" %}</a>
+        </div>
+        <details class="fold work-fold"{% if forloop.first and count == 1 %} open{% endif %}><summary>{{ r.open }} open rule{{ r.open|pluralize }} in {{ r.stigs|length }} STIG{{ r.stigs|length|pluralize }}</summary>
+          {% for s in r.stigs %}<h4 class="sub-h">{{ s.stig }} <span class="faint">{{ s.rules|length }}{% if s.cat1 %} · {{ s.cat1 }} CAT I{% endif %}</span></h4>
+          <ul class="work-rules">{% for i in s.rules %}<li>{% cat_badge i.cat %} <a class="mono" href="{% url 'stig_rule' i.rule_id %}">{{ i.ref }}</a> {{ i.title|truncatechars:150 }}</li>{% endfor %}</ul>{% endfor %}
+        </details>
+      </div>
+    </article>
+    {% empty %}<div class="empty">{% icon "shield-check" %}<h3>No endpoint has anything open{% if filtered %} that matches{% endif %}</h3></div>
+    {% endfor %}
+  </div>
+  {% include "partials/pager.html" with anchor="work" %}
+</div>
+
+{% else %}
+<div class="card flush" id="work">
+  <div class="card-head"><h2>Patches{% info "Patches and settings the scans ask for: critical first, known exploited before the rest, then the widest." %}</h2><span class="sub">{{ count|intcomma }} plugin{{ count|pluralize }}</span></div>
+  {% include "partials/pager.html" with at="top" anchor="work" %}
+  <div class="work-list">
+    {% for r in rows %}
+    <article class="work-item sev-{{ r.severity }}">
+      <div class="work-main">
+        <div class="work-head">
+          {% sev_badge r.severity %}
+          <a class="primary" href="{% url 'vuln_plugin' r.plugin_id %}">{{ r.name|truncatechars:120 }}</a>
+          <span class="mono faint">{{ r.plugin_id }}</span>{% if r.family %}<span class="tag">{{ r.family }}</span>{% endif %}
+          {% if r.kev %}<span class="badge has-icon tone-critical">{% icon "zap" %}known exploited</span>{% elif r.exploit %}<span class="badge tone-serious">exploit available</span>{% endif %}
+          {% if r.late %}<span class="badge has-icon tone-critical">{% icon "clock" %}past its deadline</span>{% endif %}
+          {% if r.poam %}<a class="badge tone-warning" href="{% url 'poam_detail' r.poam %}">on the POA&amp;M</a>{% endif %}
+        </div>
+        <div class="work-meta"><span><strong>{{ r.hosts }}</strong> host{{ r.hosts|pluralize }}</span>{% if r.findings != r.hosts %}<span>{{ r.findings }} finding{{ r.findings|pluralize }}</span>{% endif %}{% if r.age is not None %}<span>open {{ r.age }} day{{ r.age|pluralize }}</span>{% endif %}{% if r.patch %}<span>fix published {{ r.patch|date:"j M Y" }}</span>{% endif %}</div>
+        <div class="work-hosts"><span class="faint">On:</span> {% for h in r.host_list|slice:":14" %}<a class="tag" href="{% url 'asset_detail' h.id %}">{{ h.name }}</a> {% endfor %}{% if r.hosts > 14 %}<span class="faint">and {{ r.hosts|add:"-14" }} more</span>{% endif %}
+          <button type="button" class="btn btn-ghost btn-xs no-print" data-action="copy" data-copy="{{ r.host_names }}" title="Copy the host names">{% icon "copy" %}Copy hosts</button></div>
+        {% if r.solution or r.hosts > 14 %}<details class="fold work-fold"><summary>Solution{% if r.hosts > 14 %}, and every host{% endif %}</summary>
+          {% if r.synopsis %}<p class="small"><strong>{{ r.synopsis }}</strong></p>{% endif %}
+          <div class="prose small">{{ r.solution|default:"(the plugin gives none)"|truncatechars:4000 }}</div>
+          {% if r.hosts > 14 %}<h4 class="sub-h">Every host ({{ r.hosts }})</h4><div class="small">{{ r.host_names }}</div>{% endif %}
+        </details>{% endif %}
+      </div>
+    </article>
+    {% empty %}<div class="empty">{% icon "shield-check" %}<h3>No scan finding is open{% if filtered %} that matches{% endif %}</h3></div>
+    {% endfor %}
+  </div>
+  {% include "partials/pager.html" with anchor="work" %}
+</div>
+{% endif %}
+{% endblock %}

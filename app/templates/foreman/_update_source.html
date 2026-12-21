@@ -1,0 +1,21 @@
+{% load viz humanize %}{% if shown %}
+<div class="card section upd-card" id="updates">
+  <div class="card-head"><h2>Updates{% info "Where the machine takes its updates from: Foreman or Satellite for Linux, WSUS for Windows." %}</h2>{% if record.security_at %}<span class="sub">read {{ record.security_at|date:"j M Y H:i" }}</span>{% endif %}</div>
+  <dl class="check-list">
+    {% if host %}<dt>Foreman<span class="sub">{{ host.server.name }}</span></dt>
+    <dd><span class="check-cell {% if not host.registered or stale %}state-bad tone-critical{% else %}state-good tone-good{% endif %}"><span class="check-dot {% if not host.registered or stale %}state-bad{% else %}state-good{% endif %}"></span><span>{% if not host.registered %}Listed, not registered for content{% elif stale %}Not checking in{% else %}Content host{% endif %}</span></span>
+      <span class="why">{{ host.name }}{% if host.content_view %} · content view {{ host.content_view }}{% endif %}{% if host.lifecycle_environment %} · {{ host.lifecycle_environment }}{% endif %}{% if host.content_source %} · from {{ host.content_source }}{% endif %}{% if age is not None %} · checked in {% if age == 0 %}today{% else %}{{ age }} day{{ age|pluralize }} ago{% endif %}{% endif %}{% if host.errata.security or host.errata.bugfix %} · errata waiting: {{ host.errata.security|default:0 }} security, {{ host.errata.bugfix|default:0 }} bug fix{% endif %}</span></dd>
+    {% elif linux %}<dt>Foreman</dt>
+    <dd><span class="check-cell state-{% if servers and read %}bad tone-critical{% else %}unknown{% endif %}"><span class="check-dot state-{% if servers and read %}bad{% else %}unknown{% endif %}"></span><span>{% if not servers %}No connection{% elif not read %}Not read yet{% else %}Not listed{% endif %}</span></span>
+      <span class="why">{% if linux.consumer and linux.rhsm_host %}The host says it is registered to {{ linux.rhsm_host }}. {% elif linux.read %}The host is not registered with subscription-manager. {% endif %}{% if not servers %}To fix: an administrator adds Foreman under Administration, Connections, Foreman.{% elif not read %}To fix: read Foreman.{% else %}No Foreman on file lists it (read {{ read|date:"j M Y" }}). To fix: register it (Foreman, Hosts, Register Host).{% endif %}</span></dd>{% endif %}
+    {% if windows %}<dt>WSUS<span class="sub">SI-2, CM-11</span></dt>
+    <dd><span class="check-cell state-{{ answer.state }} tone-{{ answer.tone }}"><span class="check-dot state-{{ answer.state }}"></span><span>{{ answer.value }}</span></span>
+      <span class="why">{% if windows.server %}{{ windows.server }}. {% endif %}{% if windows.group %}Target group {{ windows.group }}. {% endif %}{% if windows.reach.error %}{{ windows.reach.error }}. {% endif %}{% if windows.search %}Last search for updates {{ windows.search }}. {% endif %}{% if windows.install %}Last installation {{ windows.install }}.{% endif %}{% if not windows.reach %} Whether it reaches WSUS is read over SSH with PowerShell.{% endif %}</span></dd>{% endif %}
+  </dl>
+  {% if linux.repos %}<div class="table-wrap"><table class="table compact upd-repos">
+    <thead><tr><th>Repository</th><th>Address</th><th>Reach{% info "Whether the host itself reached the repository's address when it was scanned." %}</th></tr></thead>
+    <tbody>{% for repo in linux.repos %}<tr><td class="mono">{{ repo.id }}</td><td class="mono small upd-url">{{ repo.url|truncatechars:90 }}</td>
+      <td><span class="check-cell state-{% if repo.reached %}good tone-good{% elif repo.reached is False %}bad tone-critical{% else %}unknown{% endif %}"><span class="check-dot state-{% if repo.reached %}good{% elif repo.reached is False %}bad{% else %}unknown{% endif %}"></span><span>{% if repo.reached %}Reached{% elif repo.reached is False %}Not reached{% else %}Not tried{% endif %}</span></span> <span class="faint small">{{ repo.why }}</span></td></tr>{% endfor %}</tbody>
+  </table></div>{% endif %}
+</div>
+{% endif %}

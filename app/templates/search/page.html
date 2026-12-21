@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% load static viz humanize %}
+{% block title %}{% if q %}{{ q }} · {% endif %}Advanced search{% endblock %}
+{% block content %}
+{# (5.7) Advanced search (core/search/): a GET form, so that an address can be kept and sent. Nothing here changes data. #}
+<div class="as{% if not results %} as-blank{% endif %}">
+  <form class="as-form" method="get" action="{% url 'advanced_search' %}" role="search"{% if results %} data-results{% endif %}>
+    {% if results %}<h1 class="sr-only">Advanced search</h1>{% else %}
+    <div class="as-mark"><img src="{% static 'img/logo-mark.svg' %}" width="34" height="34" alt=""><h1>Advanced search</h1></div>
+    {% endif %}
+    <div class="as-box">
+      {% icon "search" "as-box-icon" %}
+      <input type="search" name="q" value="{{ q }}" maxlength="200" autocomplete="off" spellcheck="false" aria-label="Search everything on file"
+             placeholder="Software, a CVE, a STIG rule, a host, an address, a control…"{% if not results %} autofocus{% endif %}>
+      <button class="btn as-go" type="submit">Search</button>
+    </div>
+    {% if results %}{% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+    {% if tabs %}<nav class="as-tabs" aria-label="Kinds">
+      <a class="as-tab{% if not kind %} on{% endif %}" href="{% qs kind=None page=None %}"{% if not kind %} aria-current="page"{% endif %}>All <span class="as-n">{{ total|intcomma }}</span></a>
+      {% for tab in tabs %}<a class="as-tab{% if kind == tab.kind.key %} on{% endif %}{% if not tab.count %} none{% endif %}" href="{% qs kind=tab.kind.key page=None %}"{% if kind == tab.kind.key %} aria-current="page"{% endif %}>{{ tab.kind.label }} <span class="as-n">{{ tab.count|intcomma }}</span></a>{% endfor %}
+    </nav>{% endif %}
+    {% else %}
+    <p class="as-examples"><span class="faint">Try</span> {% for text, about in examples %}<a href="?q={{ text|urlencode }}" title="{{ about|capfirst }}">{{ text }}</a>{% endfor %}</p>
+    <div class="as-kinds" role="radiogroup" aria-label="Search in">
+      <label class="as-kind"><input type="radio" name="kind" value=""{% if not kind %} checked{% endif %}><span>Everything</span></label>
+      {% for one in kinds %}<label class="as-kind"><input type="radio" name="kind" value="{{ one.key }}"{% if kind == one.key %} checked{% endif %}><span>{{ one.label }}</span></label>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="as-filters">
+      <select name="program" aria-label="Program" data-search-filter>
+        <option value="">All {{ programs|length }} program{{ programs|length|pluralize }}</option>
+        {% for system in programs %}<option value="{{ system.acronym }}"{% if program == system.acronym %} selected{% endif %}>{{ system.acronym }}</option>{% endfor %}
+      </select>
+      <select name="severity" aria-label="Severity" title="Scan findings, STIG findings and POA&amp;M items" data-search-filter>
+        {% for value, label in severity_choices %}<option value="{{ value }}"{% if severity == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <select name="state" aria-label="State" title="Still there: on a host now, whether open, not reviewed, risk accepted or on the POA&amp;M" data-search-filter>
+        {% for value, label in state_choices %}<option value="{{ value }}"{% if state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <details class="as-help">
+        <summary>How to search</summary>
+        <dl>
+          <div><dt>Words</dt><dd>Each word has to fit, in any order: <code>google chrome</code>. <code>"use after free"</code> is a phrase as written.</dd></div>
+          <div><dt>Identifiers</dt><dd>As you have them: <code>CVE-2024-4577</code> or <code>2024-4577</code>; <code>SV-230221r858734_rule</code>, <code>V-230221</code> or <code>sv 230221</code>; <code>CCI-000015</code>; <code>AC-2(1)</code>; <code>10.50.30.21</code>, <code>10.50.30.</code> or <code>10.50.30.0/24</code>.</dd></div>
+          <div><dt>Field words</dt><dd><code>software:</code> <code>version:</code> (also <code>version:&lt;125</code>, <code>version:&gt;=7.4</code>) <code>cve:</code> <code>sv:</code> <code>plugin:</code> <code>host:</code> <code>ip:</code> <code>os:</code> (a host's operating system, an image's distribution) <code>control:</code>, and <code>program:</code> <code>severity:</code> <code>status:</code> <code>kind:</code>, which set the boxes above. A kind that a field word is not about is not searched.</dd></div>
+        </dl>
+      </details>
+    </div>
+  </form>
+
+  {% for note in notes %}<p class="as-note">{% icon "info" %}{{ note }}</p>{% endfor %}
+
+  {% if too_short %}
+  <p class="as-none">Type at least two characters.</p>
+  {% elif one_skipped %}
+  <div class="card as-none-card"><p><strong>{{ one_skipped.kind.label }}</strong> were not searched: {{ one_skipped.why }}.</p></div>
+  {% elif one %}
+  {# ---- one kind, every row ---- #}
+  <section class="card as-group" id="list" aria-labelledby="as-one-h">
+    <div class="card-head">
+      <h2 id="as-one-h">{% icon one.kind.icon %}{{ one.kind.label }} <span class="as-count">{{ one.count|intcomma }}</span></h2>
+      {% if one.count and one.found.csv %}<a class="btn btn-sm as-csv" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>{% endif %}
+    </div>
+    {% if one.found.note %}<p class="muted as-kind-note">{{ one.found.note }}</p>{% endif %}
+    {% if one.count %}
+    {% include "partials/pager.html" with at="top" anchor="list" %}
+    {% include "search/_rows.html" with rows=page.object_list kind=one.kind %}
+    {% include "partials/pager.html" with anchor="list" %}
+    {% else %}
+    <p class="as-none">No {{ one.kind.label|lower }} for “{{ q }}” in {% if program %}{{ program }}{% else %}the {{ searched|length }} programs searched{% endif %}{% if severity or state %}, with the severity and state chosen{% endif %}.</p>
+    {% for item in one.found.extra.library %}{% if forloop.first %}<ul class="as-library">{% endif %}<li><a href="{{ item.url }}">{{ item.label }}</a></li>{% if forloop.last %}</ul>{% endif %}{% endfor %}
+    {% endif %}
+  </section>
+  {% include "search/_hosts.html" %}
+
+  {% elif results %}
+  {# ---- the answer, then each kind that has something ---- #}
+  {% if answer.any %}
+  <section class="card as-answer" aria-labelledby="as-answer-h">
+    <h2 id="as-answer-h">In your environment</h2>
+    <p class="as-headline">{% if answer.only %}{% if answer.programs %}Found in <strong>{{ answer.only }}</strong>.{% else %}Nothing open now in {{ answer.only }}.{% endif %}{% elif answer.programs %}Found in <strong>{{ answer.programs }}</strong> of the {{ answer.of }} programs searched{% if answer.names %}: {{ answer.names }}{% endif %}.{% else %}Nothing open now in the {{ answer.of }} programs searched.{% endif %}</p>
+    <dl class="as-facts">
+      {% with s=answer.software %}{% if s %}<div><dt><a href="{% qs kind='software' page=None %}">{% icon "package" %}Software</a></dt>
+        <dd>{% if s.hosts is not None %}on {% if s.least %}at least {% endif %}<strong>{{ s.hosts|intcomma }}</strong> host{{ s.hosts|pluralize }} in {{ s.programs }} program{{ s.programs|pluralize }}<span class="sep">·</span>{{ s.titles|intcomma }} title{{ s.titles|pluralize }}{% else %}<strong>{{ s.titles|intcomma }}</strong> title{{ s.titles|pluralize }} in {{ s.programs }} program{{ s.programs|pluralize }}{% endif %}{% if s.versions %}<span class="sep">·</span>version{{ s.versions|length|pluralize }} {% for version in s.versions %}<span class="mono">{{ version }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}{% if s.more_versions %} and {{ s.more_versions }} more{% endif %}{% endif %}</dd></div>{% endif %}{% endwith %}
+      {% with v=answer.vulns %}{% if v %}<div><dt><a href="{% if answer.listed.vulns %}{% qs kind='vulns' page=None %}{% else %}{% qs kind='vulns' state='any' page=None %}{% endif %}">{% icon "bug" %}Scan findings</a></dt>
+        <dd>{% if v.n_open %}<strong>{{ v.n_open|intcomma }}</strong> open on {{ v.hosts|intcomma }} host{{ v.hosts|pluralize }}:{% for name, count, tone in v.levels %} <span class="badge tone-{{ tone }}">{{ count|intcomma }} {{ name }}</span>{% endfor %}{% else %}None open{% endif %}{% if v.late %}<span class="sep">·</span><strong>{{ v.late|intcomma }}</strong> past their deadline{% endif %}{% if v.kev %}<span class="sep">·</span>{{ v.kev|intcomma }} known exploited{% endif %}{% if v.risk_accepted %}<span class="sep">·</span>{{ v.risk_accepted|intcomma }} risk accepted{% endif %}{% if v.poam %}<span class="sep">·</span>{{ v.poam|intcomma }} on the POA&amp;M{% endif %}{% if v.whitelisted %}<span class="sep">·</span>{{ v.whitelisted|intcomma }} on whitelisted hosts{% endif %}{% if v.fixed %}<span class="sep">·</span>{{ v.fixed|intcomma }} fixed{% endif %}</dd></div>{% endif %}{% endwith %}
+      {% with g=answer.stigs %}{% if g %}<div><dt><a href="{% if answer.listed.stigs %}{% qs kind='stigs' page=None %}{% else %}{% qs kind='stigs' state='any' page=None %}{% endif %}">{% icon "list-checks" %}STIG findings</a></dt>
+        <dd>{% if g.n_open %}<strong>{{ g.n_open|intcomma }}</strong> open ({{ g.cats }}){% else %}None open{% endif %}{% if g.nr %}, {{ g.nr|intcomma }} not reviewed{% endif %}{% if g.hosts %} on {{ g.hosts|intcomma }} host{{ g.hosts|pluralize }}{% endif %}<span class="sep">·</span>{{ g.rules|intcomma }} rule{{ g.rules|pluralize }}{% if g.risk_accepted %}<span class="sep">·</span>{{ g.risk_accepted|intcomma }} risk accepted{% endif %}{% if g.poam %}<span class="sep">·</span>{{ g.poam|intcomma }} on the POA&amp;M{% endif %}{% if g.passing %}<span class="sep">·</span>{{ g.passing|intcomma }} not a finding{% endif %}</dd></div>{% endif %}{% endwith %}
+      {% with h=answer.hosts %}{% if h %}<div><dt><a href="{% qs kind='hosts' page=None %}">{% icon "server" %}Hosts</a></dt><dd><strong>{{ h.count|intcomma }}</strong> by name, address, operating system or hardware</dd></div>{% endif %}{% endwith %}
+      {% for other in answer.others %}<div><dt><a href="{% qs kind=other.kind.key page=None %}">{% icon other.kind.icon %}{{ other.kind.label }}</a></dt><dd>{{ other.said }}</dd></div>{% endfor %}
+    </dl>
+  </section>
+  {% endif %}
+  {% include "search/_hosts.html" %}
+
+  {% for entry in groups %}
+  <section class="card as-group" id="k-{{ entry.kind.key }}" aria-labelledby="k-{{ entry.kind.key }}-h">
+    <div class="card-head">
+      <h2 id="k-{{ entry.kind.key }}-h">{% icon entry.kind.icon %}{{ entry.kind.label }} <span class="as-count">{{ entry.count|intcomma }}</span></h2>
+      {% if entry.count > entry.rows|length %}<a class="as-all" href="{% qs kind=entry.kind.key page=None %}">All {{ entry.count|intcomma }} {% icon "arrow-right" %}</a>{% endif %}
+    </div>
+    {% if entry.found.note %}<p class="muted as-kind-note">{{ entry.found.note }}</p>{% endif %}
+    {% include "search/_rows.html" with rows=entry.rows kind=entry.kind %}
+  </section>
+  {% empty %}
+  {% if not answer.any %}
+  <div class="card as-none-card">
+    <p><strong>Nothing found</strong> for “{{ q }}” in {% if program %}{{ program }}{% else %}the {{ searched|length }} programs searched{% endif %}{% if severity or state %}, with the severity and state chosen{% endif %}.</p>
+    {% if program or severity or state %}<p><a href="?q={{ q|urlencode }}">Search again without the filters</a></p>{% endif %}
+  </div>
+  {% endif %}
+  {% endfor %}
+
+  {% if empty or skipped %}
+  <div class="as-left">
+    {% if empty %}<p><span class="faint">{% if groups %}Nothing in{% else %}Searched{% endif %}</span> {% for entry in empty %}{{ entry.kind.label }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+    {% for entry in empty %}{% if entry.found.note %}<p class="as-kind-note">{% icon "info" %}{{ entry.found.note }}{% for item in entry.found.extra.library %}{% if forloop.first %} {% endif %}<a href="{{ item.url }}">{{ item.label|truncatechars:60 }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}{% endfor %}
+    {% endif %}
+    {% if skipped %}<p><span class="faint">Not searched, as a field word is not about them:</span> {% for entry in skipped %}{{ entry.kind.label }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% if words_only %} <a href="?q={{ words_only|urlencode }}">Search everything for {{ words_only }}</a>{% endif %}</p>{% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/search.js' %}" defer></script>{% endblock %}

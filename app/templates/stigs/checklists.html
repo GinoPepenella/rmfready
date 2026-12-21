@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Checklists · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Checklists</h1>
+</div>
+  <div class="actions no-print">
+    <a class="btn" href="{% url 'remediate_checklist' %}">{% icon "list-checks" %}Remediation checklist</a>
+  </div>
+</div>
+
+<div class="notice tone-accent section no-print">{% icon "download" %}<div>
+  <p><strong>Export as STIG Viewer checklists.</strong> A checklist is exported as a <span class="mono">.ckl</span> (STIG Viewer 2, eMASS, STIG Manager) or a <span class="mono">.cklb</span> (STIG Viewer 3).
+    Every status, finding detail and comment is the one in the file that was uploaded.</p>
+  {% if totals.rebuilt %}<p class="small">{{ totals.rebuilt|intcomma }} of the {{ totals.all|intcomma }} checklists were imported before uploaded files were kept (version 2.4), or from a file too large to keep. They export too, rebuilt from the results on file: every rule and status, but the finding details and comments only of the checks that were open or not reviewed. Upload the file again to have it whole.</p>{% endif %}
+  <p class="small">Each file is checked before it is handed out against DISA's checklist schema (element order, required elements, allowed values) and against what STIG Viewer 3 needs to open it.</p>
+</div></div>
+
+<form class="filters no-print" method="get">
+  <select name="benchmark" data-autosubmit aria-label="STIG"><option value="">Any STIG</option>{% for b in benchmarks %}<option value="{{ b.pk }}"{% if benchmark == b.pk|stringformat:"s" %} selected{% endif %}>{{ b.short_title }} ({{ b.n }})</option>{% endfor %}</select>
+  <select name="show" data-autosubmit aria-label="Which checklists"><option value="">All checklists</option><option value="open"{% if show == "open" %} selected{% endif %}>With open findings</option></select>
+  {% if asset %}<input type="hidden" name="asset" value="{{ asset }}">{% endif %}
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Host, STIG or file name…" aria-label="Search checklists"></div>
+  <button class="btn">{% icon "search" %}Search</button>
+  {% if filtered %}<a class="btn btn-ghost" href="{% url 'stig_checklists' %}">{% icon "x" %}Clear</a>{% endif %}
+</form>
+{% if asset_obj %}<p class="muted">Showing the checklists of <a href="{% url 'asset_detail' asset_obj.pk %}">{{ asset_obj.hostname }}</a>.</p>{% endif %}
+
+<form method="post" action="{% url 'stig_checklists_export' %}" data-pick-form>{% csrf_token %}
+  <input type="hidden" name="benchmark" value="{{ benchmark }}"><input type="hidden" name="asset" value="{{ asset }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="show" value="{{ show }}">
+<div class="card flush" id="checklists">
+  <div class="card-head"><h2>{{ shown|intcomma }} checklist{{ shown|pluralize }}</h2>{% if filtered %}<span class="sub">of {{ totals.all|intcomma }}</span>{% endif %}
+    <div class="tools no-print">
+      <label class="faint" for="export-format">Export as</label>
+      <select id="export-format" name="format" aria-label="Format of the export">{% for value, label in formats.items %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+      <button class="btn btn-primary" data-needs-pick="checklist" title="A .zip with one file per selected checklist">{% icon "download" %}Export selected</button>
+      <button class="btn" name="all" value="1" formnovalidate data-skip-pick title="A .zip with one file per checklist {% if filtered %}the filters select{% else %}of this ATO{% endif %}"{% if shown > limit %} disabled{% endif %}>{% icon "download" %}Export {% if filtered %}these{% else %}all{% endif %} {{ shown|intcomma }}</button>
+    </div></div>
+  {% if shown > limit %}<p class="muted" style="padding: 0 18px">One archive holds at most {{ limit|intcomma }} checklists: choose a STIG, or search for a host, to export in parts.</p>{% endif %}
+  {% include "partials/pager.html" with at="top" anchor="checklists" %}
+  <div class="table-wrap"><table class="table pick-table">
+    <thead><tr><th class="pick no-print"><label class="pick-box" title="Select or clear every checklist on this page"><input type="checkbox" data-action="select-all" data-name="checklist" aria-label="Select or clear every checklist on this page"></label></th><th>Asset</th><th>STIG</th><th>Evaluated</th><th>Open <span class="faint">I / II / III</span></th><th class="num">Not reviewed</th><th class="num">Compliance</th><th>File</th><th class="no-print">Export</th></tr></thead>
+    <tbody>{% for c in rows %}<tr data-pick-row>
+      <td class="pick no-print"><label class="pick-box"><input type="checkbox" name="checklist" value="{{ c.pk }}" aria-label="Select the checklist of {{ c.asset.hostname }}, {{ c.benchmark.short_title }}"></label></td>
+      <td class="nowrap"><a class="primary" href="{% url 'asset_detail' c.asset_id %}">{{ c.asset.hostname }}</a></td>
+      <td class="title" style="min-width: 240px"><a href="{% url 'stig_findings' %}?asset={{ c.asset_id }}&amp;benchmark={{ c.benchmark_id }}&amp;status=unresolved">{{ c.benchmark.short_title }}</a>
+        <span class="sub">{{ c.version_label|default:"release not stated" }}{% if c.is_outdated %} · <span class="badge tone-warning" title="Newest in the library: {{ c.benchmark.latest_label }}">older release</span>{% endif %}{% if c.qualifier %} · {{ c.qualifier }}{% endif %}{% if not c.counted %} · <a class="badge has-icon tone-muted" href="{% url 'stig_benchmark' c.benchmark_id %}" title="This STIG has been taken out of the metrics">{% icon "circle-slash" %}not counted</a>{% endif %}</span></td>
+      <td class="nowrap">{{ c.evidence_date|date:"j M Y" }}<span class="sub" title="{{ c.tool }}">{{ c.tool|truncatechars:26 }}</span></td>
+      <td class="nowrap">{% if c.o1 %}<span class="badge cat1">{{ c.o1 }}</span>{% else %}<span class="zero">0</span>{% endif %} <span class="faint">/</span> {{ c.o2 }} <span class="faint">/</span> {{ c.o3 }}</td>
+      <td class="num">{{ c.nr_total|zero_dash }}</td><td class="num">{{ c.compliance_pct|pct }}</td>
+      <td class="small muted" title="{{ c.source_filename }}">{{ c.source_filename|truncatechars:34 }}<span class="sub">{{ c.source_format|upper }}{% if c.unmapped %} · {{ c.unmapped }} without a CCI{% endif %}{% if not c.file_kept %} · <span title="The uploaded file is not on hand: the export is rebuilt from the results on file">rebuilt on export</span>{% endif %}</span></td>
+      <td class="nowrap no-print"><a class="btn btn-sm" href="{% url 'stig_checklist_export' c.pk %}?format=ckl" title="Download as a STIG Viewer 2 checklist">.ckl</a> <a class="btn btn-sm" href="{% url 'stig_checklist_export' c.pk %}?format=cklb" title="Download as a STIG Viewer 3 checklist">.cklb</a></td>
+    </tr>{% empty %}<tr><td colspan="9"><div class="empty">{% icon "clipboard-check" %}<h3>No checklist matches</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="checklists" %}
+</div>
+</form>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% load viz %}{# (5.9) One list for everybody (core/context.py, NAV): a few groups, each a short list of entries. An entry opens its first page; its other pages are tabs at the top of the page (partials/viewnav.html). While a page of Administration is open, the list is Administration's. #}
+{% if in_console %}<a class="nav-link nav-back" href="{% url 'overview' %}" title="Back to the program">{% icon "arrow-left" %}<span>Back to the program</span></a>{% endif %}
+{% for group in nav %}
+<section class="nav-module current{% if in_console %} nav-admin{% endif %}" aria-label="{{ group.title|default:'All programs' }}">
+  {% if group.title %}<h2 class="nav-module-head">{{ group.title }}</h2>{% else %}<span class="nav-rule" role="separator"></span>{% endif %}
+  <div class="nav-module-items">
+    {% for item in group.items %}
+    <a class="nav-link{% if item.active %} active on{% endif %}" href="{{ item.url }}" title="{{ item.label }}"{% if item.active %} aria-current="page"{% endif %}>
+      {% icon item.icon %}<span>{{ item.label }}</span>
+      {% if item.name == "stigs" and open_counts.stigs %}<span class="count alert" title="Open CAT I STIG findings">{{ open_counts.stigs }}</span>{% elif item.name == "vulns" and open_counts.vulns %}<span class="count alert" title="Open critical vulnerabilities">{{ open_counts.vulns }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}

@@ -1,0 +1,12 @@
+{% if not hidden %}{% load viz %}<div class="echart-wrap">
+  {{ spec|json_script:chart_id }}
+  <div class="chart-view">
+    {% if empty %}<div class="empty compact echart-empty" style="min-height: {{ height }}px"><p>Nothing to chart yet.</p></div>
+    {% else %}<div class="echart" id="{{ chart_id }}-view" data-chart="{{ chart_id }}" style="height: {{ height }}px" role="img" aria-label="{{ label }}" tabindex="0"></div>{% endif %}
+  </div>
+  <div class="table-view chart-table" hidden>
+    <table class="table compact"><caption class="sr-only">{{ label }}</caption><thead><tr>{% for c in columns %}<th{% if not forloop.first %} class="num"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in rows %}<tr>{% for v in row %}<td{% if not forloop.first %} class="num"{% endif %}>{% if v is None %}–{% else %}{{ v }}{% endif %}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ columns|length|default:1 }}" class="muted">No data yet.</td></tr>{% endfor %}</tbody></table>
+  </div>
+  {% if not empty %}<div class="chart-tools no-print"><button type="button" class="btn btn-ghost btn-xs" data-action="chart-png" data-chart="{{ chart_id }}" title="Save this chart as a PNG image">{% icon "download" %}PNG</button><button type="button" class="btn btn-ghost btn-xs" data-action="chart-csv" data-chart="{{ chart_id }}" data-name="{{ label|slugify }}" title="Download the chart's data as CSV">{% icon "table" %}CSV</button></div>{% endif %}
+</div>{% endif %}

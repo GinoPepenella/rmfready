@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Capabilities · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    
+    <h1>Capabilities</h1>
+  </div>
+  <div class="actions no-print">
+    {% if can_edit %}<a class="btn" href="{% url 'capability_import' %}">{% icon "file-up" %}Add from a STIG</a>
+    <a class="btn btn-primary" href="{% url 'capability_new' %}">{% icon "plus" %}Add your own</a>{% endif %}
+  </div>
+</div>
+
+<div class="card flush">
+  <div class="card-head"><h2>Applied to {{ system.acronym }}</h2><span class="sub">{{ applied|length }} capabilit{{ applied|length|pluralize:"y,ies" }} · {{ summary.sources.capability|add:summary.sources.both }} control{{ summary.sources.capability|add:summary.sources.both|pluralize }} satisfied with their help{% if summary.partial %} · {{ summary.partial }} partially satisfied{% endif %}</span>
+    {% if applied and other_systems and can_edit %}<div class="tools"><a class="btn btn-sm no-print" href="#copy">{% icon "copy" %}Copy to another ATO</a></div>{% endif %}</div>
+  {% if applied %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Capability</th><th>In effect</th><th>Provided by</th><th class="num">Controls</th><th class="num">Covered findings{% info "Open host findings on a requirement this capability answers: it takes precedence, and the control is partially satisfied." %}</th><th>How it counts</th><th></th></tr></thead>
+    <tbody>{% for row in applied %}
+      <tr>
+        <td><a class="primary" href="{% url 'capability_detail' row.applied.capability.key %}">{{ row.applied.capability.name }}</a><span class="sub">{{ row.applied.capability.category }}</span></td>
+        <td>{% for c in row.components %}<span class="tag">{{ c }}</span> {% endfor %}{% if row.applied.status == "planned" %}<span class="badge tone-warning">Planned: not counted yet</span>{% endif %}</td>
+        <td>{{ row.applied.provider|default:"–" }}</td>
+        <td class="num">{{ row.controls }}{% if row.outside %}<span class="sub">+{{ row.outside }} outside the set</span>{% endif %}</td>
+        <td class="num">{{ row.offset|zero_dash }}</td>
+        <td>{% if row.applied.mode == "evidence" %}Evidence only{% else %}As mapped{% endif %}</td>
+        <td class="nowrap right">{% if can_edit %}<a class="btn btn-sm" href="{% url 'capability_detail' row.applied.capability.key %}">{% icon "pencil" %}Change</a>
+          <form class="inline-form" method="post" action="{% url 'capability_remove' row.applied.capability.key %}" data-confirm="Remove {{ row.applied.capability.name }} from {{ system.acronym }}?">{% csrf_token %}<button class="btn btn-sm btn-ghost" title="Remove from this ATO">{% icon "x" %}<span class="sr-only">Remove</span></button></form>{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">{% icon "network" %}<h3>Nothing applied yet</h3><p>{{ summary.none }} control{{ summary.none|pluralize }} of {{ system.acronym }} have no evidence and {{ summary.open }} {{ summary.open|pluralize:"is,are" }} not satisfied. Pick what protects this ATO from the catalog below.</p></div>
+  {% endif %}
+</div>
+
+{% if applied and other_systems and can_edit %}
+<form method="post" action="{% url 'capabilities_copy' %}" class="card section" id="copy">{% csrf_token %}
+  <div class="card-head"><h2>Other ATOs</h2></div>
+  <p class="muted">Each capability is applied to the ATOs you select exactly as it is applied to {{ system.acronym }}: the same parts, status, way of counting, implementation statement, provider and controls not claimed. Adjust the statement on the other ATO afterwards where it differs.</p>
+  <div class="grid cols-2" style="margin: 0">
+    <fieldset class="plain">
+      <legend>To</legend>
+      <div class="option-list">{% for o in other_systems %}
+        <label class="option"><input type="checkbox" name="target" value="{{ o.system.pk }}"><span><span class="primary">{{ o.system.acronym }}</span><span class="sub">{{ o.system.name }} · Rev {{ o.system.revision }} · {{ o.applied }} capabilit{{ o.applied|pluralize:"y,ies" }} applied now</span></span></label>
+      {% endfor %}</div>
+    </fieldset>
+    <fieldset class="plain">
+      <legend>Which <label class="faint" style="font-weight: 400"><input type="checkbox" data-action="select-all" data-name="applied" checked> all</label></legend>
+      <div class="option-list copy-list">{% for row in applied %}
+        <label class="option"><input type="checkbox" name="applied" value="{{ row.applied.pk }}" checked><span><span class="primary">{{ row.applied.capability.name }}</span><span class="sub">{{ row.components|join:", " }}{% if row.applied.status == "planned" %} · planned{% endif %}</span></span></label>
+      {% endfor %}</div>
+    </fieldset>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn-primary">{% icon "copy" %}Apply to selected</button>
+    <label class="tailor-check" style="font-weight: 400"><input type="checkbox" name="overwrite"> replace what an ATO already has for the same capability</label>
+  </div>
+</form>
+{% endif %}
+
+<div class="card section">
+  <div class="card-head"><h2>Catalog</h2><span class="sub">{{ total }} entries · mapped from DISA's STIGs and SRGs{% if catalog_built %}, built {{ catalog_built }}{% endif %}</span></div>
+  <div class="filters no-print">
+    <div class="grow"><input type="search" id="cap-search" placeholder="Search by product, vendor or technology: Juniper, ISE, firewall, ACL, Splunk…" aria-label="Search the catalog" data-filter="#cap-catalog" data-filter-item=".cap-card" data-filter-group=".cap-group"></div>
+  </div>
+  <div id="cap-catalog">
+  {% for category, entries, note in groups %}
+    <section class="cap-group">
+      <h3>{{ category }} <span class="faint">{{ entries|length }}</span></h3>
+      {% if note %}<p class="muted small cap-note">{{ note }}</p>{% endif %}
+      <div class="cap-grid">
+      {% for e in entries %}
+        <a class="cap-card{% if e.applied %} applied{% endif %}" href="{% url 'capability_detail' e.capability.key %}" data-search="{{ e.capability.name|lower }} {{ e.capability.vendor|lower }} {{ e.capability.aliases|lower }} {{ category|lower }}">
+          <span class="cap-name">{{ e.capability.name }}</span>
+          <span class="cap-vendor">{{ e.capability.vendor }}</span>
+          <span class="cap-meta">
+            {% if e.applied %}<span class="badge has-icon tone-good">{% icon "check" %}Applied</span>{% endif %}
+            <span class="badge plain" title="Controls of Rev {{ system.revision }} its default components answer">{{ e.controls }} control{{ e.controls|pluralize }}</span>
+            {% if e.basis == "vendor" %}<span class="badge plain" title="Mapped from the STIG the vendor publishes for this product">Vendor STIG</span>
+            {% elif e.basis == "stig" %}<span class="badge plain" title="Mapped from DISA's STIG for this product">STIG</span>
+            {% elif e.basis == "srg" %}<span class="badge plain" title="No DISA STIG for this product: mapped from DISA's Security Requirements Guide for its technology">SRG</span>
+            {% elif e.basis == "custom" %}<span class="badge tone-accent">Added locally</span>
+            {% else %}<span class="badge plain" title="Control items this technology provides by its nature">Curated</span>{% endif %}
+          </span>
+        </a>
+      {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+  </div>
+  <p class="card-foot" id="cap-none" hidden>Nothing in the catalog matches. <a href="{% url 'capability_new' %}">Add your own</a>, or <a href="{% url 'capability_import' %}">add a product from its STIG</a>.</p>
+</div>
+{% endblock %}

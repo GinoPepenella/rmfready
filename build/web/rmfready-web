@@ -1,0 +1,72 @@
+#!/bin/sh
+# nginx in front of RMF Ready.
+#
+#   serve (default)   make a self-signed certificate where the volume holds none, write the site's configuration from
+#                     the environment, check it, and run nginx in the foreground
+#   healthcheck       exit 0 when nginx answers
+#   fingerprint       the SHA-256 fingerprint, the subject and the dates of the certificate in use
+#
+#   RMF_HOSTNAME          the name people type (also the name on a self-signed certificate)          required
+#   RMF_HTTPS_PORT        the port people type, for redirects and X-Forwarded-Port                   default 443
+#   RMF_APP_UPSTREAM      host:port of the application                                               default app:8000
+#   RMF_MAX_UPLOAD        the largest request body                                                   default 2048m
+#   RMF_TLS_EXTRA_NAMES   more names and addresses for a self-signed certificate, comma separated
+set -eu
+umask 077
+
+TLS=/etc/nginx/tls
+log() { printf '%s rmfready-web: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
+die() { log "ERROR: $*"; exit 1; }
+matches() { printf '%s' "$1" | grep -Eq "$2"; }        # VALUE REGEX: the whole value matches
+
+certificate() {
+    if [ -s "$TLS/server.crt" ] && [ -s "$TLS/server.key" ]; then
+        openssl x509 -in "$TLS/server.crt" -noout -checkend 0 >/dev/null 2>&1 || log "WARNING: the certificate in $TLS has expired"
+        return 0
+    fi
+    host="$1"
+    if matches "$host" '^[0-9.]+$'; then san="IP:$host"; else san="DNS:$host"; fi
+    san="$san,DNS:localhost,IP:127.0.0.1"
+    for name in $(printf '%s' "${RMF_TLS_EXTRA_NAMES:-}" | tr ',' ' '); do
+        if ! matches "$name" '^[A-Za-z0-9._-]+$'; then log "WARNING: $name is not a host name or an address: left off the certificate"
+        elif matches "$name" '^[0-9.]+$'; then san="$san,IP:$name"; else san="$san,DNS:$name"; fi
+    done
+    log "no certificate in $TLS: making a self-signed one for $host (valid 825 days). Replace it with the one your authority issued."
+    openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 825 -subj "/CN=$host/O=RMF Ready (self-signed)" -addext "subjectAltName=$san" \
+        -addext "keyUsage=critical,digitalSignature,keyEncipherment" -addext "extendedKeyUsage=serverAuth" -addext "basicConstraints=critical,CA:FALSE" \
+        -keyout "$TLS/server.key" -out "$TLS/server.crt" >/dev/null 2>&1 || die "openssl could not make a certificate (is $TLS writable by uid $(id -u)?)"
+    chmod 0600 "$TLS/server.key"; chmod 0644 "$TLS/server.crt"
+}
+
+render() {
+    host="$1"; port="${RMF_HTTPS_PORT:-443}"; app="${RMF_APP_UPSTREAM:-app:8000}"; upload="${RMF_MAX_UPLOAD:-2048m}"
+    # every value is checked before it is written into the configuration: nothing of the environment is taken as nginx syntax
+    matches "$host" '^[A-Za-z0-9._-]+$' || die "RMF_HOSTNAME ($host) is not a host name or an address"
+    matches "$port" '^[0-9]{1,5}$' || die "RMF_HTTPS_PORT ($port) is not a port"
+    matches "$app" '^[A-Za-z0-9._:-]+$' || die "RMF_APP_UPSTREAM is not host:port"
+    matches "$upload" '^[0-9]+[kmgKMG]?$' || die "RMF_MAX_UPLOAD is not a size (2048m)"
+    suffix=""; [ "$port" = 443 ] || suffix=":$port"
+    # (replaced as plain text by awk, from the environment: what is put in is never read as a pattern)
+    HOST_="$host" PORT_="$port" SUFFIX_="$suffix" APP_="$app" UPLOAD_="$upload" awk '
+        function put(text, mark, value,   at) { while ((at = index(text, mark)) > 0) text = substr(text, 1, at - 1) value substr(text, at + length(mark)); return text }
+        { line = put($0, "@HOSTNAME@", ENVIRON["HOST_"]); line = put(line, "@HTTPS_PORT@", ENVIRON["PORT_"]); line = put(line, "@PORT_SUFFIX@", ENVIRON["SUFFIX_"])
+          line = put(line, "@APP@", ENVIRON["APP_"]); line = put(line, "@MAX_UPLOAD@", ENVIRON["UPLOAD_"]); print line }' \
+        /etc/nginx/site.conf.template > /tmp/site.conf
+}
+
+case "${1:-serve}" in
+    serve)
+        host="${RMF_HOSTNAME:-}"
+        [ -n "$host" ] || die "RMF_HOSTNAME is not set: the name people type in the browser"
+        [ -w "$TLS" ] || die "$TLS is not writable by uid $(id -u): a volume of an earlier version is brought over by deploy.sh"
+        mkdir -p /tmp/nginx-body /tmp/nginx-proxy
+        certificate "$host"
+        render "$host"
+        nginx -e /dev/stderr -t -q -c /etc/nginx/nginx.conf || die "the configuration did not pass nginx's own check (the line above says where)"
+        log "serving https on 8443 for $host (people type port ${RMF_HTTPS_PORT:-443}); certificate $(openssl x509 -in "$TLS/server.crt" -noout -fingerprint -sha256 | cut -d= -f2)"
+        exec nginx -e /dev/stderr -c /etc/nginx/nginx.conf -g 'daemon off;'
+        ;;
+    healthcheck) wget -q -T 3 -O - http://127.0.0.1:8080/nginx-health 2>/dev/null | grep -qx ok ;;
+    fingerprint) exec openssl x509 -in "$TLS/server.crt" -noout -fingerprint -sha256 -subject -issuer -dates -ext subjectAltName ;;
+    *) exec "$@" ;;
+esac

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{{ asset.hostname }} · {{ deployment.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'deployments' %}">New System Certification</a> / <a href="{% url 'deployment_detail' deployment.pk %}#s{{ member.pk }}">{{ deployment.name }}</a> /</div>
+    <h1>{{ asset.hostname }} {% include "deployment/_status.html" with state=state gate=None %}</h1>
+    <p class="lede">{{ asset.get_system_type_display|default:"System" }}{% if asset.os_text %}, {{ asset.os_text }}{% endif %}{% if asset.ip_address %}, {{ asset.ip_address }}{% endif %}. Its own checklist, its own evidence and its own findings: it is ready when every mandatory requirement below is met, whatever the systems beside it are doing.</p></div>
+  <div class="actions no-print"><a class="btn" href="{% url 'asset_detail' asset.pk %}" title="The same record, as the inventory shows it">{% icon "server" %}Inventory record</a>
+    <a class="btn" href="{% url 'deployment_detail' deployment.pk %}#s{{ member.pk }}">{% icon "chevron-left" %}Checklist</a></div>
+</div>
+
+{% if member.approved %}<div class="notice tone-good section">{% icon "circle-check" %}<div><p><strong>{% if member.approval.override %}Approved by override{% else %}Approved{% endif %}</strong> on {{ member.approved_at|date:"j M Y H:i" }}{% if member.approval %} by {{ member.approval.decided_name|default:member.approval.decided_by }} (<a href="{% url 'deployment_approval' member.approval.pk %}">the decision</a>){% if member.approval.override %}: {{ member.approval.override_reason|truncatechars:240 }}{% endif %}{% endif %}. It is in the inventory of {{ system.acronym }} and is kept from <a href="{% url 'asset_detail' asset.pk %}">its inventory page</a> now. Its checklist is kept below as it stood when it was approved.</p></div></div>
+{% elif asset.is_onboarding %}<div class="notice section">{% icon "info" %}<div><p><strong>Pending deployment.</strong> This is the inventory record of {{ asset.hostname }} in {{ system.acronym }}{% if member.introduced %}, made by this deployment{% endif %}. Until the deployment is approved, its checklists and its scan findings are on file and count in none of {{ system.acronym }}'s figures.</p></div></div>
+{% else %}<div class="notice section">{% icon "info" %}<div><p><strong>Already in the inventory.</strong> {{ asset.hostname }} was on file in {{ system.acronym }} before this deployment and was brought into it as it is: its findings count in {{ system.acronym }}'s figures as they did.</p></div></div>{% endif %}
+
+<nav class="page-parts no-print" aria-label="On this page">{% for section in sections %}<a href="#c-{{ section.key }}">{{ section.label }} <span class="count">{{ section.met }}/{{ section.required }}</span></a>{% endfor %}
+  <a href="#record">Record</a><a href="#evidence">Evidence <span class="count">{{ artifacts|length }}</span></a><a href="#findings">Findings</a><a href="#history">History</a></nav>
+
+<div class="kpi-row">
+  <div class="tile {% if state.status == 'blocked' %}alert{% elif state.status == 'ready' or state.status == 'approved' %}ok{% else %}warn{% endif %}"><span class="tile-label">Status{% info "Worked out from the requirements below: nobody sets it." %}</span><span class="tile-value tile-when">{{ state.label }}</span></div>
+  <div class="tile"><span class="tile-label">Compliance</span><span class="tile-value">{% if state.percent is not None %}{{ state.percent }}<span class="unit">%</span>{% else %}–{% endif %}</span><span class="tile-sub">{{ state.counts.satisfied }} of {{ state.counts.applies }} required requirements satisfied</span></div>
+  <div class="tile{% if state.counts.failed %} alert{% endif %}"><span class="tile-label">Failed</span><span class="tile-value">{{ state.counts.failed }}</span><span class="tile-sub">{{ state.blockers|length }} thing{{ state.blockers|length|pluralize }} blocking</span></div>
+  <div class="tile{% if state.counts.in_progress or state.counts.not_started %} warn{% endif %}"><span class="tile-label">Not done</span><span class="tile-value">{{ state.counts.in_progress|add:state.counts.not_started }}</span><span class="tile-sub">{{ state.counts.in_progress }} in progress · {{ state.counts.not_started }} not started</span></div>
+  <div class="tile"><span class="tile-label">Dispositioned{% info "Excepted by an approved request, or not applicable." %}</span><span class="tile-value">{{ state.counts.exception|add:state.counts.na }}</span><span class="tile-sub">{{ state.counts.exception }} excepted · {{ state.counts.na }} not applicable</span></div>
+</div>
+
+{% if state.outstanding and not member.approved %}<div class="card flush section">
+  <div class="card-head pad-head"><h2>Outstanding{% info "What stands between this system and ready." %}</h2><span class="sub">{{ state.outstanding|length }} thing{{ state.outstanding|length|pluralize }}</span></div>
+  <ul class="dep-out-list">{% for item in state.outstanding %}<li class="k-{{ item.kind }}{% if item.blocks %} blocks{% endif %}">
+    <span class="badge tone-{% if item.blocks %}critical{% elif item.kind == 'approval' or item.kind == 'review' %}accent{% elif item.kind == 'evidence' %}warning{% else %}muted{% endif %}">{% if item.kind == "failed" %}Failed{% elif item.kind == "finding" %}Finding{% elif item.kind == "evidence" %}Evidence{% elif item.kind == "review" %}Awaiting review{% elif item.kind == "approval" %}Awaiting decision{% elif item.kind == "inventory" %}Inventory{% else %}Not done{% endif %}</span>
+    <span class="what">{{ item.text }}</span>{% if item.url %}<a class="btn btn-sm no-print" href="{{ item.url }}">Resolve {% icon "arrow-right" %}</a>{% endif %}</li>{% endfor %}</ul>
+</div>{% endif %}
+
+{% if not sections %}<div class="card section"><div class="empty">{% icon "list-x" %}<h3>No checklist applies to it yet</h3><p>No template fits a system with no type and no operating system on its record. Give it both under <a href="#record">Record</a>, or choose its checklist there.</p></div></div>{% endif %}
+
+{% for section in sections %}<div class="card flush section" id="c-{{ section.key }}">
+  <div class="card-head pad-head"><h2>{{ section.label }}</h2><span class="sub">{{ section.met }} of {{ section.required }} required requirement{{ section.required|pluralize }} met</span></div>
+  {% for r in section.rows %}{% include "deployment/_requirement.html" with locked=member.approved %}{% endfor %}
+</div>{% endfor %}
+
+{# ---- the record ------------------------------------------------------------------------------------------------------- #}
+<div class="grid cols-2 section" id="record">
+  <div class="card">
+    <div class="card-head"><h2>Record{% info "The inventory record: the one record of this system anywhere in RMF Ready." %}</h2><span class="sub">{{ system.acronym }} inventory</span></div>
+    {% if can_manage and not member.approved and not deployment.cancelled %}
+    <form method="post" action="{% url 'deployment_system_edit' deployment.pk member.pk %}">{% csrf_token %}
+      <div class="form-grid tight">
+        <div class="field"><label>Host name</label><input type="text" value="{{ asset.hostname }}" disabled><span class="help">A system is known by its name: it is not renamed here.</span></div>
+        <div class="field"><label for="e-ip">IP address</label><input type="text" id="e-ip" name="ip_address" value="{{ asset.ip_address }}" maxlength="64"></div>
+        <div class="field"><label for="e-os">Operating system</label><input type="text" id="e-os" name="operating_system" value="{{ asset.os_name }}" maxlength="255"></div>
+        <div class="field"><label for="e-ver">Operating system version</label><input type="text" id="e-ver" name="os_version" value="{{ asset.os_version }}" maxlength="80"></div>
+        <div class="field"><label for="e-type">System type</label><select id="e-type" name="system_type"><option value="">Not set</option>{% for value, label in types %}<option value="{{ value }}"{% if asset.system_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="e-crit">Criticality</label><select id="e-crit" name="criticality"><option value="">Not set</option>{% for value, label in criticalities %}<option value="{{ value }}"{% if asset.criticality == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="e-owner">Assigned owner</label><input type="text" id="e-owner" name="owner" value="{{ asset.owner }}" maxlength="150"></div>
+        <div class="field"><label for="e-env">Environment / enclave</label><input type="text" id="e-env" name="environment" value="{{ member.environment }}" maxlength="80"></div>
+      </div>
+      <div class="form-actions"><button class="btn btn-sm btn-primary">Save</button></div>
+    </form>
+    {% else %}
+    <dl class="kv"><dt>Host name</dt><dd>{{ asset.hostname }}</dd><dt>IP address</dt><dd>{{ asset.ip_address|default:"–" }}</dd><dt>Operating system</dt><dd>{{ asset.os_text|default:"–" }}</dd>
+      <dt>System type</dt><dd>{{ asset.get_system_type_display|default:"–" }}</dd><dt>Criticality</dt><dd>{{ asset.get_criticality_display|default:"–" }}</dd><dt>Assigned owner</dt><dd>{{ asset.owner|default:"–" }}</dd>
+      <dt>Environment / enclave</dt><dd>{{ member.environment|default:"–" }}</dd></dl>
+    {% endif %}
+    <dl class="kv" style="margin-top: 14px"><dt>ATO</dt><dd>{{ system.acronym }} ({{ system.name }})</dd><dt>Deployment</dt><dd>{{ deployment.name }}</dd>
+      <dt>Record</dt><dd>{% if member.introduced %}Made by this deployment on {{ member.added_at|date:"j M Y" }} by {{ member.added_by }}{% else %}Was on file; brought into the deployment on {{ member.added_at|date:"j M Y" }} by {{ member.added_by }}{% endif %} · {{ asset.get_lifecycle_display|lower }}</dd></dl>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Checklist</h2></div>
+    {% if member.template_version %}<p><strong>{{ member.template_version.template.name }}</strong>, version {{ member.template_version.number }}{% if member.template_chosen_by %} (chosen by {{ member.template_chosen_by }}){% else %} (chosen by its type and operating system){% endif %}. {{ state.counts.total }} requirement{{ state.counts.total|pluralize }}, {{ state.counts.mandatory }} of them mandatory for deployment. <a href="{% url 'checklist_template_version' member.template_version.template.pk member.template_version.number %}">Read the version it is held to</a>.</p>
+    <p class="small muted">The requirements were copied from that version when the system was added. A later version of the template does not change them.</p>
+    {% else %}<p>No template fits it yet.</p>{% endif %}
+    {% if newer %}<div class="notice tone-accent">{% icon "info" %}<div><p>{{ newer.template.name }} has a newer version ({{ newer.label }}{% if newer.published_at %}, published {{ newer.published_at|date:"j M Y" }}{% endif %}). This system stays on {{ member.template_version.label }} unless it is moved.</p></div></div>{% endif %}
+    {% if can_manage and templates and not deployment.cancelled %}<form method="post" action="{% url 'deployment_system_template' deployment.pk member.pk %}" class="no-print" data-confirm="Hold {{ asset.hostname }} to the checklist chosen? What was done on a requirement that the new checklist still has is kept; a requirement it no longer has is removed, and the history says so.">{% csrf_token %}
+      <div class="field"><label for="tmpl">{% if member.template_version %}Hold it to another checklist, or to the newer version of its own{% else %}Choose its checklist{% endif %}</label>
+        <select id="tmpl" name="template">{% for t in templates %}<option value="{{ t.pk }}"{% if member.template_version and member.template_version.template_id == t.pk %} selected{% endif %}>{{ t.name }} ({{ t.published.label }})</option>{% endfor %}</select></div>
+      <div class="form-actions"><button class="btn btn-sm">Apply</button></div></form>{% endif %}
+    {% if can_manage and not member.approved and not deployment.cancelled %}<details class="fold no-print" style="margin-top: 12px"><summary>Remove from deployment</summary>
+      <form method="post" action="{% url 'deployment_system_remove' deployment.pk member.pk %}" class="dq-form" data-confirm="Take {{ asset.hostname }} out of “{{ deployment.name }}”? Its checklist here is removed with it.{% if member.introduced %} Its inventory record stays pending, in no deployment.{% endif %}">{% csrf_token %}
+        <div class="field"><label for="remove-reason">Why</label><input type="text" id="remove-reason" name="reason" maxlength="300"></div>
+        <div class="form-actions"><button class="btn btn-sm btn-danger">Remove</button></div></form></details>{% endif %}
+  </div>
+</div>
+
+{# ---- its evidence -------------------------------------------------------------------------------------------------------- #}
+<div class="card flush section" id="evidence">
+  <div class="card-head pad-head"><h2>Evidence</h2>
+    <div class="tools no-print">{% if can_evidence and not deployment.cancelled %}<a class="btn btn-sm btn-primary" href="{% url 'deployment_evidence' %}?deployment={{ deployment.pk }}&amp;for={{ member.pk }}#hand-in">{% icon "file-up" %}Upload evidence</a>{% endif %}</div></div>
+  {% if artifacts %}<div class="table-wrap"><table class="table compact"><thead><tr><th>File</th><th>Kind</th><th>Status{% info "What became of the file when it was read." %}</th><th>Evidence date</th><th>Uploaded</th></tr></thead><tbody>
+    {% for a in artifacts %}<tr><td><a class="primary" href="{% url 'artifact' a.pk %}">{{ a.name|truncatechars:60 }}</a></td><td class="small">{{ a.get_kind_display }}</td>
+      <td>{% include "artifacts/_status.html" %}<span class="sub">{{ a.message|truncatechars:170 }}</span></td><td class="small nowrap">{{ a.evidence_at|date:"j M Y"|default:"–" }}</td>
+      <td class="small nowrap">{{ a.uploaded_at|date:"j M Y H:i" }}<span class="sub">{{ a.uploaded_by }}</span></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty compact">{% icon "file-up" %}<h3>No evidence of this system is on file</h3></div>{% endif %}
+</div>
+
+{# ---- its findings: where findings always are --------------------------------------------------------------------------------- #}
+<div class="grid cols-2 section" id="findings">
+  <div class="card">
+    <div class="card-head"><h2>STIG assessment</h2></div>
+    {% if checklists %}<table class="table compact"><thead><tr><th>STIG</th><th class="num">Open I / II / III</th><th class="num">Not reviewed</th><th>Evaluated</th></tr></thead><tbody>
+      {% for c in checklists %}<tr><td class="small">{{ c.benchmark.short_title }} <span class="faint">{{ c.version_label }}</span></td>
+        <td class="num">{% if c.o1 %}<b class="tone-critical-ink">{{ c.o1 }}</b>{% else %}0{% endif %} / {{ c.o2 }} / {{ c.o3 }}</td><td class="num">{{ c.nr_total|zero_dash }}</td><td class="small nowrap">{{ c.evidence_date|date:"j M Y" }}</td></tr>{% endfor %}
+    </tbody></table><p class="card-foot"><a href="{% url 'stig_findings' %}?asset={{ asset.pk }}">Its STIG findings</a></p>
+    {% else %}<p class="muted">No checklist of this system is on file.</p>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Vulnerability assessment</h2></div>
+    {% if scan %}<dl class="kv"><dt>Scan</dt><dd>{{ scan.scan.name|default:scan.scan.source_filename }}</dd><dt>Ended</dt><dd>{{ scan.ended_at|date:"j M Y H:i" }}</dd>
+      <dt>Logged in</dt><dd>{% if scan.credentialed %}Yes, credentialed{% elif scan.credentialed is False %}No{% else %}Unknown{% endif %}</dd>
+      <dt>Open now</dt><dd>{% for row in open_vulns %}<span class="chip">{{ row.n }} {{ row.severity|sev_name|lower }}</span>{% empty %}<span class="faint">nothing</span>{% endfor %}</dd></dl>
+      <p class="card-foot"><a href="{% url 'vuln_findings' %}?asset={{ asset.pk }}">Its scan findings</a></p>
+    {% else %}<p class="muted">No scan of this system is on file.</p>{% endif %}
+  </div>
+</div>
+
+<div class="card flush section" id="history">
+  <div class="card-head pad-head"><h2>History</h2><span class="sub">newest first</span>
+    <div class="tools no-print"><a class="btn btn-sm" href="{% url 'deployment_history' deployment.pk %}?system={{ asset.pk }}">All</a></div></div>
+  {% if events %}<ol class="dep-events">{% for e in events %}<li><time datetime="{{ e.at|date:'c' }}">{{ e.at|date:"j M Y H:i" }}</time><span class="who">{{ e.by|default:"RMF Ready" }}</span><span class="what">{{ e.text }}</span></li>{% endfor %}</ol>
+  {% else %}<div class="empty compact"><h3>Nothing yet</h3></div>{% endif %}
+</div>
+{% endblock %}

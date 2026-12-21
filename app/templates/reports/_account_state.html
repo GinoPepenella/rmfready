@@ -1,0 +1,1 @@
+{% if u.enabled is False %}<span class="rp-pill">Disabled</span>{% elif u.locked %}<span class="rp-pill warn">Locked</span>{% elif u.enabled %}<span class="rp-pill good">Enabled</span>{% else %}–{% endif %}

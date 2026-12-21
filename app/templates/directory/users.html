@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load viz humanize directory_tags %}
+{% block title %}Users · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Users</h1>
+    <p class="lede">{% if everywhere %}The accounts of every program{% else %}The accounts of {{ system.acronym }}{% endif %}: where, last logon, groups.</p></div>
+  <div class="actions">
+    {% if can_edit %}<a class="btn" href="{% url 'collect_scope_new' %}?for=directory">{% icon "radar" %}Scan AD users{% info "A scan that reads the domain's users, groups and GPOs as the scan's own account. Every scan reads them too, unless that is turned off in its Advanced settings." %}</a>{% endif %}
+    {% if can_edit and data.connection and data.connection.uris and not data.connection.stand_in %}<form method="post" action="{% url 'directory_read' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn">{% icon "refresh" %}Read now</button></form>{% endif %}
+    {% if not everywhere %}<a class="btn" href="{% url 'report_run' %}?template=users">{% icon "file-text" %}Report</a>{% endif %}
+    {% if total %}<a class="btn" href="?format=csv{% if show %}&amp;show={{ show }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if every %}&amp;all=1{% endif %}{% if everywhere %}&amp;programs=all{% endif %}">{% icon "download" %}CSV</a>{% endif %}
+  </div>
+</div>
+{% with hosts_read=data.hosts %}{% include "directory/_source.html" %}{% endwith %}
+
+{% if not total and not data.connection and not data.hosts %}
+<div class="card"><div class="empty">{% icon "users" %}<h3>No account has been read yet</h3>
+  <p>They come from the scans: each host's own accounts (with the security settings), and the domain's users, read from a domain controller as the scan's account.</p>
+  {% if can_edit %}<p><a class="btn btn-primary" href="{% url 'collect_scope_new' %}?for=directory">{% icon "radar" %}Scan AD users</a></p>{% endif %}</div></div>
+{% else %}
+
+{% include "directory/_window.html" %}
+
+<div class="card flush section" id="accounts">
+  <div class="card-head"><h2>Accounts</h2><span class="sub">{{ shown|intcomma }} of {{ total|intcomma }}{% if more_label %} · {{ more_label }}{% endif %}</span>
+    {% if can_all %}<div class="tools no-print"><div class="seg-control"><a href="{% qs programs=None all=None %}"{% if not everywhere %} class="on" aria-current="true"{% endif %}>{{ system.acronym }}</a><a href="{% qs programs='all' all=None %}"{% if everywhere %} class="on" aria-current="true"{% endif %}>All programs</a></div></div>{% endif %}</div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    {% if every %}<input type="hidden" name="all" value="1">{% endif %}{% if everywhere %}<input type="hidden" name="programs" value="all">{% endif %}
+    <div class="rl-shows" role="group" aria-label="Show">{% for key, label, count in shows %}<button name="show" value="{{ key }}" class="rl-show{% if show == key %} on{% endif %}"{% if show == key %} aria-pressed="true"{% endif %}>{{ label }}{% if key %} <b>{{ count }}</b>{% endif %}</button>{% endfor %}</div>
+    <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Account, name, host, group…" aria-label="Find an account"></div>
+    <button class="btn">{% icon "search" %}Find</button>
+    {% if data.connection and not everywhere %}{% if every %}<a class="btn btn-ghost" href="?{% if show %}show={{ show }}{% endif %}">Only {{ system.acronym }}'s</a>{% else %}<a class="btn btn-ghost" href="?all=1{% if show %}&amp;show={{ show }}{% endif %}">All accounts</a>{% endif %}{% endif %}
+  </form>
+  <div class="table-wrap dir-scroll"><table class="table compact dir-table">
+    <thead><tr><th>Program</th><th>Account</th><th>Kind</th><th>Enabled</th><th>Last logon</th><th class="num">Days{% info "Days since the last logon. In bold: inactive." %}</th><th>Where</th><th>Groups</th><th>Password</th></tr></thead>
+    <tbody>{% for row in rows %}{% with d=row|days_since:now %}<tr>
+      <td class="nowrap small">{{ row.program.acronym }}</td>
+      <td class="title"><span class="primary"><a href="{{ row.url }}">{{ row.name }}</a>{% if row.builtin %} <span class="tag">built-in</span>{% endif %}</span>{% if row.display and row.display != row.name %}<span class="sub">{{ row.display }}</span>{% endif %}</td>
+      <td class="small nowrap">{{ row.kind_label }}</td>
+      <td class="nowrap">{% if row.locked %}<span class="badge tone-serious">Locked</span>{% elif row.enabled is None %}<span class="faint small">not read</span>{% elif row.enabled %}<span class="badge tone-good">Yes</span>{% else %}<span class="badge tone-muted">No</span>{% endif %}</td>
+      <td class="small">{% if row.last_logon %}{{ row.last_logon|date:"j M Y" }}<span class="sub">{% if row.last_host %}on {{ row.last_host }}{% if row.last_from %} from {{ row.last_from }}{% endif %}{% else %}the directory{% endif %}</span>{% else %}<span class="faint">never</span>{% endif %}</td>
+      <td class="num">{% if d is None %}<span class="faint">–</span>{% elif d > days and row.enabled is not False and not row.builtin %}<strong class="dir-late">{{ d }}</strong>{% else %}{{ d }}{% endif %}</td>
+      <td class="small dir-where">{% if row.ad %}<span class="tag">AD</span> {% endif %}{% for h in row.where|slice:":2" %}{{ h }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if row.where|length > 2 %} and {{ row.where|length|add:"-2" }} more{% endif %}</td>
+      <td class="small">{% for p in row.privileged|slice:":2" %}<span class="badge tone-serious plain">{{ p }}</span> {% endfor %}{% if row.privileged|length > 2 %}<span class="faint">+{{ row.privileged|length|add:"-2" }}</span> {% endif %}{% if row.groups %}<span class="sub">{{ row.groups|length }} group{{ row.groups|length|pluralize }}</span>{% endif %}</td>
+      <td class="small nowrap">{% if row.password_set %}set {{ row.password_set|date:"j M Y" }}{% endif %}{% if row.never_expires %}<span class="sub">never expires</span>{% endif %}{% if row.no_password %}<span class="sub{% if row.enabled is not False %} tone-critical-ink{% endif %}">no password needed</span>{% endif %}</td>
+    </tr>{% endwith %}{% empty %}<tr><td colspan="9"><div class="empty compact"><p>{% if filtered %}No account matches.{% elif not data.ous and data.connection %}No account of the directory has been seen on a host of {{ system.acronym }} yet. Give the program's OUs above, or see <a href="?all=1">every account of the domain</a>.{% else %}No account has been read yet.{% endif %}</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if shown > rows|length %}<p class="card-foot pad">The first {{ rows|length|intcomma }} are shown; the CSV holds all {{ shown|intcomma }}.</p>{% endif %}
+  <p class="card-foot pad">Last logon: the latest of the directory's lastLogonTimestamp (which runs up to about 14 days behind the true last logon) and of every host's own record (exact for that host). Inactive: enabled, not built in, and no logon in {{ days }} days; an account that never logged on counts once it was created over {{ days }} days ago. None of this is part of the score.</p>
+</div>
+{% endif %}
+{% endblock %}

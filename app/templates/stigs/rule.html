@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ rule.ref }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'stigs' %}">STIG posture</a> / {{ rule.benchmark.short_title }} /</div>
+    <h1>{{ rule.ref }} <span class="h1-sub">{% cat_badge rule.severity %}</span></h1>
+    <p class="lede">{{ rule.title }}</p>
+    {% if rule.retired %}<p class="muted"><span class="badge tone-muted">not in the newest release</span> The newest release of {{ rule.benchmark.short_title }} on file no longer has this rule; a checklist evaluated against an older release still reports on it.</p>{% endif %}</div>
+  <div class="actions no-print">
+    {% if listed %}<a class="btn" href="{% url 'remediate_checklist' %}">{% icon "list-checks" %}On checklist</a>
+    {% elif can_edit and counts.O %}<form class="inline-form" method="post" action="{% url 'remediate_checklist' %}">{% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="rule" value="{{ rule.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-primary" name="then" value="list">{% icon "list-checks" %}Add to checklist</button></form>{% endif %}
+    {% if pooled %}<a class="btn" href="{% url 'risk_pool' %}">{% icon "list-checks" %}Risk requested</a>
+    {% elif can_edit and open_findings %}<form class="inline-form" method="post" action="{% url 'risk_accept' %}">{% csrf_token %}<input type="hidden" name="rule" value="{{ rule.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn">{% icon "scale" %}Risk accept</button></form>{% endif %}
+    {% if open_findings %}<a class="btn" href="{% url 'remediate' %}?q={{ rule.vuln_num|urlencode }}">{% icon "wrench" %}Remediate</a>{% endif %}
+  </div>
+</div>
+{% if excluded %}<div class="notice tone-warning">{% icon "circle-slash" %}<div><p>{{ rule.benchmark.short_title }} has been taken out of the metrics of {{ system.acronym }}: the results below are on file and count in nothing. <a href="{% url 'stig_benchmark' rule.benchmark_id %}">The STIG</a></p></div></div>{% endif %}
+<div class="kpi-row">
+  <div class="tile {% if counts.O %}alert{% else %}ok{% endif %}"><span class="tile-label">Open</span><span class="tile-value">{{ counts.O }}</span><span class="tile-sub">asset{{ counts.O|pluralize }}</span></div>
+  <div class="tile {% if counts.NR %}warn{% endif %}"><span class="tile-label">Not reviewed</span><span class="tile-value">{{ counts.NR }}</span><span class="tile-sub">asset{{ counts.NR|pluralize }}</span></div>
+  <div class="tile ok"><span class="tile-label">Not a finding</span><span class="tile-value">{{ counts.NF }}</span><span class="tile-sub">asset{{ counts.NF|pluralize }}</span></div>
+  <div class="tile"><span class="tile-label">Not applicable</span><span class="tile-value">{{ counts.NA }}</span><span class="tile-sub">asset{{ counts.NA|pluralize }}</span></div>
+  {% if counts.accepted %}<div class="tile"><span class="tile-label">Risk accepted{% info "Under a risk acceptance: not counted as open." %}</span><span class="tile-value">{{ counts.accepted }}</span><span class="tile-sub">asset{{ counts.accepted|pluralize }}</span></div>{% endif %}
+  {% if counts.documented %}<div class="tile"><span class="tile-label">On POA&amp;M{% info "Listed by an ongoing POA&M item: not counted, for or against." %}</span><span class="tile-value">{{ counts.documented }}</span><span class="tile-sub">asset{{ counts.documented|pluralize }}</span></div>{% endif %}
+</div>
+<div class="grid cols-2 section">
+  <div class="card">
+    <div class="card-head"><h2>Controls</h2><span class="sub">NIST SP 800-53 Rev {{ system.revision }}</span></div>
+    {% if ccis %}
+    <table class="table compact"><thead><tr><th>CCI</th><th>Requirement</th><th>Control</th></tr></thead>
+      <tbody>{% for row in ccis %}<tr><td class="nowrap mono">{{ row.cci.cci_id }}</td><td>{{ row.cci.definition|truncatechars:200 }}</td>
+        <td class="nowrap">{% for c in row.controls %}<a class="tag" href="{% url 'control_detail' c.control_id %}" title="{{ c.title }}">{{ c.control_id }}</a> {% empty %}<span class="faint">none in Rev {{ system.revision }}</span>{% endfor %}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="muted">This rule cites no CCI, so it cannot be read against a control. It still counts toward STIG compliance.</p>{% endif %}
+    {% if missing_ccis %}<p class="card-foot">Cited but not in the loaded CCI list: {{ missing_ccis|join:", " }}.</p>{% endif %}
+    {% if rule.cci_source %}<p class="card-foot">The benchmark cites no CCI for this rule; the CCIs above were taken {{ rule.CCI_SOURCE_LABEL|dict_get:rule.cci_source }}{% if rule.cci_source == "srg" %} ({{ rule.group_title }}){% endif %}.</p>{% endif %}
+    {% if poam %}<p class="card-foot"><a href="{% url 'poam_detail' poam %}">On the POA&amp;M</a></p>{% endif %}
+    {% if can_edit and open_findings %}<p class="card-foot no-print"><a href="{% url 'risk_new' %}?rule={{ rule.vuln_num|urlencode }}">Record a risk acceptance for this rule</a></p>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Rule</h2><span class="sub">{{ rule.vuln_num }}{% if rule.sv_id %} · {{ rule.sv_id }}{% endif %}</span></div>
+    {% if rule.discussion %}<details class="fold" open><summary>Discussion</summary><div class="prose small">{{ rule.discussion }}</div></details>{% endif %}
+    {% if rule.check_text %}<details class="fold"><summary>Check</summary><div class="prose small">{{ rule.check_text }}</div></details>{% endif %}
+    {% if rule.fix_text %}<details class="fold"><summary>Fix</summary><div class="prose small">{{ rule.fix_text }}</div></details>{% endif %}
+  </div>
+</div>
+<div class="card flush section">
+  <div class="card-head"><h2>Assets</h2><span class="sub">{{ findings|length }} with this check</span></div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Asset</th><th>Status</th><th>CAT</th><th class="num">Unresolved for</th><th>Finding details</th></tr></thead>
+    <tbody>{% for x in findings %}<tr>
+      <td class="nowrap"><a class="primary" href="{% url 'asset_detail' x.asset_id %}">{{ x.asset.hostname }}</a></td><td class="nowrap">{% status_badge x.status %} {% include "partials/accepted.html" %}</td><td>{% cat_badge x.severity %}</td>
+      <td class="num nowrap">{% if x.age_days is not None %}{{ x.age_days }} d{% else %}<span class="zero">–</span>{% endif %}</td>
+      <td class="title small">{{ x.finding_details|truncatechars:240 }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">No asset of {{ system.acronym }} has this check.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

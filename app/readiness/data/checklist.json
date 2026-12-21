@@ -1,0 +1,1608 @@
+{
+ "filename": "2026 Consolidated MR-Inspection Readiness Checklist.xlsx",
+ "checklists": [
+  {
+   "sheet": "CPSO",
+   "kind": "cpso",
+   "title": "Program Security Management Review Checklist",
+   "list_title": "Program Security Management Review (CPSO)",
+   "year": 2023,
+   "hidden": true,
+   "items": [
+    {
+     "number": "A.1",
+     "section": "AREA APPEARANCE",
+     "subsection": "",
+     "text": "Is the program area NEAT, CLEAN, & ORGANIZED?",
+     "detail": "",
+     "reference": "Site SAP SOP",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "A.2",
+     "section": "AREA APPEARANCE",
+     "subsection": "",
+     "text": "Are mandatory visual displays accurate and posted? (i.e. FWAC posters, reproduction equipment procedures and authorized users, Escort Procedures, etc.)",
+     "detail": "",
+     "reference": "DoDM 5202.07 Vol 1, Enc 4.3; Enc 5.11",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "A.3",
+     "section": "AREA APPEARANCE",
+     "subsection": "",
+     "text": "Are all posted signage current? (i.e., door placards, blue safe labels, POC listings, etc.)",
+     "detail": "",
+     "reference": "DoDM 5202.07 Vol 1, Enc 4.3; Enc 5.11",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "A.4",
+     "section": "AREA APPEARANCE",
+     "subsection": "",
+     "text": "Are End-of-Day checks being conducted?",
+     "detail": "",
+     "reference": "DoDM 5200.01 Vol 3, Enc 2.9",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "A.5",
+     "section": "AREA APPEARANCE",
+     "subsection": "",
+     "text": "Are Cleared and Uncleared Visitors logs being accomplished?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 10.8",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.1",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Does the CPSO maintain an MCB that adheres to the approved template? (dtd July '23)",
+     "detail": "",
+     "reference": "",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.2",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Has the CPSO verified with Contracts that all DD254s are on-file?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 11",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.3",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Does the CPSO have all required SCGs in accordance with the DD FM 254s?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 4, Enc 2.1.a",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.4",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Are Facility Accreds / UL Certs / FFC Checklists / Tempest Checklists present and current?",
+     "detail": "",
+     "reference": "ICD 705 Tech Specs Ch 12.C.2.a",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.5",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Does the CPSO have a current MOA/MOU/CUA if applicable?",
+     "detail": "",
+     "reference": "DoDM 5202.07 Vol 1 Enc 4.4",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.6",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Is the most current PSO-signed copy of the SOP on file in the MCB and/or each SAPF?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 4.1",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.7",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Is the CPSO Playbook on-hand - and populated / current?",
+     "detail": "",
+     "reference": "Site SAP SOP",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.8",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Does the CPSO have a CPSO appointment letter approved by the CPM?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 3.4",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.9",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Does the CPSO have a Post Office Box approval letter?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 5.7",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.10",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Does the CPSO have speaker phone approval (unclassified & classified)?",
+     "detail": "",
+     "reference": "ICD 705 Tech Specs Ch 11.b.5.f",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.10a",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "If speaker phone has not been approved, has this function been deactivated?",
+     "detail": "",
+     "reference": "ICD 705 Tech Specs Ch 11.b.5.f",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.11",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Does the CPSO have Equipment approval letters (FAX, ViPER / TSG, Reproduction, Shredder, etc.)?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 5.2, 5.11, 5.12",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.12",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Does the CPSO have a Conference Room Approval (SAPF is a SAPWA)?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 3, Enc 3.1.b.",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.13",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Is the current standard Indoctrination and Debriefing being used?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 2, Enc 3 4 & 3.13",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.14",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Are standard door rosters in place, and are alarm panel listings accurate and up to date (to include support personnel on the rosters and in the access control system)?",
+     "detail": "",
+     "reference": "Site SAP SOP",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.15",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Was the current year self-inspection conducted (including SEIs)?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 9.3",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.15a",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Was the completed self-inspection submitted to the PSO for coordination within 30 days of completion (empirical evidence)?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 9.3",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.15b",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "For any non-compliant items within the self-inspection, has a CAP been opened?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 9.3",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.16",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Are there any sections of the MCB that do not contain an artifact nor an MFR for where to locate the artifact?",
+     "detail": "",
+     "reference": "",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "B.17",
+     "section": "MANAGEMENT CONTINUITY BOOK (MCB)",
+     "subsection": "",
+     "text": "Is there outdated or obsolete material contained in the MCB?",
+     "detail": "",
+     "reference": "",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "C.1",
+     "section": "PERSONNEL SECURITY",
+     "subsection": "",
+     "text": "Does the CPSO have up-to-date PERSEC Files (RT Records / PIAs / PARs / LOCNs) via JADE, or maintained by the CPSO elsewhere if DoN?",
+     "detail": "",
+     "reference": "Site SAP SOP",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "D.1",
+     "section": "TOP SECRET CONTROL",
+     "subsection": "",
+     "text": "Has the TSCO been appointed by the GPM or CPM?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 3.5",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "D.2",
+     "section": "TOP SECRET CONTROL",
+     "subsection": "",
+     "text": "Is the programs using local / standard SAP Security TS products/documentation?",
+     "detail": "",
+     "reference": "Site SAP SOP",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "D.3",
+     "section": "TOP SECRET CONTROL",
+     "subsection": "",
+     "text": "Does the CPSO have an accountability system which includes the required fields (classification, originator of the item, title and description of item, custodian assigned, date of product, control number, copy number, page count, disposition and date, destruction date, internal and external receipt records)?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 5.4",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "D.3a",
+     "section": "TOP SECRET CONTROL",
+     "subsection": "",
+     "text": "Is the accountability system approved by the PSO (can be via the site SOP)?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 5.4",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "D.4",
+     "section": "TOP SECRET CONTROL",
+     "subsection": "",
+     "text": "Are annual TS inventories being conducted by at least one \"Disinterested Party\" (not to exceed 12 months)?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 5.5",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "D.5",
+     "section": "TOP SECRET CONTROL",
+     "subsection": "",
+     "text": "Does the CPSO maintain all destruction certificates as specified in the DoDM 5205.07? (Certificates itemizing each accountable document or material destroyed, to include citing the appropriate document control and copy number. Also, must be signed by the two SAP-briefed personnel conducting the destruction).",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 5.12",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "D.6",
+     "section": "TOP SECRET CONTROL",
+     "subsection": "",
+     "text": "Is a disclosure sheet maintained for all TS items (e.g., documents or hardware), to include a singular disclosure sheet for all digital media (e.g., hard-drive, or CD / DVD)? (Note: Personnel sign TS disclosure sheets for TS digital media in which they have logical or physical access; if the digital media is physically separated from the logical access point, this can be encompassed by one disclosure sheet at the site where logical access takes place).",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 5.4.d & Site SAP SOP",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "E.1",
+     "section": "COMPLIANCE ITEMS",
+     "subsection": "",
+     "text": "Does the alarm \"count down\" from 30 seconds or less?",
+     "detail": "",
+     "reference": "ICD 705 Tech Specs Ch 7.a.3.6",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "E.2",
+     "section": "COMPLIANCE ITEMS",
+     "subsection": "",
+     "text": "Are the alarm records current? Verify response and annual inspections are on file.",
+     "detail": "",
+     "reference": "ICD 705 Tech Specs Ch 12",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "E.3",
+     "section": "COMPLIANCE ITEMS",
+     "subsection": "",
+     "text": "Is the red/black separation of 1 meter being done (if possible/applicable)?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 3, Enc 3.12 & CNSSAM TEMPEST/01-13",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "E.4",
+     "section": "COMPLIANCE ITEMS",
+     "subsection": "",
+     "text": "Are document markings being completed and are they correct? (10% spot check required)",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 4, Enc 2.1",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "E.5",
+     "section": "COMPLIANCE ITEMS",
+     "subsection": "",
+     "text": "Are the dates of material in the destruction drawer less than 30 days old?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 5.12",
+     "controls": [],
+     "mr": false
+    },
+    {
+     "number": "E.6",
+     "section": "COMPLIANCE ITEMS",
+     "subsection": "",
+     "text": "Are there any classified working papers over 30 days old?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 4, Enc 2.2",
+     "controls": [],
+     "mr": false
+    }
+   ]
+  },
+  {
+   "sheet": "Revised Updates",
+   "kind": "issm",
+   "title": "Inspection Readiness Checklist",
+   "list_title": "ISSM / ISSO Inspection Readiness",
+   "year": null,
+   "hidden": false,
+   "items": [
+    {
+     "number": "1",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Are Information System security books consistent and following site best practices?",
+     "detail": "* DCSA Systems - Ensure eMASS is current as it is the official body of evidence",
+     "reference": "PL-2",
+     "controls": [
+      "PL-2"
+     ],
+     "mr": false
+    },
+    {
+     "number": "2",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Does the Information System have a current ATO (or IATT)? (Note approval and expiration date)",
+     "detail": "Approval: ______ Expiration: ______",
+     "reference": "CA-6",
+     "controls": [
+      "CA-6"
+     ],
+     "mr": true
+    },
+    {
+     "number": "3",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Are there any customer approval letters for exceptions (RAL, 254's, Legacy, co-mingling, etc.) and are they still valid (check for possible expirations)?",
+     "detail": "Approval(s): ______ Expiration(s): ______",
+     "reference": "PM-10, SA-22",
+     "controls": [
+      "PM-10",
+      "SA-22"
+     ],
+     "mr": true
+    },
+    {
+     "number": "4",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Is there an Appointment Letter on file for the ISSM and ISSO?",
+     "detail": "",
+     "reference": "PM-2",
+     "controls": [
+      "PM-2"
+     ],
+     "mr": true
+    },
+    {
+     "number": "5",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Does the ISSM, ISSO, and IT have pertinent certifications on file? (Verify certifications are not expired)",
+     "detail": "ISSM: ______ Certificate: ______ Expiration: ______\nISSO: ______ Certificate: ______ Expiration: ______\nIT: ______ Certificate: ______ Expiration: ______",
+     "reference": "AT-3",
+     "controls": [
+      "AT-3"
+     ],
+     "mr": true
+    },
+    {
+     "number": "6",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Does the ISSM and ISSO have all required training (CDSE RMF Courses)?",
+     "detail": "* Training listed under DAAG Section 3.6, Table 1800-2 ISSM Required Training",
+     "reference": "AT-3, DAAG section 3.6",
+     "controls": [
+      "AT-3"
+     ],
+     "mr": false
+    },
+    {
+     "number": "7",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Is the Information System approved for Unattended Processing?",
+     "detail": "",
+     "reference": "AU-11",
+     "controls": [
+      "AU-11"
+     ],
+     "mr": false
+    },
+    {
+     "number": "8",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Does the program have an ATC, MOU or ISA for External Connections? (Note approval and expiration date)",
+     "detail": "Artifact: ______ Expiration Date: ______",
+     "reference": "CA-3, CA-9",
+     "controls": [
+      "CA-3",
+      "CA-9"
+     ],
+     "mr": true
+    },
+    {
+     "number": "9",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Are POA&Ms being reviewed quarterly and are milestones included? (Verify there are no expirations or overdue POA&Ms)",
+     "detail": "",
+     "reference": "CA-5",
+     "controls": [
+      "CA-5"
+     ],
+     "mr": true
+    },
+    {
+     "number": "10",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Has the Risk Assessment Report (RAR) been reviewed and resigned annually?",
+     "detail": "",
+     "reference": "CA-6, PM-10",
+     "controls": [
+      "CA-6",
+      "PM-10"
+     ],
+     "mr": false
+    },
+    {
+     "number": "11",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Does the Software Baseline match boundary documentation? (10% Spot check)",
+     "detail": "",
+     "reference": "CM-7(5)",
+     "controls": [
+      "CM-7(5)"
+     ],
+     "mr": true
+    },
+    {
+     "number": "12",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Does the Hardware Baseline match boundary documentation and does it include all required fields? (10% Spot check)",
+     "detail": "* Required Fields: Type, Make, Model, Serial number, Location, Clearing\\Destruction Procedure(s)",
+     "reference": "CM-8",
+     "controls": [
+      "CM-8"
+     ],
+     "mr": true
+    },
+    {
+     "number": "13",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Has a 100% hardware inventory been conducted annually?",
+     "detail": "Inventory Last Completed: ______",
+     "reference": "CM-8",
+     "controls": [
+      "CM-8"
+     ],
+     "mr": false
+    },
+    {
+     "number": "14",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Is hardware labeled properly? (10% spot check)",
+     "detail": "",
+     "reference": "MP-3",
+     "controls": [
+      "MP-3"
+     ],
+     "mr": true
+    },
+    {
+     "number": "15",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Is server and network hardware in a lockable rack? Is it locked?",
+     "detail": "",
+     "reference": "PE-3, PE-3(4), SC-28",
+     "controls": [
+      "PE-3",
+      "PE-3(4)",
+      "SC-28"
+     ],
+     "mr": true
+    },
+    {
+     "number": "16",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "If encryptor is utilized, is it grounded? Does it have a double shielded cable installed?",
+     "detail": "",
+     "reference": "PE-19 / SC-13",
+     "controls": [
+      "PE-19",
+      "SC-13"
+     ],
+     "mr": true
+    },
+    {
+     "number": "17",
+     "section": "Administrative (eMASS / RMF Binder / Area Walkthrough)",
+     "subsection": "",
+     "text": "Are unclassified headsets within the space? Have they been vetted by the ISSO/ISSM?",
+     "detail": "",
+     "reference": "",
+     "controls": [],
+     "mr": true
+    },
+    {
+     "number": "18",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "",
+     "text": "Is audit data being cleared and backed up weekly (Windows: System, Application and Security logs | Linux: /var/log/audit, messages, secure, and cups) to include switch logs?",
+     "detail": "* Are backups protected at the same level as original files?",
+     "reference": "AU-5, CP-4, CP-9, CP-10",
+     "controls": [
+      "AU-5",
+      "CP-4",
+      "CP-9",
+      "CP-10"
+     ],
+     "mr": false
+    },
+    {
+     "number": "19",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "",
+     "text": "Are audit log folder security settings configured to the organization's security-relevant object (SRO) configuration policy?",
+     "detail": "",
+     "reference": "AU-9",
+     "controls": [
+      "AU-9"
+     ],
+     "mr": true
+    },
+    {
+     "number": "20",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "",
+     "text": "Are audit logs configured to archive when full? (i.e. not set to overwrite)",
+     "detail": "",
+     "reference": "AU-4, AU-4(1)",
+     "controls": [
+      "AU-4",
+      "AU-4(1)"
+     ],
+     "mr": false
+    },
+    {
+     "number": "21",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "",
+     "text": "Are audit records maintained for a minimum of: 1 year (Collateral) and 5 years (SAP)",
+     "detail": "* Or since last inspection, whichever is greater.",
+     "reference": "AU-11",
+     "controls": [
+      "AU-11"
+     ],
+     "mr": false
+    },
+    {
+     "number": "22",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "",
+     "text": "Is program data being backed up at least monthly? (Domains, Peer-to-peer, and Standalones)",
+     "detail": "",
+     "reference": "CP-9",
+     "controls": [
+      "CP-9"
+     ],
+     "mr": false
+    },
+    {
+     "number": "23",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "",
+     "text": "Are backups being tested monthly and documented in ConMon responses?",
+     "detail": "",
+     "reference": "CP-9 (1)",
+     "controls": [
+      "CP-9(1)"
+     ],
+     "mr": true
+    },
+    {
+     "number": "24",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Endpoint Protection \\ Malicious Code Analysis",
+     "text": "Review Malicious Code Protection Tools - Trellix Endpoint Security \\ ePO",
+     "detail": "* Knowledge Check -- Is the ISSO able to demonstrate use of ePO, Trellix ENS, Windows Defender?",
+     "reference": "AT-3",
+     "controls": [
+      "AT-3"
+     ],
+     "mr": true
+    },
+    {
+     "number": "25",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Endpoint Protection \\ Malicious Code Analysis",
+     "text": "Do Trellix Endpoint Security \\ ePO product versions align with approved CCB?",
+     "detail": "",
+     "reference": "SI-2",
+     "controls": [
+      "SI-2"
+     ],
+     "mr": false
+    },
+    {
+     "number": "26",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Endpoint Protection \\ Malicious Code Analysis",
+     "text": "Are Anti-virus signature definition files within 30 days (DATs, AMCore, MEDDAT)?",
+     "detail": "",
+     "reference": "SI-3",
+     "controls": [
+      "SI-3"
+     ],
+     "mr": true
+    },
+    {
+     "number": "27",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Endpoint Protection \\ Malicious Code Analysis",
+     "text": "Are weekly full scans scheduled and being completed? Note any exempt files\\folders and if there are non-exempt files\\folders being skipped?",
+     "detail": "* Are all nodes conducting full scans weekly? If applicable, are all hosts reporting to and managed by ePO?",
+     "reference": "SI-3, AU-6",
+     "controls": [
+      "SI-3",
+      "AU-6"
+     ],
+     "mr": false
+    },
+    {
+     "number": "28",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Auditing & Analysis of System Events",
+     "text": "Review Audit Enhancement Tools - Splunk \\ Qmulos \\ PSAudit",
+     "detail": "* Knowledge Check -- Is the ISSO able to demonstrate use of auditing tools (Splunk, Q-Audit \\ Q-Compliance, PSAudit)?",
+     "reference": "AT-3",
+     "controls": [
+      "AT-3"
+     ],
+     "mr": true
+    },
+    {
+     "number": "29",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Auditing & Analysis of System Events",
+     "text": "Does Splunk Enterprise, Splunk Forwarders, Splunk Apps (run LMSA health check), PSAudit software versions align to approved CCB?",
+     "detail": "",
+     "reference": "AU-6, SI-2",
+     "controls": [
+      "AU-6",
+      "SI-2"
+     ],
+     "mr": false
+    },
+    {
+     "number": "30",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Auditing & Analysis of System Events",
+     "text": "Do all applicable hosts have a Splunk forwarder installed? All applicable devices sending logs to Splunk?",
+     "detail": "",
+     "reference": "AU-6",
+     "controls": [
+      "AU-6"
+     ],
+     "mr": true
+    },
+    {
+     "number": "31",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Auditing & Analysis of System Events",
+     "text": "Are all applicable logs (Windows - Security, Application, System | Linux - messages, secure, audit/ausearch) reflected from each host in Splunk?",
+     "detail": "* Splunk Search: index=* | stats values(source) as sources by host | table host sources | sort host",
+     "reference": "AU-6",
+     "controls": [
+      "AU-6"
+     ],
+     "mr": false
+    },
+    {
+     "number": "32",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Auditing & Analysis of System Events",
+     "text": "Are switch and firewall audit logs being captured in Splunk and Qmulos?",
+     "detail": "",
+     "reference": "AU-2, AU-6",
+     "controls": [
+      "AU-2",
+      "AU-6"
+     ],
+     "mr": true
+    },
+    {
+     "number": "33",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Auditing & Analysis of System Events",
+     "text": "Are SROs implemented in Group Policy, defined in Splunk lookup file, and reporting in Q-Audit correctly?",
+     "detail": "",
+     "reference": "AU-2",
+     "controls": [
+      "AU-2"
+     ],
+     "mr": false
+    },
+    {
+     "number": "34",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Vulnerability Assessment \\ Patch Management",
+     "text": "Review Vulnerability Assessment Tools - Tenable Nessus \\ Security Center",
+     "detail": "* Knowledge Check -- Is the ISSO able to demonstrate use of Nessus tools?",
+     "reference": "AT-3",
+     "controls": [
+      "AT-3"
+     ],
+     "mr": false
+    },
+    {
+     "number": "35",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Vulnerability Assessment \\ Patch Management",
+     "text": "Have the ISSO show the reviewer the patch management process, and explain the plan (logical flow, frequency, reporting).",
+     "detail": "",
+     "reference": "RA-5, SI-3",
+     "controls": [
+      "RA-5",
+      "SI-3"
+     ],
+     "mr": false
+    },
+    {
+     "number": "36",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Vulnerability Assessment \\ Patch Management",
+     "text": "Verify applicable systems are being patched monthly. Are systems up-to-date and does LM LogBook (if applicable) accurately reflect the patch process?",
+     "detail": "* Is system maintenance annotated for changes and kept for life of system? (review dates, times and content).",
+     "reference": "SI-2, MA-2",
+     "controls": [
+      "SI-2",
+      "MA-2"
+     ],
+     "mr": true
+    },
+    {
+     "number": "37",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Vulnerability Assessment \\ Patch Management",
+     "text": "Does Nessus Manager, Security Center, Nessus Agent software versions align to approved CCB?",
+     "detail": "",
+     "reference": "SI-2",
+     "controls": [
+      "SI-2"
+     ],
+     "mr": false
+    },
+    {
+     "number": "38",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Vulnerability Assessment \\ Patch Management",
+     "text": "Are the Nessus plugins current for most recent CCB?",
+     "detail": "",
+     "reference": "RA-5(1)",
+     "controls": [
+      "RA-5(1)"
+     ],
+     "mr": true
+    },
+    {
+     "number": "39",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Vulnerability Assessment \\ Patch Management",
+     "text": "Has a Host Discovery scan been created and executed that captures all applicable subnets? **If required",
+     "detail": "",
+     "reference": "RA-5",
+     "controls": [
+      "RA-5"
+     ],
+     "mr": false
+    },
+    {
+     "number": "40",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Vulnerability Assessment \\ Patch Management",
+     "text": "Has a vulnerability scan template(s) been created to capture all hosts on the network?",
+     "detail": "",
+     "reference": "RA-5",
+     "controls": [
+      "RA-5"
+     ],
+     "mr": false
+    },
+    {
+     "number": "41",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Vulnerability Assessment \\ Patch Management",
+     "text": "Have vulnerability scans been ran monthly? Successful results?",
+     "detail": "",
+     "reference": "RA-5",
+     "controls": [
+      "RA-5"
+     ],
+     "mr": false
+    },
+    {
+     "number": "42",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Vulnerability Assessment \\ Patch Management",
+     "text": "Are critical and highs from vulnerability scans mitigated, closed out or documented on POA&M? How are they tracked?",
+     "detail": "Critical: ______ | High: ______ | Medium: ______ | Low: ______\n(7 Days) (21 Days) (22-45 Days) (22-45 Days)\n* Reference: the organization's flaw remediation (patch) policy",
+     "reference": "CA-5, RA-5",
+     "controls": [
+      "CA-5",
+      "RA-5"
+     ],
+     "mr": false
+    },
+    {
+     "number": "43",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Review Compliance Tools - SCAP \\ eSTIG \\ STIG Viewer",
+     "detail": "* Knowledge Check -- Is the ISSO able to demonstrate use of SCAP, eSTIG, STIG Viewer?",
+     "reference": "AT-3",
+     "controls": [
+      "AT-3"
+     ],
+     "mr": false
+    },
+    {
+     "number": "44",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Do DISA STIG checklist versions align to approved CCB?",
+     "detail": "",
+     "reference": "SI-2",
+     "controls": [
+      "SI-2"
+     ],
+     "mr": false
+    },
+    {
+     "number": "45",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Are configuration scans (STIGs) conducted quarterly on all endpoints within IS Boundary (Computers, Servers, Switches, FIrewalls, etc.)?",
+     "detail": "",
+     "reference": "CM-6, RA-5",
+     "controls": [
+      "CM-6",
+      "RA-5"
+     ],
+     "mr": true
+    },
+    {
+     "number": "46",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Have STIG Checklists been reviewed after automated checks completed? (Verify Open\\Not Reviewed findings have comments)",
+     "detail": "",
+     "reference": "CM-6, RA-5",
+     "controls": [
+      "CM-6",
+      "RA-5"
+     ],
+     "mr": true
+    },
+    {
+     "number": "47",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Are STIG Non-Compliance Justifications documented? (10% spot check)",
+     "detail": "",
+     "reference": "CM-6",
+     "controls": [
+      "CM-6"
+     ],
+     "mr": true
+    },
+    {
+     "number": "48",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Are system BIOS protected and do configurations align with security hardening best practices?",
+     "detail": "",
+     "reference": "AC-19(5), MP-4, MP-6, SC-28, CM-6",
+     "controls": [
+      "AC-19(5)",
+      "MP-4",
+      "MP-6",
+      "SC-28",
+      "CM-6"
+     ],
+     "mr": false
+    },
+    {
+     "number": "49",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Are hard drives encrypted using BitLocker, LUKS, or physically self-encrypting?",
+     "detail": "* If applicable, how are VMs and Self-Encrypting Drives (SEDs) handled for validating Data-at-Rest requirements?",
+     "reference": "SC-13, SC-28(1)",
+     "controls": [
+      "SC-13",
+      "SC-28(1)"
+     ],
+     "mr": true
+    },
+    {
+     "number": "50",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Are BitLocker (Windows) Keys protected at level of IS? Sealed and on seal log or have stored electronically? (if applicable)",
+     "detail": "",
+     "reference": "AC-19(5), MP-4, MP-6, SC-28(1)",
+     "controls": [
+      "AC-19(5)",
+      "MP-4",
+      "MP-6",
+      "SC-28(1)"
+     ],
+     "mr": false
+    },
+    {
+     "number": "51",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Is the LUKS (Linux) password protected at level of IS? Sealed and on seal log or have stored electronically? (if applicable)",
+     "detail": "",
+     "reference": "AC-19(5), MP-4, MP-6, SC-28(1)",
+     "controls": [
+      "AC-19(5)",
+      "MP-4",
+      "MP-6",
+      "SC-28(1)"
+     ],
+     "mr": false
+    },
+    {
+     "number": "52",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Verify the system time is accurate. (If applicable, is NTP configured to allow systems to sync with a central time source? -- STIG)",
+     "detail": "* Are all system times (including Domain Controller(s), switches\\firewalls) within 5 minutes of each other?",
+     "reference": "AU-8",
+     "controls": [
+      "AU-8"
+     ],
+     "mr": true
+    },
+    {
+     "number": "53",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Does the ISSO have an account on network devices to perform manual audits (If necessary)?",
+     "detail": "",
+     "reference": "AC-6, AU-6",
+     "controls": [
+      "AC-6",
+      "AU-6"
+     ],
+     "mr": true
+    },
+    {
+     "number": "54",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Are switch ports locked down (managed) and blocked properly (physically and/or via software)?",
+     "detail": "",
+     "reference": "CM-7(b), AC-6(1)",
+     "controls": [
+      "CM-7",
+      "AC-6(1)"
+     ],
+     "mr": true
+    },
+    {
+     "number": "55",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "System Security Hardening \\ STIG Compliance",
+     "text": "Is switch firmware up to date?",
+     "detail": "Brocade - Version(s):______ Cisco - Version(s):______",
+     "reference": "SI-2",
+     "controls": [
+      "SI-2"
+     ],
+     "mr": false
+    },
+    {
+     "number": "56",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Account Management \\ User Access Review",
+     "text": "Are all accounts disabled after 90 days of inactivity?",
+     "detail": "",
+     "reference": "AC-2(3)",
+     "controls": [
+      "AC-2(3)"
+     ],
+     "mr": true
+    },
+    {
+     "number": "57",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Account Management \\ User Access Review",
+     "text": "Have disabled accounts exceeding 1 year been deleted from Active Directory or at frequency defined in SCTM?",
+     "detail": "",
+     "reference": "AC-2",
+     "controls": [
+      "AC-2"
+     ],
+     "mr": true
+    },
+    {
+     "number": "58",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Account Management \\ User Access Review",
+     "text": "Do all users have a current (within the last year) General, Privileged, DTA User Agreement on file? (10% spot check)",
+     "detail": "General Users Reviewed: ______ Missing eSARF | Missing Annual Briefing | Missing or Expired Training | Compliant\nPrivileged Users Reviewed: ______ Missing eSARF | Missing Annual Briefing | Missing or Expired Training | Compliant\nDTA Users Reviewed: ______ Missing eSARF | Missing Annual Briefing | Missing or Expired Training | Compliant",
+     "reference": "AC-2(7), SA-5, PS-6",
+     "controls": [
+      "AC-2(7)",
+      "SA-5",
+      "PS-6"
+     ],
+     "mr": false
+    },
+    {
+     "number": "59",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Account Management \\ User Access Review",
+     "text": "Are group / service accounts being used and documented in the SSP or related control?",
+     "detail": "",
+     "reference": "AC-2,(9),(10), AU-10(ALL), IA-2(5)",
+     "controls": [
+      "AC-2",
+      "AC-2(9)",
+      "AC-2(10)",
+      "AU-10",
+      "IA-2(5)"
+     ],
+     "mr": true
+    },
+    {
+     "number": "60",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Account Management \\ User Access Review",
+     "text": "Have service account passwords been rotated in the past year? Should be referenced in the Maintenance Log",
+     "detail": "",
+     "reference": "IA-2(5), IA-5",
+     "controls": [
+      "IA-2(5)",
+      "IA-5"
+     ],
+     "mr": false
+    },
+    {
+     "number": "61",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Account Management \\ User Access Review",
+     "text": "Is the Breakglass, Service Account, or root password protected at level of IS? Sealed and on seal log or have stored electronically?",
+     "detail": "",
+     "reference": "AC-2",
+     "controls": [
+      "AC-2"
+     ],
+     "mr": false
+    },
+    {
+     "number": "62",
+     "section": "ISSO Review (System Auditing & Knowledge Checks)",
+     "subsection": "Account Management \\ User Access Review",
+     "text": "Does the system enforce least privilege? Non-Privileged Users (General User Accounts):",
+     "detail": "o General Users shouldn't be able to access System Admin or Auditor functions\nPrivileged Users (System Admin, Auditor, DTA Accounts):\no Auditors should NOT be able to access (most) System Admin functions\no System Admins should NOT be able to access\\modify\\delete Auditor functions",
+     "reference": "AC-6, AC-6(1)",
+     "controls": [
+      "AC-6",
+      "AC-6(1)"
+     ],
+     "mr": false
+    },
+    {
+     "number": "63",
+     "section": "Media Control Policy | AFT \\ DTA Process",
+     "subsection": "",
+     "text": "Has a Media Custodian been formally trained?",
+     "detail": "",
+     "reference": "DTA/AFT Procedures, AC-3(2), AT-3",
+     "controls": [
+      "AC-3(2)",
+      "AT-3"
+     ],
+     "mr": false
+    },
+    {
+     "number": "64",
+     "section": "Media Control Policy | AFT \\ DTA Process",
+     "subsection": "",
+     "text": "Is media being accounted for and labeled properly IAW the Media Control Plan? (10% spot check)",
+     "detail": "",
+     "reference": "DTA/AFT Procedures, MP-3",
+     "controls": [
+      "MP-3"
+     ],
+     "mr": true
+    },
+    {
+     "number": "65",
+     "section": "Media Control Policy | AFT \\ DTA Process",
+     "subsection": "",
+     "text": "If there are hard drives in the safe, are they labeled, sealed, tracked on dormant \\ seal log, and audited weekly?",
+     "detail": "* Are drives in hibernation or in moratorium? Ask about frequency and process of maintaining compliance for these drives, if applicable.\n* OS drives in hibernation will not exceed 180 days without AO approval.",
+     "reference": "AU-6, MP-3",
+     "controls": [
+      "AU-6",
+      "MP-3"
+     ],
+     "mr": true
+    },
+    {
+     "number": "66",
+     "section": "Media Control Policy | AFT \\ DTA Process",
+     "subsection": "",
+     "text": "Has a DTA been formally trained and are certificates placed in the Data Transfer book or stored electronically?",
+     "detail": "",
+     "reference": "AT-3",
+     "controls": [
+      "AT-3"
+     ],
+     "mr": false
+    },
+    {
+     "number": "67",
+     "section": "Media Control Policy | AFT \\ DTA Process",
+     "subsection": "",
+     "text": "Validate DTA functions while logged in as a general user and a privileged user to determine if accurately configured?",
+     "detail": "",
+     "reference": "AC-6",
+     "controls": [
+      "AC-6"
+     ],
+     "mr": false
+    },
+    {
+     "number": "68",
+     "section": "Continuous Monitoring (ConMon)",
+     "subsection": "",
+     "text": "Is Continuous Monitoring being adhered to for required frequencies? (Weekly, Monthly, Quarterly, Semi-Annually, Annually)",
+     "detail": "* If the system is part of an extended network, ConMon responsibility may be limited based on the approved ConMon matrix.",
+     "reference": "CA-7",
+     "controls": [
+      "CA-7"
+     ],
+     "mr": true
+    },
+    {
+     "number": "69",
+     "section": "Continuous Monitoring (ConMon)",
+     "subsection": "",
+     "text": "Is there at least 1 year of Continuous Monitoring?",
+     "detail": "",
+     "reference": "CA-7",
+     "controls": [
+      "CA-7"
+     ],
+     "mr": false
+    },
+    {
+     "number": "70",
+     "section": "Continuous Monitoring (ConMon)",
+     "subsection": "",
+     "text": "Is the ISSO performing audits weekly and logging completion?",
+     "detail": "* Are there any missed audits and if so, how were they reported \\ documented (MFR)?",
+     "reference": "AC-6(9), AU-6,(1),(3),(4),(5), AU-7",
+     "controls": [
+      "AC-6(9)",
+      "AU-6",
+      "AU-6(1)",
+      "AU-6(3)",
+      "AU-6(4)",
+      "AU-6(5)",
+      "AU-7"
+     ],
+     "mr": true
+    }
+   ]
+  },
+  {
+   "sheet": "IT",
+   "kind": "it",
+   "title": "Classified IT Management Review Checklist",
+   "list_title": "IT Self-Inspection (Classified IT Management Review)",
+   "year": 2026,
+   "hidden": false,
+   "items": [
+    {
+     "number": "1",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Is the BIOS protected with a password? (15 chars/complexity enforced (**if HW supports)",
+     "detail": "",
+     "reference": "JSIG AC-19(5), MP-4, MP-6, SC-28",
+     "controls": [
+      "AC-19(5)",
+      "MP-4",
+      "MP-6",
+      "SC-28"
+     ],
+     "mr": false
+    },
+    {
+     "number": "2",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Is the screen lock and classification banner being utilized?",
+     "detail": "",
+     "reference": "JSIG AC-11",
+     "controls": [
+      "AC-11"
+     ],
+     "mr": false
+    },
+    {
+     "number": "3",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Has Patching been conducted, up-to-date and reflected in the Maintenance Log?",
+     "detail": "",
+     "reference": "JSIG SI-2",
+     "controls": [
+      "SI-2"
+     ],
+     "mr": false
+    },
+    {
+     "number": "4",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Is Anti-Virus current within 30 days to include DATs, engine and content?",
+     "detail": "",
+     "reference": "JSIG RA-5(1), MA-3",
+     "controls": [
+      "RA-5(1)",
+      "MA-3"
+     ],
+     "mr": false
+    },
+    {
+     "number": "5",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Does Sys Admin have a separate DTA account established?",
+     "detail": "",
+     "reference": "JSIG AC-5",
+     "controls": [
+      "AC-5"
+     ],
+     "mr": false
+    },
+    {
+     "number": "6",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Has a General User account been established for the ISSO, if needed?",
+     "detail": "",
+     "reference": "JSIG AC-2(7)-(11), AC-3(4)-(7), AC-6(5)",
+     "controls": [
+      "AC-2(7)",
+      "AC-2(8)",
+      "AC-2(9)",
+      "AC-2(10)",
+      "AC-2(11)",
+      "AC-3(4)",
+      "AC-3(5)",
+      "AC-3(6)",
+      "AC-3(7)",
+      "AC-6(5)"
+     ],
+     "mr": false
+    },
+    {
+     "number": "7",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Validate only necessary services are running (compare to PPSM)?",
+     "detail": "",
+     "reference": "JSIG CM-7",
+     "controls": [
+      "CM-7"
+     ],
+     "mr": false
+    },
+    {
+     "number": "8",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Has the PPSM been updated at least annually?",
+     "detail": "",
+     "reference": "JSIG CM-7(1)",
+     "controls": [
+      "CM-7(1)"
+     ],
+     "mr": false
+    },
+    {
+     "number": "9",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Are managed switches configured for port security?",
+     "detail": "",
+     "reference": "JSIG AC-6(1)",
+     "controls": [
+      "AC-6(1)"
+     ],
+     "mr": false
+    },
+    {
+     "number": "10",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Is switch firmware up to date?",
+     "detail": "",
+     "reference": "JSIG SI-2",
+     "controls": [
+      "SI-2"
+     ],
+     "mr": false
+    },
+    {
+     "number": "11",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Is the IS meeting Non-Tailorable Control End Point Security requirements?",
+     "detail": "",
+     "reference": "JSIG AC-6(1)",
+     "controls": [
+      "AC-6(1)"
+     ],
+     "mr": false
+    },
+    {
+     "number": "12",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Event Logs security permissions are configured read only for SA's and full control for Auditor accounts? (Archive Logs)",
+     "detail": "",
+     "reference": "JSIG AU-9 (ALL)",
+     "controls": [
+      "AU-9"
+     ],
+     "mr": false
+    },
+    {
+     "number": "13",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Are security event logs set to archive and not overwrite when maximum log size is reached?",
+     "detail": "",
+     "reference": "JSIG AU-4",
+     "controls": [
+      "AU-4"
+     ],
+     "mr": false
+    },
+    {
+     "number": "14",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Is backup audit data being archived and backed up at least monthly to include switches?",
+     "detail": "",
+     "reference": "JSIG CP-4, CP-9, CP-10",
+     "controls": [
+      "CP-4",
+      "CP-9",
+      "CP-10"
+     ],
+     "mr": false
+    },
+    {
+     "number": "15",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Is program data being backed up at least monthly?",
+     "detail": "",
+     "reference": "JSIG CP-9",
+     "controls": [
+      "CP-9"
+     ],
+     "mr": false
+    },
+    {
+     "number": "15a",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Verify backup method (tapes, NAS, padlock).",
+     "detail": "",
+     "reference": "JSIG CP-4, CP-9, CP-10",
+     "controls": [
+      "CP-4",
+      "CP-9",
+      "CP-10"
+     ],
+     "mr": false
+    },
+    {
+     "number": "16",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Is the IS meeting Non-Tailorable Control Data-at-Rest requirements (256-Bit Encryption)?",
+     "detail": "",
+     "reference": "JSIG SC-28",
+     "controls": [
+      "SC-28"
+     ],
+     "mr": false
+    },
+    {
+     "number": "17",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Is the IS meeting Non-Tailorable Control Unsupported Hardware and Software requirements?",
+     "detail": "",
+     "reference": "JSIG SA-22",
+     "controls": [
+      "SA-22"
+     ],
+     "mr": false
+    },
+    {
+     "number": "17a",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "If unsupported hardware and/or software is used is it on POAM or on a RAR?",
+     "detail": "",
+     "reference": "JSIG SA-22",
+     "controls": [
+      "SA-22"
+     ],
+     "mr": false
+    },
+    {
+     "number": "18",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Have service account passwords been reset in the past year?",
+     "detail": "",
+     "reference": "JSIG CM-6a",
+     "controls": [
+      "CM-6"
+     ],
+     "mr": false
+    },
+    {
+     "number": "19",
+     "section": "Information Technology Items",
+     "subsection": "",
+     "text": "Are there any repeat findings from the most recent USG Audit?",
+     "detail": "",
+     "reference": "DoDM 5205.07 Vol 1, Enc 9.5",
+     "controls": [],
+     "mr": false
+    }
+   ]
+  }
+ ],
+ "guidance": [],
+ "skipped": [],
+ "year": 2026,
+ "same_meaning": [
+  [
+   "cpso",
+   "B.13"
+  ],
+  [
+   "cpso",
+   "B.14"
+  ],
+  [
+   "cpso",
+   "D.3a"
+  ],
+  [
+   "cpso",
+   "E.2"
+  ],
+  [
+   "issm",
+   "19"
+  ],
+  [
+   "issm",
+   "32"
+  ]
+ ],
+ "edition": "5.0: the checklists of the 2026 workbook, without what named one site",
+ "sha256": "558d1b499c1bedf6c3e9c712a9284a4f17c5af7e690b2235259581060cb8ab93"
+}

@@ -1,0 +1,6 @@
+{# (5.4.1) How vulnerabilities are counted, for this person: each once, or every finding. Kept with the account (vulns/counting.py). #}
+<form method="post" action="{% url 'vuln_count' %}" class="seg-control count-switch no-print" role="group" aria-label="Count vulnerabilities"
+      title="Unique counts each vulnerability once, however many hosts have it. Cumulative counts every finding: the same vulnerability on 27 hosts is 27. Your choice is kept for you; the score is the same either way.">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button type="submit" name="count" value="unique"{% if vuln_mode != "cumulative" %} class="on" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>Unique</button>
+  <button type="submit" name="count" value="cumulative"{% if vuln_mode == "cumulative" %} class="on" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>Cumulative</button>
+</form>

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ item.device|default:item.name }} · network evidence{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'network_evidence' %}">Network evidence</a> /</div>
+    <h1>{% if item.kind == "device" %}{{ item.device }}{% else %}{{ item.get_kind_display }}{% endif %}</h1>
+    <p class="lede">{% if item.kind == "device" %}{{ label }}: what the device printed of itself, {% if item.captured_known %}on{% else %}brought in on{% endif %} {{ item.captured_at|date:"j M Y H:i" }}.{% else %}What answered on {{ item.networks|truncatechars:120 }} on {{ item.captured_at|date:"j M Y H:i" }}.{% endif %}
+      From <span class="mono">{{ item.name|truncatechars:80 }}</span>{% if item.imported_by %}, brought in by {{ item.imported_by }}{% endif %}.</p></div>
+  <div class="actions">{% if item.asset %}<a class="btn" href="{% url 'asset_detail' item.asset.pk %}">{% icon "server" %}Asset</a>{% endif %}<a class="btn" href="{% url 'topology' %}">{% icon "network" %}Topology</a>
+    {% if can_validate %}<form method="post" action="{% url 'network_evidence_delete' item.pk %}" class="inline-form" data-confirm="Take this reading off file?">{% csrf_token %}<button class="btn">{% icon "trash" %}Remove</button></form>{% endif %}</div>
+</div>
+{% if item.superseded %}<div class="notice tone-warning section">{% icon "info" %}<div><p>A newer reading of the same is on file: this one is kept for the record, and the picture is not drawn from it.</p></div></div>{% endif %}
+{% if old and not item.superseded %}<div class="notice tone-warning section">{% icon "triangle-alert" %}<div><p>This reading is older than {{ stale_days }} days. It is shown, and the machines in its tables are not taken as seen any more: bring in a fresh one.</p></div></div>{% endif %}
+
+{% if item.kind == "device" %}
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Software</span><span class="tile-value small">{{ device.os }} {{ device.version }}</span><span class="tile-sub">{{ device.vendor }}{% if device.firmware %} · boot loader {{ device.firmware }}{% endif %}</span></div>
+  <div class="tile"><span class="tile-label">Model</span><span class="tile-value small">{{ device.model|default:"Not told" }}</span><span class="tile-sub">{% if device.serial %}S/N {{ device.serial }}{% endif %}</span></div>
+  <div class="tile"><span class="tile-label">Addressed interfaces</span><span class="tile-value">{{ item.summary.addressed }}</span><span class="tile-sub">of {{ item.summary.interfaces }} · {{ item.summary.vlans }} VLAN{{ item.summary.vlans|pluralize }}</span></div>
+  <div class="tile {% if ports.open %}alert{% elif access_total %}ok{% endif %}"><span class="tile-label">Access ports</span><span class="tile-value">{{ access_total }}</span><span class="tile-sub">{{ ports.up }} connected · {{ ports.shut }} shut · {{ ports.open|length }} open without port security or 802.1X</span></div>
+  <div class="tile"><span class="tile-label">Neighbours</span><span class="tile-value">{{ neighbors|length }}</span><span class="tile-sub">CDP / LLDP</span></div>
+  <div class="tile"><span class="tile-label">Tables</span><span class="tile-value small">{{ arp_total|intcomma }} ARP · {{ mac_total|intcomma }} MAC</span><span class="tile-sub">who it has spoken to, and on which port</span></div>
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card">
+    <div class="card-head"><h2>Device</h2></div>
+    <dl class="check-list">
+      <dt>Name</dt><dd>{{ device.hostname }}{% if device.domain %} <span class="muted mono">.{{ device.domain }}</span>{% endif %}</dd>
+      <dt>Role</dt><dd>{{ device.role|title|default:"–" }}</dd>
+      {% if device.uptime %}<dt>Uptime</dt><dd>{{ device.uptime }}</dd>{% endif %}
+      {% if device.ntp_synced is not None %}<dt>Clock</dt><dd><span class="check-cell tone-{% if device.ntp_synced %}good{% else %}critical{% endif %}"><span class="check-dot state-{% if device.ntp_synced %}good{% else %}bad{% endif %}"></span><span>{% if device.ntp_synced %}Synchronised{% else %}Not synchronised{% endif %}</span></span></dd>{% endif %}
+      {% for name, servers in services %}{% if servers %}<dt>{{ name }}</dt><dd class="mono small">{{ servers|join:", " }}</dd>{% endif %}{% endfor %}
+      {% if facts.accounts %}<dt>Local accounts<span class="sub">the names; nothing else is kept</span></dt><dd>{% for name in facts.accounts %}<span class="chip mono">{{ name }}</span>{% endfor %}</dd>{% endif %}
+      {% if facts.peers %}<dt>Peer{% info "The other half of its pair: HA, vPC or a stack." %}</dt><dd>{% for peer in facts.peers %}<span class="mono">{{ peer.address }}</span> <span class="faint">({{ peer.how }})</span>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+      {% if facts.zones %}<dt>Zones</dt><dd>{% for zone in facts.zones %}<span class="chip">{{ zone.name }} <span class="mono">{{ zone.interfaces|join:" " }}</span></span>{% endfor %}</dd>{% endif %}
+      <dt>Sections read</dt><dd class="small">{{ facts.sections|join:" · " }}</dd>
+    </dl>
+    {% if facts.notes %}<div class="notice tone-warning small">{% icon "triangle-alert" %}<div><p><strong>Worth a look.</strong></p><ul class="plain">{% for note in facts.notes %}<li>{{ note }}</li>{% endfor %}</ul></div></div>{% endif %}
+  </div>
+  <div class="card flush">
+    <div class="card-head"><h2>Neighbours</h2></div>
+    {% if neighbors %}<div class="table-wrap"><table class="table compact"><thead><tr><th>Local port</th><th>Neighbour</th><th>Remote port</th><th>Platform</th></tr></thead><tbody>
+      {% for n in neighbors %}<tr><td class="mono small">{{ n.local }}</td><td class="title">{% if n.asset %}<a href="{% url 'asset_detail' n.asset.pk %}">{{ n.name }}</a>{% else %}{{ n.name|default:n.chassis }} <span class="tag tag-warn" title="No ATO on file lists a machine of this name">on no list</span>{% endif %}{% if n.address %}<span class="sub mono">{{ n.address }}</span>{% endif %}</td>
+        <td class="mono small">{{ n.port }}</td><td class="small">{{ n.platform|truncatechars:40 }}<span class="sub">{{ n.protocol|upper }}{% if n.capabilities %} · {{ n.capabilities|truncatechars:30 }}{% endif %}</span></td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="empty compact">{% icon "network" %}<h3>The file names no neighbour</h3><p>Its links are then drawn from its interfaces' subnets and its routes. With <span class="mono">show cdp neighbors detail</span> or <span class="mono">show lldp neighbors detail</span> in the file, each link is drawn with its ports.</p></div>{% endif %}
+  </div>
+</div>
+
+<div class="card flush section">
+  <div class="card-head"><h2>Addressed interfaces</h2></div>
+  <div class="table-wrap"><table class="table compact"><thead><tr><th>Interface</th><th>Address</th><th>VLAN</th><th>Zone</th><th>Description</th><th>State</th></tr></thead><tbody>
+    {% for port in routed %}<tr><td class="mono">{{ port.name }}</td><td class="mono">{{ port.address }}{% if port.prefix is not None %}/{{ port.prefix }}{% endif %}{% if port.virtual %}<span class="sub">answers {{ port.virtual|join:", " }}</span>{% endif %}{% if port.secondary %}<span class="sub">also {{ port.secondary|join:", " }}</span>{% endif %}</td>
+      <td class="small">{% if port.vlan %}{{ port.vlan }}{% with name=vlan_names|get_item:port.vlan %}{% if name %} <span class="faint">{{ name }}</span>{% endif %}{% endwith %}{% endif %}</td><td class="small">{{ port.zone }}{% if port.vrf %} <span class="faint">vrf {{ port.vrf }}</span>{% endif %}</td>
+      <td class="small">{{ port.description }}</td><td class="small">{% if port.shutdown %}<span class="faint">shut</span>{% else %}{{ port.status|default:"–" }}{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">None.</td></tr>{% endfor %}</tbody></table></div>
+  {% if facts.routes %}<p class="card-foot pad">Static routes: {% for route in facts.routes|slice:":16" %}<span class="chip mono">{{ route.prefix }} → {{ route.via|default:route.interface }}</span>{% endfor %}</p>{% endif %}
+</div>
+
+{% if access_total %}
+<div class="card flush section" id="ports">
+  <div class="card-head"><h2>Access ports{% info "What the checklist asks of a switch: unused ports shut, and port security or 802.1X on the rest." %}</h2><span class="sub">{{ access_total }}</span></div>
+  {% if ports.open %}<div class="notice tone-critical pad-notice">{% icon "octagon-alert" %}<div><p><strong>{{ ports.open|length }} port{{ ports.open|length|pluralize }} {{ ports.open|length|pluralize:"is,are" }} open with neither port security nor 802.1X:</strong>
+    {% for port in ports.open|slice:":40" %}<span class="chip mono">{{ port.name }}</span>{% endfor %}{% if ports.open|length > 40 %}…{% endif %}</p></div></div>{% endif %}
+  {% if ports.unused %}<div class="notice tone-warning pad-notice">{% icon "triangle-alert" %}<div><p><strong>{{ ports.unused|length }} port{{ ports.unused|length|pluralize }} with nothing on {{ ports.unused|length|pluralize:"it,them" }} {{ ports.unused|length|pluralize:"is,are" }} not shut:</strong>
+    {% for port in ports.unused|slice:":40" %}<span class="chip mono">{{ port.name }}</span>{% endfor %}{% if ports.unused|length > 40 %}…{% endif %}</p></div></div>{% endif %}
+  <details class="fold pad"><summary>Every access port ({{ access|length }}{% if access_total > access|length %} of {{ access_total }}{% endif %})</summary>
+  <div class="table-wrap tall"><table class="table compact"><thead><tr><th>Port</th><th>Description</th><th>VLAN</th><th>State</th><th>Port security</th><th>802.1X</th></tr></thead><tbody>
+    {% for port in access %}<tr><td class="mono">{{ port.name }}</td><td class="small">{{ port.description }}</td><td class="small">{{ port.access_vlan|default_if_none:"" }}</td>
+      <td class="small">{% if port.shutdown %}shut{% else %}{{ port.status|default:"–" }}{% endif %}</td><td>{% if port.port_security %}{% icon "check" %}{% endif %}</td><td>{% if port.dot1x %}{% icon "check" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div></details>
+</div>
+{% endif %}
+
+{% if arp or mac %}
+<div class="grid cols-2 section">
+  <div class="card flush"><div class="card-head"><h2>ARP table</h2><span class="sub">{{ arp_total|intcomma }} · who it has spoken to</span></div>
+    <div class="table-wrap tall"><table class="table compact"><thead><tr><th>Address</th><th>MAC</th><th>Interface</th></tr></thead><tbody>
+      {% for row in arp %}<tr><td class="mono small">{{ row.address }}</td><td class="mono small">{{ row.mac }}</td><td class="mono small">{{ row.interface }}</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="card flush"><div class="card-head"><h2>MAC address table</h2><span class="sub">{{ mac_total|intcomma }} · the port each address was learned on</span></div>
+    <div class="table-wrap tall"><table class="table compact"><thead><tr><th>MAC</th><th>VLAN</th><th>Port</th></tr></thead><tbody>
+      {% for row in mac %}<tr><td class="mono small">{{ row.mac }}</td><td class="small">{{ row.vlan|default_if_none:"" }}</td><td class="mono small">{{ row.port }}</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endif %}
+{% else %}
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Answered</span><span class="tile-value">{{ hosts_total }}<span class="unit">of {{ item.summary.asked|intcomma }}</span></span><span class="tile-sub">{{ facts.tool }}</span></div>
+  <div class="tile {% if unlisted %}alert{% else %}ok{% endif %}"><span class="tile-label">Unlisted{% info "Answered, and no ATO lists them as an asset." %}</span><span class="tile-value">{{ unlisted }}</span></div>
+</div>
+<div class="card flush section">
+  <div class="card-head"><h2>Hosts{% info "The addresses that answered." %}</h2><span class="sub">{{ hosts_total }} address{{ hosts_total|pluralize:"es" }}</span></div>
+  <div class="table-wrap"><table class="table compact"><thead><tr><th>Address</th><th>Name</th><th>Asset</th><th>Most likely</th><th>Open ports</th></tr></thead><tbody>
+    {% for host in hosts %}<tr><td class="title mono">{{ host.address }}{% if host.mac %}<span class="sub">{{ host.mac }}{% if host.vendor %} · {{ host.vendor }}{% endif %}</span>{% endif %}</td>
+      <td class="small">{{ host.names|join:", "|default:"–" }}</td>
+      <td class="small">{% if host.asset %}<a href="{% url 'asset_detail' host.asset.pk %}">{{ host.asset.hostname }}</a>{% else %}<span class="tag tag-warn">on no list</span>{% endif %}</td>
+      <td class="small">{{ host.os|default:"not told" }}{% if host.role %} <span class="tag">{{ host.role }}</span>{% endif %}{% if host.why %}<span class="sub">{{ host.why|join:"; "|truncatechars:140 }}</span>{% endif %}</td>
+      <td class="small mono">{% for port in host.ports|slice:":14" %}{{ port.port }}{% if port.service %}<span class="faint">/{{ port.service|truncatechars:14 }}</span>{% endif %}{% if not forloop.last %} {% endif %}{% endfor %}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">Nothing answered.</td></tr>{% endfor %}</tbody></table></div>
+  {% if hosts_total > hosts|length %}<p class="card-foot pad">The first {{ hosts|length }} are shown.</p>{% endif %}
+</div>
+{% endif %}
+{% if history %}<p class="muted small section">Other readings of it on file: {% for other in history %}<a href="{% url 'network_evidence_item' other.pk %}">{{ other.captured_at|date:"j M Y" }}</a>{% if other.superseded %} (older){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+{% endblock %}

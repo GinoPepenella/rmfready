@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}PPSM columns · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'ports_ppsm' %}">PPSM</a> /</div>
+  <h1>Columns{% info "Which column of the file holds each field. N/A where it has none." %}</h1>
+  <p class="lede">{{ version.filename }}{% if version.sheet and version.sheet != "csv" %}, sheet “{{ version.sheet }}”{% endif %}: {{ data_rows|intcomma }} row{{ data_rows|pluralize }}. The columns below were matched by their names and what is in them; change any, or set it to N/A.</p></div></div>
+
+<form method="post" class="ports-map">{% csrf_token %}
+  <div class="card flush">
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Field</th><th>Column</th><th>Sample</th></tr></thead>
+      <tbody>{% for r in rows %}<tr>
+        <td class="nowrap"><strong>{{ r.label }}</strong>{% if r.required %} <span class="faint" title="Required">*</span>{% endif %}</td>
+        <td><select name="{{ r.field }}" aria-label="{{ r.label }}"><option value="">N/A</option>{% for index, label in choices %}<option value="{{ index }}"{% if r.picked == index %} selected{% endif %}>{{ label|truncatechars:50 }}</option>{% endfor %}</select></td>
+        <td class="small">{% for s in r.samples %}<span class="mono">{{ s|truncatechars:30 }}</span>{% if not forloop.last %} · {% endif %}{% empty %}<span class="faint">—</span>{% endfor %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if unused %}<p class="card-foot pad">Not used: {{ unused|join:", "|truncatechars:240 }}.</p>{% endif %}
+  </div>
+
+  <div class="card flush section">
+    <div class="card-head"><h2>Preview{% info "The lines as they would be kept with these columns." %}</h2><span class="sub">{% if lines %}{{ lines|intcomma }} line{{ lines|pluralize }}{% if skipped_count %} · {{ skipped_count }} row{{ skipped_count|pluralize }} without a port{% endif %}{% else %}say which column holds the port{% endif %}</span></div>
+    {% if preview %}<div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Ports</th><th>Protocol</th><th>Service</th><th>Direction</th><th>Boundary</th><th>Approved</th><th class="num">Row</th></tr></thead>
+      <tbody>{% for l in preview %}<tr><td class="mono nowrap">{% if l.port_low == l.port_high %}{{ l.port_low }}{% else %}{{ l.port_low }}–{{ l.port_high }}{% endif %}</td>
+        <td>{% if l.protocol == "both" %}TCP/UDP{% else %}{{ l.protocol|upper }}{% endif %}{% if l.assumed %}<span class="sub">not given</span>{% endif %}</td>
+        <td>{{ l.service|default:"—" }}</td><td class="small">{{ l.direction }}</td><td class="small">{{ l.boundary }}</td>
+        <td class="small">{% if l.approved is None %}<span class="faint">—</span>{% elif l.approved %}Yes{% else %}No{% endif %}</td><td class="num faint">{{ l.row }}</td></tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+    {% if skipped %}<p class="card-foot pad">Left out: {% for s in skipped %}row {{ s.row }} ({{ s.why }}){% if not forloop.last %}; {% endif %}{% endfor %}{% if skipped_count > skipped|length %}; …{% endif %}.</p>{% endif %}
+  </div>
+
+  <div class="form-actions section">
+    <button class="btn btn-primary" name="action" value="confirm">{% icon "check" %}Keep {% if lines %}{{ lines|intcomma }} line{{ lines|pluralize }}{% else %}it{% endif %}</button>
+    <button class="btn" name="action" value="preview">{% icon "refresh" %}Show</button>
+    <a class="btn btn-ghost" href="{% url 'ports_ppsm' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

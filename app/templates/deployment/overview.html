@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}New System Certification{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>New System Certification</h1>
+</div>
+  <div class="actions no-print">{% if can_manage %}<a class="btn btn-primary" href="{% url 'deployment_new' %}">{% icon "plus" %}New deployment</a>{% endif %}</div>
+</div>
+
+<form class="filters no-print" method="get">
+  {% if system %}<div class="seg-control"><a href="{% qs of='ato' %}"{% if which == "ato" %} class="on"{% endif %}>{{ system.acronym }}</a><a href="{% qs of='all' %}"{% if which == "all" %} class="on"{% endif %}>All programs</a></div>{% endif %}
+  <div class="seg-control"><a href="{% qs show='open' %}"{% if show == "open" %} class="on"{% endif %}>Open</a><a href="{% qs show='closed' %}"{% if show == "closed" %} class="on"{% endif %}>Closed{% info "Authorized or cancelled." %}</a><a href="{% qs show='all' %}"{% if show == "all" %} class="on"{% endif %}>All</a></div>
+  <span class="grow"></span>
+  {% if show != "closed" and rows %}<span class="muted small">{{ totals.open }} open{% if totals.ready %} · <strong>{{ totals.ready }}</strong> ready for the ISSM{% endif %}{% if totals.blocked %} · <strong class="tone-critical-ink">{{ totals.blocked }}</strong> blocked{% endif %}</span>{% endif %}
+</form>
+
+<div class="card flush">
+  {% if rows %}<div class="table-wrap"><table class="table">
+    <thead><tr><th>CCB number</th><th>Deployment</th>{% if which == "all" %}<th>Program</th>{% endif %}<th>Status</th><th>Checklist</th><th>To do</th></tr></thead>
+    <tbody>{% for row in rows %}{% with d=row.deployment g=row.gate %}<tr>
+      <td class="nowrap mono">{{ d.reference|default:"–" }}</td>
+      <td><a class="primary" href="{% url 'deployment_detail' d.pk %}">{{ d.name }}</a><span class="sub">{{ g.summary.total }} system{{ g.summary.total|pluralize }}{% if g.summary.expected %} of {{ g.summary.expected }} expected{% endif %} · {{ d.created_at|date:"j M Y" }} · {{ d.created_by }}</span></td>
+      {% if which == "all" %}<td class="nowrap">{{ d.system.acronym }}</td>{% endif %}
+      <td class="nowrap">{% include "deployment/_status.html" with gate=g %}</td>
+      <td class="dep-list-meter">{% if row.pct is not None %}{% meter row.pct label="Lines done" %}<span class="sub">{{ g.summary.lines_done }} of {{ g.summary.lines }} line{{ g.summary.lines|pluralize }} done</span>{% else %}<span class="faint">no system yet</span>{% endif %}</td>
+      <td class="small">{% if g.status == "approved" %}<span class="faint">nothing: authorized</span>{% elif g.status == "cancelled" %}<span class="faint">cancelled {{ d.cancelled_at|date:"j M Y" }}</span>{% elif g.eligible %}<strong>the ISSM's authorization</strong>{% elif not g.summary.total %}<a href="{% url 'deployment_detail' d.pk %}#add">add its systems</a>{% else %}{% for item in row.left %}{{ item.n }} {{ item.what }}{% if not forloop.last %} · {% endif %}{% empty %}<a href="{% url 'deployment_detail' d.pk %}#issm">see the page</a>{% endfor %}{% endif %}</td>
+    </tr>{% endwith %}{% endfor %}</tbody></table></div>
+  {% else %}<div class="empty">{% icon "package" %}<h3>{% if show == "closed" %}No deployment has been authorized or cancelled{% else %}No deployment is open{% endif %}{% if which == "ato" and system %} in {{ system.acronym }}{% endif %}</h3>
+    <p>A deployment brings new systems into an ATO. Name it, add the systems, upload each one's STIG checklist and scan, answer a few questions, and the ISSM authorizes it.</p>
+    {% if can_manage %}<a class="btn btn-primary" href="{% url 'deployment_new' %}">{% icon "plus" %}New deployment</a>{% endif %}</div>{% endif %}
+</div>
+{% if pending_records and system %}<p class="muted small section">{{ pending_records }} system{{ pending_records|pluralize }} of {{ system.acronym }} {{ pending_records|pluralize:"is,are" }} pending a deployment and counted in none of its figures: <a href="{% url 'assets' %}?flag=pending">see {{ pending_records|pluralize:"it,them" }} in the inventory</a>.</p>{% endif %}
+{% endblock %}

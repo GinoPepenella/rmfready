@@ -1,0 +1,15 @@
+Trivy dev, on the finished images of RMF Ready 5.9.0. 2026-12-21
+Vulnerability database: 2026-12-21
+
+== rmfready-app:5.9.0
+app.tar (alpine 3.25.1) (alpine): 46 packages, 0 vulnerabilities, 0 secrets
+Python (python-pkg): 12 packages, 0 vulnerabilities, 0 secrets
+
+
+== rmfready-db:5.9.0
+db.tar (alpine 3.25.1) (alpine): 40 packages, 0 vulnerabilities, 0 secrets
+
+
+== rmfready-nginx:5.9.0
+nginx.tar (alpine 3.24.4) (alpine): 19 packages, 0 vulnerabilities, 0 secrets
+

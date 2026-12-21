@@ -1,0 +1,55 @@
+{% extends "review/issm_base.html" %}
+{% load viz humanize %}
+{% block title %}Evidence currency{% endblock %}
+{% block issm_content %}
+<div class="page-head"><div><h1>Evidence currency and inventory</h1>
+  <p class="lede">Expected: a scan every {{ scan_age }} days, checklists every {{ checklist_age }}.</p>
+</div></div>
+
+<div class="kpi-row rv-kpis">
+  <div class="tile {% if data.totals.stale_scans %}warn{% else %}ok{% endif %}"><span class="tile-label">Stale scans</span><span class="tile-value">{{ data.totals.stale_scans }}</span><span class="tile-sub">no scan in the last {{ scan_age }} days</span></div>
+  <div class="tile {% if data.totals.stale_checklists %}warn{% else %}ok{% endif %}"><span class="tile-label">Stale checklists</span><span class="tile-value">{{ data.totals.stale_checklists }}</span><span class="tile-sub">none in the last {{ checklist_age }} days</span></div>
+  <div class="tile"><span class="tile-label">Assets</span><span class="tile-value">{{ data.totals.assets|intcomma }}</span><span class="tile-sub">{{ data.totals.pulled|intcomma }} have told their hardware</span></div>
+  <div class="tile {% if data.totals.secure_off %}alert{% elif data.totals.pulled %}ok{% endif %}"><span class="tile-label">Secure Boot off{% info "Machines with Secure Boot off, or that cannot have it." %}</span><span class="tile-value">{{ data.totals.secure_off|intcomma }}</span><span class="tile-sub">{{ data.totals.secure_on|intcomma }} machines have it on</span></div>
+  <div class="tile {% if data.totals.unapproved or data.totals.unsigned %}warn{% endif %}"><span class="tile-label">Software to review{% info "Titles that are unapproved, unsigned, or not from the repositories." %}</span><span class="tile-value">{{ data.totals.unapproved|add:data.totals.unsigned|add:data.totals.outside|intcomma }}</span><span class="tile-sub">{{ data.totals.unapproved }} unapproved · {{ data.totals.unsigned }} unsigned{% if data.totals.sourced %} · {{ data.totals.outside }} not from your repositories{% endif %} · of {{ data.totals.titles|intcomma }} titles</span></div>
+</div>
+
+<div class="card flush section">
+  <div class="card-head"><h2>Currency by ATO{% info "How current each boundary's evidence is." %}</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>ATO</th><th>Newest scan</th><th class="num">Scanned in {{ scan_age }} days</th><th class="num">Credentialed</th><th>Newest checklist</th><th>Last import</th><th>Kept current by</th></tr></thead>
+    <tbody>{% for r in data.rows %}<tr>
+      <td class="title"><span class="primary">{% include "review/_ato_link.html" with system=r.system to="/import/" %}</span><span class="sub">{{ r.assets }} asset{{ r.assets|pluralize }}</span></td>
+      <td class="small">{% if r.scan %}<span{% if r.scan_age > scan_age %} class="tone-text-critical"{% endif %}>{{ r.scan.ended_at|date:"j M Y" }} · {% if r.scan_age == 0 %}today{% else %}{{ r.scan_age }} day{{ r.scan_age|pluralize }} ago{% endif %}</span>{% else %}<span class="tone-text-critical">none on file</span>{% endif %}</td>
+      <td class="num">{% if r.scanned_share is not None %}{{ r.scanned_share }}%{% else %}–{% endif %}</td>
+      <td class="num">{% if r.credentialed is not None %}{{ r.credentialed }}%{% else %}–{% endif %}</td>
+      <td class="small">{% if r.checklist_age is not None %}<span{% if r.checklist_age > checklist_age %} class="tone-text-critical"{% endif %}>{% if r.checklist_age == 0 %}today{% else %}{{ r.checklist_age }} day{{ r.checklist_age|pluralize }} ago{% endif %}</span><span class="sub">{{ r.checklists }} on file</span>{% else %}<span class="tone-text-critical">none on file</span>{% endif %}</td>
+      <td class="small">{% if r.last_import %}{{ r.last_import|date:"j M Y" }}<span class="sub">{% if r.import_age == 0 %}today{% else %}{{ r.import_age }} day{{ r.import_age|pluralize }} ago{% endif %}</span>{% else %}<span class="faint">never</span>{% endif %}</td>
+      <td class="small">{% if r.watched %}{{ r.watched }} watched folder{{ r.watched|pluralize }}{% else %}<span class="muted">imports by hand</span>{% endif %}{% if r.pull %}<span class="sub">hosts pulled {{ r.pull.finished_at|date:"j M Y" }}</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="card flush section">
+  <div class="card-head"><h2>Inventory by ATO{% info "Hardware and software, by ATO." %}</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>ATO</th><th class="num">Assets</th><th class="num">Hardware known</th><th class="num">Secure Boot on</th><th class="num">Off{% info "Secure Boot off, or not possible on the machine." %}</th><th class="num">Software titles</th><th class="num">Unapproved</th><th class="num">Unsigned</th><th class="num">Outside repos{% info "Software not installed from the repositories." %}</th></tr></thead>
+    <tbody>{% for r in data.rows %}<tr>
+      <td class="title"><span class="primary">{% include "review/_ato_link.html" with system=r.system to="/hardware/" %}</span></td>
+      <td class="num">{{ r.assets }}</td><td class="num">{{ r.pulled }}</td><td class="num">{{ r.secure_on }}</td>
+      <td class="num">{% if r.secure_off %}<strong class="tone-text-critical">{{ r.secure_off }}</strong>{% else %}0{% endif %}</td>
+      <td class="num">{{ r.titles|intcomma }}</td><td class="num">{{ r.unapproved }}</td><td class="num">{{ r.unsigned }}</td>
+      <td class="num">{% if r.outside is None %}<span class="faint" title="No repository to hold the packages against, or no Linux host has listed its packages">–</span>{% elif r.outside %}<strong class="tone-text-critical">{{ r.outside }}</strong>{% else %}0{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card"><div class="card-head"><h2>Machines</h2></div>
+    {% if data.models %}<table class="table compact"><tbody>{% for m in data.models %}<tr><td class="title"><span class="primary">{{ m.model }}</span><span class="sub">{{ m.maker }}</span></td><td class="num"><strong>{{ m.count }}</strong></td></tr>{% endfor %}</tbody></table>
+    {% else %}<div class="empty compact"><p>No host has told its hardware yet: an ISSO scans the hosts (Scans).</p></div>{% endif %}</div>
+  <div class="card"><div class="card-head"><h2>Operating systems</h2></div>
+    {% if data.os %}<table class="table compact"><tbody>{% for o in data.os %}<tr><td>{{ o.label }}</td><td class="num"><strong>{{ o.count }}</strong></td></tr>{% endfor %}</tbody></table>
+    {% else %}<div class="empty compact"><p>The assets on file name no operating system yet.</p></div>{% endif %}</div>
+</div>
+{% endblock %}

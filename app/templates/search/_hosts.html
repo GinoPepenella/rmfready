@@ -1,0 +1,26 @@
+{% load humanize viz %}{# (5.7) every host that has it: program, host, address, operating system, the software and version on it, when, from where #}
+{% if by_host.rows or by_host.unnamed %}
+<section class="card as-group as-hosts" id="hosts-with" aria-labelledby="as-host-h">
+  <div class="card-head"><h2 id="as-host-h">{% icon "server" %}Hosts with it{% info "Each host it is on, with its program, address and the version there: from the host scans' package lists, then the scan findings about it, then the software lists that name their hosts." %} <span class="as-count">{{ by_host.hosts|intcomma }}{% if by_host.more %}+{% endif %}</span></h2>
+    <span class="as-hosts-links">{% if by_host_overview and by_host.total_rows > by_host.shown %}<a href="{% qs kind='software' page=None %}#hosts-with">All {{ by_host.total_rows|intcomma }} rows</a>{% endif %}
+      {% if by_host.rows %}<a class="btn btn-sm btn-ghost" href="{% qs kind='software' format='csv' table='hosts' page=None %}">{% icon "download" %}CSV</a>{% endif %}</span></div>
+  {% if by_host.versions %}<p class="as-versions">{% for version, count in by_host.versions %}<span><span class="mono">{{ version }}</span> on {{ count|intcomma }} host{{ count|pluralize }}</span>{% endfor %}{% if by_host.more_versions %}<span class="faint">and {{ by_host.more_versions }} more version{{ by_host.more_versions|pluralize }}</span>{% endif %}</p>{% endif %}
+  {% if by_host.rows %}
+  <div class="table-wrap"><table class="table compact as-hosts-table">
+    <thead><tr><th>Program</th><th>Host</th><th>IP address</th><th>Operating system</th><th>Software</th><th>Version</th><th>Last seen</th><th>Source</th></tr></thead>
+    <tbody>{% for row in by_host.rows %}<tr>
+      <td class="nowrap as-prog" data-label="Program">{{ row.program }}</td>
+      <td class="nowrap" data-label="Host">{% if row.url %}<a class="primary" href="{{ row.url }}">{{ row.host }}</a>{% else %}{{ row.host }}{% endif %}</td>
+      <td class="mono nowrap" data-label="IP address">{{ row.address|default:"–" }}</td>
+      <td data-label="Operating system">{{ row.os|default:"–" }}</td>
+      <td data-label="Software">{{ row.name }}{% if row.vendor %}<span class="sub">{{ row.vendor }}</span>{% endif %}</td>
+      <td class="mono" data-label="Version">{{ row.version|default:"–" }}</td>
+      <td class="nowrap small" data-label="Last seen">{% if row.seen %}{{ row.seen|date:"j M Y" }}{% else %}–{% endif %}</td>
+      <td class="nowrap small" data-label="Source">{{ row.source }}{% if row.note %}<span class="sub">{{ row.note }}</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if by_host.more %}<p class="small muted pad-x">The package lists of the first {{ by_host.hosts|intcomma }} hosts were read: narrow the search (program, host:) to see the rest.</p>{% endif %}
+  {% endif %}
+  {% for line in by_host.unnamed %}{% if forloop.first %}<ul class="as-unnamed small muted">{% endif %}<li>{{ line }}</li>{% if forloop.last %}</ul>{% endif %}{% endfor %}
+</section>
+{% endif %}

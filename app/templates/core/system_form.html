@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{% if system %}Edit {{ system.acronym }}{% else %}New ATO{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'portfolio' %}">All programs</a> /</div>
+  <h1>{% if system %}Edit {{ system.acronym }}{% else %}New ATO{% endif %}</h1>
+</div></div>
+<div class="card" style="max-width: 980px">
+  <form method="post">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid">{% include "partials/form_fields.html" with wide_fields="description" %}</div>
+    <div class="form-actions">
+      <button class="btn btn-primary">{% if system %}Save{% else %}Create ATO{% endif %}</button>
+      <a class="btn btn-ghost" href="{% url 'portfolio' %}">Cancel</a>
+      {% if system %}<span class="spacer" style="flex: 1"></span><a class="btn btn-danger" href="{% url 'system_delete' system.pk %}">{% icon "trash" %}Delete this ATO</a>{% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% load viz humanize charts %}{# The top of an ATO's two landing pages (posture/glance.py): the one number the page leads with and what stands beside it, the six headline figures with how each moved, the areas behind the score as one list of meters, and the score over ninety days. #}
+<section class="glance" aria-label="{{ system.acronym }} at a glance">
+  <div class="card glance-hero tone-{{ card.verdict_tone }}">
+    <div class="glance-hero-top">
+      <div>
+        <h2 class="glance-label">Posture score <span class="faint">{{ system.acronym }}</span></h2>
+        <div class="glance-score"><b>{{ card.score|score }}</b><span class="of">/ 100</span>
+          <span class="grade-chip tone-{{ card.verdict_tone }}" title="{{ card.verdict }}"><span class="g">{{ card.grade }}</span><span class="l">Grade</span></span></div>
+      </div>
+      <div class="glance-verdict tone-{{ card.verdict_tone }}">{% icon card.verdict|verdict_icon %}<span><b>{{ card.verdict }}</b><small>{% if card.passing %}Passing{% else %}Not passing{% endif %} · passing starts at {{ passing_at|floatformat:"-1" }}</small></span></div>
+    </div>
+    {% meter card.score tone_name=card.verdict_tone mark=passing_at mark_label="Passing" thick=True label="Posture score" %}
+    <div class="rating-scale" role="img" aria-label="Grading scale: {{ card.grade }}, {{ card.verdict }}">{% for step in rating_steps %}<span class="rating-step tone-{{ step.tone }}{% if step.here %} here{% endif %}"><i>{{ step.letter }}</i><b>{{ step.label }}</b>{{ step.range }}</span>{% endfor %}</div>
+    <div class="glance-moves">
+      {% if delta7 is not None %}<span>{% delta delta7 label="in 7 days" %}</span>{% endif %}
+      {% if delta30 is not None %}<span>{% delta delta30 label="in 30 days" %}</span>{% endif %}
+      {% if card.next_rating %}<span class="muted">{{ card.next_rating.points|floatformat:1 }} point{{ card.next_rating.points|pluralize }} to {{ card.next_rating.label }}</span>{% endif %}
+    </div>
+    {# What the score stands on, in a line, and what is left to fix, each with the page it is fixed on. #}
+    <p class="glance-ready tone-{{ card.standing_tone }}">
+      {% if not card.passing %}{% icon "octagon-alert" %}{% elif card.provisional %}{% icon "triangle-alert" %}{% else %}{% icon "circle-check" %}{% endif %}
+      <span><strong>{{ card.standing }}.</strong>{% if card.provisional %} No evidence yet for {% for p in card.missing %}{{ p.label }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if can_edit %} (<a href="{% url 'imports' %}">import</a>){% endif %}: the score is what the rest earns.{% endif %}
+        {% for p in card.pillars %}{% if p.idle %} {{ p.label }} is not in use: {{ p.headline|lower_first }}.{% endif %}{% endfor %}</span>
+    </p>
+    {% if failing %}<p class="glance-fix">{% icon "wrench" %}<span><strong>To fix:</strong>
+      {% for gate in failing|slice:":4" %}<a href="{% if gate.review %}{% url gate.review.0 %}{{ gate.review.1 }}{% else %}{% url gate.link %}{% endif %}" title="{{ gate.detail }}">{{ gate.fix }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}{% if failing|length > 4 %} · <a href="{{ conditions_url|default:"#conditions" }}">{{ failing|length|add:"-4" }} more</a>{% endif %}</span></p>{% endif %}
+    <p class="glance-why">{% icon "scale" %}<span>Weighted average of the {{ card.counted|length }} area{{ card.counted|length|pluralize }} {% if card.provisional %}with evidence{% else %}below{% endif %}: 100 less the <strong>{{ card.lost|floatformat:1 }}</strong> point{{ card.lost|pluralize }} {{ card.counted|length|pluralize:"it loses,they lose" }}.{% if ledger_url %} <a href="{{ ledger_url }}">Points lost</a>{% endif %}</span></p>
+    {% if countdowns %}<dl class="glance-dates">{% for c in countdowns %}<div{% if c.tone %} class="tone-{{ c.tone }}"{% endif %}><dt>{{ c.label }}</dt><dd><b>{% if c.past %}{{ c.ago|intcomma }} day{{ c.ago|pluralize }} ago{% else %}{{ c.days|intcomma }} day{{ c.days|pluralize }}{% endif %}</b><span>{{ c.date|date:"j M Y" }}</span></dd></div>{% endfor %}</dl>{% endif %}
+  </div>
+
+  <div class="glance-kpis" role="group" aria-label="Headline figures">
+    {% for k in kpis %}
+    <a class="tile kpi{% if k.tone %} tone-{{ k.tone }} is-open{% endif %}" href="{{ k.url }}">
+      <span class="tile-label">{{ k.label }}{% info k.about %}</span>
+      <span class="kpi-line"><span class="tile-value">{{ k.value|intcomma }}</span>{% if k.delta is not None %}<span class="kpi-delta">{% delta k.delta good="down" digits=0 label="in 30 days" %}</span>{% endif %}</span>
+      {% if k.total %}<span class="kpi-total"><b>{{ k.total.value|intcomma }}</b> {{ k.total.words }} <span class="kpi-total-rest">{{ k.sub }}</span></span>
+      {% else %}<span class="tile-sub">{{ k.sub }}</span>{% endif %}
+      {% if k.spark %}{% sparkline k.spark "kpi-spark" %}{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="glance-2">
+  <div class="card glance-areas" aria-labelledby="glance-areas-h">
+    <div class="card-head"><h2 id="glance-areas-h">Score areas{% info "The areas the posture score is the weighted average of, each with its weight." %}</h2></div>
+    <div class="area-list">
+      {% for item in glance_areas %}
+      <a class="area-row" href="{{ item.url }}">
+        <span class="area-name">{{ item.p.label }}{% if item.share %}<span class="area-weight" title="Of the 100 points of the score, this area carries {{ item.p.worth|floatformat:"-1" }} and gives {{ item.p.worth|add_minus:item.p.lost }}">{{ item.share }}%</span>{% endif %}</span>
+        {% if item.p.has_data %}
+          <span class="area-figure"><b>{{ item.p.score|score }}</b><span class="rv-grade tone-{{ item.p.score|tone }}" title="{{ item.p.rating }}">{{ item.p.grade }}</span></span>
+          {% meter item.p.score label=item.p.label %}
+        {% else %}
+          <span class="area-figure faint">{% if item.p.idle %}{{ item.p.idle_word }}{% else %}no evidence{% endif %}</span>
+          {% meter None %}
+        {% endif %}
+        <span class="area-headline">{% if item.share %}<span class="area-points">{% if item.p.lost >= 0.05 %}loses {{ item.p.lost|floatformat:1 }} of its {{ item.p.worth|floatformat:"-1" }} points{% else %}keeps all {{ item.p.worth|floatformat:"-1" }} of its points{% endif %}</span> · {% endif %}{{ item.p.headline }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card glance-trend" aria-labelledby="glance-trend-h">
+    <div class="card-head"><h2 id="glance-trend-h">Score trend{% info "The posture score over the last 90 days: one snapshot a day." %}</h2>{% if glance_trend %}<span class="sub">dashed line: passing at {{ passing_at|floatformat:"-1" }}</span><div class="tools">{% include "partials/table_toggle.html" %}</div>{% endif %}</div>
+    {% if glance_trend %}{% echart glance_trend 330 "Posture score over the last 90 days" %}
+    {% else %}<div class="empty compact"><p>The line begins with the second day there is evidence for: one snapshot of the score is kept each day.</p></div>{% endif %}
+  </div>
+</section>

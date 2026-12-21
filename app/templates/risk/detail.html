@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ ra.title }} · Risk acceptance{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'risk' %}">Risk acceptance</a> /</div>
+    <h1>{{ ra.title }}</h1>
+    <p class="lede"><span class="badge tone-{{ ra.state_tone }}">{{ ra.state_label }}</span>{% if expiring %} <span class="badge has-icon tone-warning">{% icon "clock" %}expires in {{ ra.days_left }} day{{ ra.days_left|pluralize }}</span>{% endif %}
+      · {{ ra.get_scope_display }} · {{ ra.get_max_severity_display }}</p></div>
+  {% if can_edit %}<div class="actions no-print">
+    {% if ra.state != "expired" %}<form class="inline-form" method="post" action="{% url 'risk_toggle' ra.pk %}">{% csrf_token %}<button class="btn{% if not ra.is_active %} btn-primary{% endif %}" title="{% if ra.is_active %}Take it out of effect: the decision stays on file and its findings count as open again{% else %}Put it back in effect: its findings stop counting as open{% endif %}">{% if ra.is_active %}{% icon "circle-slash" %}Suspend{% else %}{% icon "play" %}Reinstate{% endif %}</button></form>{% endif %}
+    <a class="btn" href="{% url 'risk_edit' ra.pk %}">{% icon "pencil" %}Edit</a>
+    <form class="inline-form" method="post" action="{% url 'risk_delete' ra.pk %}" data-confirm="Remove this risk acceptance? The findings it covers count as open again.">{% csrf_token %}<button class="btn btn-danger">{% icon "trash" %}Remove</button></form>
+  </div>{% endif %}
+</div>
+
+{% if ra.state == "expired" %}<div class="notice tone-critical section">{% icon "clock" %}<div><p><strong>Expired on {{ ra.expires_on|date:"j M Y" }}.</strong> It covers nothing now: the {{ would.total|intcomma }} finding{{ would.total|pluralize }} it names count{{ would.total|pluralize:"s," }} as open. Edit it with the renewed decision and its new date, or remove it.</p></div></div>
+{% elif ra.state == "suspended" %}<div class="notice tone-warning section">{% icon "info" %}<div><p><strong>Suspended.</strong> The decision is on file and switched off: it covers nothing until it is put back in effect (the button above, or the box of its operating system on the list). It names {{ would.total|intcomma }} finding{{ would.total|pluralize }} at present.</p></div></div>{% endif %}
+{% if limited %}<div class="notice tone-accent section">{% icon "sliders" %}<div><p>The method does not let an acceptance cover {{ limited|join:" or " }}: such findings stay open even where this acceptance names them.</p></div></div>{% endif %}
+
+<div class="kpi-row">
+  <a class="tile" href="{% url 'vuln_findings' %}?state=accepted&amp;acceptance={{ ra.pk }}"><span class="tile-label">Scan findings covered</span><span class="tile-value">{{ vuln_count|intcomma }}</span><span class="tile-sub">not counted as open</span></a>
+  <a class="tile" href="{% url 'stig_findings' %}?status=accepted&amp;acceptance={{ ra.pk }}"><span class="tile-label">STIG findings covered</span><span class="tile-value">{{ stig_count|intcomma }}</span><span class="tile-sub">not counted as open</span></a>
+  <div class="tile"><span class="tile-label">Accepted on</span><span class="tile-value" style="font-size: 1.35rem">{{ ra.approved_on|date:"j M Y"|default:"–" }}</span><span class="tile-sub">{{ ra.approved_by }}</span></div>
+  <div class="tile {% if ra.state == 'expired' %}alert{% elif expiring %}warn{% endif %}"><span class="tile-label">Expires</span><span class="tile-value" style="font-size: 1.35rem">{{ ra.expires_on|date:"j M Y"|default:"no date" }}</span><span class="tile-sub">{% if ra.expires_on and ra.is_live %}{{ ra.days_left }} day{{ ra.days_left|pluralize }} left{% elif not ra.expires_on %}in effect until removed{% endif %}</span></div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <div class="card-head"><h2>Decision</h2></div>
+    <div class="prose">{{ ra.justification }}</div>
+    <dl class="kv" style="margin-top: 14px">
+      <dt>Accepted by</dt><dd>{{ ra.approved_by }}</dd>
+      {% if ra.reference %}<dt>Recorded in</dt><dd>{{ ra.reference }}</dd>{% endif %}
+      <dt>Entered</dt><dd>{{ ra.created_at|date:"j M Y" }}{% if ra.created_by %} by {{ ra.created_by }}{% endif %}{% if ra.updated_at != ra.created_at %} · changed {{ ra.updated_at|date:"j M Y" }}{% if ra.updated_by %} by {{ ra.updated_by }}{% endif %}{% endif %}</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Coverage</h2></div>
+    <dl class="kv">
+      <dt>Applies to</dt><dd>{{ ra.get_scope_display }}</dd>
+      <dt>Severity</dt><dd>{{ ra.get_max_severity_display }}</dd>
+      {% for label, value in covers %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+    </dl>
+    {% if not ra.os_terms and not ra.host_terms %}<p class="card-foot">No operating system or host is named: it applies on every asset of {{ system.acronym }}.</p>{% endif %}
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card flush">
+    <div class="card-head"><h2>Scan findings covered</h2><span class="sub">{% if vuln_count > 25 %}first 25 of {{ vuln_count|intcomma }}{% else %}{{ vuln_count }}{% endif %}</span>
+      {% if vuln_count %}<div class="tools"><a class="btn btn-ghost btn-sm no-print" href="{% url 'vuln_findings' %}?state=accepted&amp;acceptance={{ ra.pk }}">All {% icon "arrow-right" %}</a></div>{% endif %}</div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Severity</th><th>Plugin</th><th>Host</th></tr></thead>
+      <tbody>{% for x in vulns %}<tr><td>{% sev_badge x.severity %}</td><td class="title"><a class="primary mono" href="{% url 'vuln_plugin' x.plugin.plugin_id %}">{{ x.plugin.plugin_id }}</a> {{ x.plugin.name|truncatechars:70 }}</td><td class="nowrap"><a href="{% url 'asset_detail' x.asset_id %}">{{ x.asset.hostname }}</a></td></tr>
+      {% empty %}<tr><td colspan="3" class="muted">{% if ra.is_live %}None at present.{% else %}None: it is not in effect.{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="card flush">
+    <div class="card-head"><h2>STIG findings covered</h2><span class="sub">{% if stig_count > 25 %}first 25 of {{ stig_count|intcomma }}{% else %}{{ stig_count }}{% endif %}</span>
+      {% if stig_count %}<div class="tools"><a class="btn btn-ghost btn-sm no-print" href="{% url 'stig_findings' %}?status=accepted&amp;acceptance={{ ra.pk }}">All {% icon "arrow-right" %}</a></div>{% endif %}</div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>CAT</th><th>Rule</th><th>Host</th></tr></thead>
+      <tbody>{% for x in stigs %}<tr><td>{% cat_badge x.severity %}</td><td class="title"><a class="primary mono" href="{% url 'stig_rule' x.rule_id %}">{{ x.rule.ref }}</a> {{ x.rule.title|truncatechars:70 }}<span class="sub">{{ x.rule.benchmark.short_title }}</span></td><td class="nowrap"><a href="{% url 'asset_detail' x.asset_id %}">{{ x.asset.hostname }}</a></td></tr>
+      {% empty %}<tr><td colspan="3" class="muted">{% if ra.is_live %}None at present.{% else %}None: it is not in effect.{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}

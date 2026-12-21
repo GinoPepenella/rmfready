@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Repositories in Splunk · Tenable.sc{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Repositories in Splunk</h1>
+    <p class="lede">Read through the Splunk connection, from index <span class="mono">{{ options.index }}</span>.</p>
+</div>
+  <div class="actions no-print">
+    {% if splunk %}<form class="inline-form" method="post" action="{% url 'tenable_repositories_look' %}">{% csrf_token %}<button class="btn btn-primary" data-busy="Asking Splunk…">{% icon "refresh" %}Refresh</button></form>{% endif %}
+    {% if is_admin %}<a class="btn" href="{% url 'conmon_setup' %}">{% icon "plug" %}Splunk connection</a>{% endif %}
+  </div>
+</div>
+
+{% if not splunk %}
+<div class="card"><div class="empty">{% icon "cloud" %}<h3>There is no Splunk connection yet</h3>
+  <p>Tenable.sc's records in Splunk are read through the same connection the monitoring pages use. Make it once, and its repositories are listed here.{% if sc_api %} Scan results are also pulled straight from Tenable.sc, <a href="{% url 'tenable' %}">over its API</a>.{% endif %}</p>
+  {% if is_admin %}<p><a class="btn btn-primary" href="{% url 'conmon_setup' %}">{% icon "plug" %}Connect to Splunk</a></p>{% endif %}
+</div></div>
+{% else %}
+
+{% if feed and feed.last_status == "failed" %}<div class="notice tone-critical">{% icon "octagon-alert" %}<div><p><strong>Splunk could not be asked for the repositories the last time.</strong> {{ feed.last_message|truncatechars:300 }}</p></div></div>{% endif %}
+{% if waiting %}<div class="notice tone-warning">{% icon "triangle-alert" %}<div><p><strong>{{ waiting }} repositor{{ waiting|pluralize:"y,ies" }} {{ waiting|pluralize:"has,have" }} no ATO yet.</strong> Choose the ATO {{ waiting|pluralize:"it is,each is" }}, make a new one, or hold {{ waiting|pluralize:"it,them" }} for an ATO that is made later.</p></div></div>{% endif %}
+
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">{% icon "database" %}Repositories</span><span class="tile-value">{{ repos|length }}</span><span class="tile-sub">{{ hosts|intcomma }} host{{ hosts|pluralize }} in the last {{ options.days }} days</span></div>
+  <div class="tile {% if assigned and not waiting %}ok{% endif %}"><span class="tile-label">{% icon "circle-check" %}Assigned{% info "Repositories with an ATO: imported when Splunk has something new." %}</span><span class="tile-value">{{ assigned }}</span></div>
+  <div class="tile {% if waiting %}warn{% endif %}"><span class="tile-label">{% icon "circle-help" %}Waiting{% info "Nobody has said which ATO they go to." %}</span><span class="tile-value">{{ waiting }}</span></div>
+  <div class="tile"><span class="tile-label">{% icon "archive" %}Held{% info "Kept for an ATO that is made later." %}</span><span class="tile-value">{{ held }}</span></div>
+  <div class="tile"><span class="tile-label">{% icon "clock" %}Asked</span><span class="tile-value tile-when">{% if feed.last_run_at %}{{ feed.last_run_at|timesince }}{% else %}–{% endif %}</span><span class="tile-sub">{% if feed.last_run_at %}ago · {% endif %}{{ feed.schedule_label|default:"with the connection"|lower }}</span></div>
+</div>
+
+<div class="card flush section" id="repositories">
+  <div class="card-head"><h2>Repositories</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Repository</th><th class="num">Hosts</th><th class="num">Records</th><th>Newest record</th><th>ATO</th><th>Imported</th></tr></thead>
+    <tbody>{% for repo in repos %}<tr>
+      <td class="title"><span class="primary">{{ repo.name }}</span>{% if repo.matched %}<span class="sub">matched by its name</span>{% endif %}</td>
+      <td class="num">{{ repo.hosts|intcomma }}</td>
+      <td class="num">{{ repo.records|intcomma }}</td>
+      <td class="nowrap">{% if repo.last_event_at %}{{ repo.last_event_at|date:"j M Y H:i" }}{% else %}<span class="faint">–</span>{% endif %}</td>
+      <td class="routes">
+        {% if repo.state == "assigned" %}<span class="badge tone-good">{{ repo.system.acronym }}</span>{% elif repo.state == "held" %}<span class="badge tone-muted">Held</span>{% else %}<span class="badge tone-warning">No ATO yet</span>{% endif %}
+        <details class="fold assign"{% if repo.state == "waiting" %} open{% endif %}><summary>{% if repo.state == "waiting" %}Choose{% else %}Change{% endif %}</summary>
+          <form method="post" action="{% url 'tenable_repository_assign' repo.pk %}" class="assign-form">{% csrf_token %}
+            <select name="system" id="ato-{{ repo.pk }}" aria-label="The ATO {{ repo.name }} is">
+              {% if repo.state == "waiting" and systems %}<option value="" selected>Choose…</option>{% endif %}
+              {% for system in systems %}<option value="{{ system.pk }}"{% if repo.system_id == system.pk %} selected{% endif %}>{{ system.acronym }}</option>{% endfor %}
+              <option value="new"{% if not systems %} selected{% endif %}>A new ATO…</option>
+              <option value="hold"{% if repo.state == "held" %} selected{% endif %}>Hold: no ATO yet</option>
+              {% if repo.state != "waiting" %}<option value="none">Unanswered</option>{% endif %}
+            </select>
+            <span class="new-ato" data-shows-for="ato-{{ repo.pk }}:new"><input type="text" name="acronym" placeholder="Short name" value="{{ repo.name|slugify|upper|truncatechars:20 }}" maxlength="40" spellcheck="false" aria-label="The new ATO's short name">
+              <input type="text" name="name" placeholder="Full name" value="{{ repo.name }}" maxlength="160" aria-label="The new ATO's full name"></span>
+            <button class="btn btn-sm" data-busy="Saving…">Save</button>
+          </form></details>
+      </td>
+      <td>{% if repo.job_id %}<a href="{% url 'import_job' repo.job_id %}">{% if repo.job.status == "done" %}{{ repo.pulled_at|date:"j M H:i" }}{% elif repo.job.status == "failed" %}<span class="badge tone-critical">Failed</span>{% else %}<span class="badge tone-accent">Importing…</span>{% endif %}</a>{% elif repo.state == "assigned" %}<span class="faint">not yet</span>{% else %}<span class="faint">–</span>{% endif %}
+        {% if repo.message %}<span class="sub{% if repo.job.status == 'failed' %} tone-critical-ink{% endif %}">{{ repo.message|truncatechars:150 }}</span>{% endif %}
+        {% if repo.state == "assigned" and can_edit %}<form class="inline-form" method="post" action="{% url 'tenable_repository_pull' repo.pk %}">{% csrf_token %}<button class="link-btn small" data-busy="…">Import now</button></form>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="6"><div class="empty compact">{% icon "database" %}<h3>{% if feed and feed.last_run_at %}Splunk holds no record in index {{ options.index }} in the last {{ options.days }} days{% else %}Splunk has not been asked yet{% endif %}</h3>
+      <p>{% if feed and feed.last_run_at %}If Tenable.sc logs to another index, name it below.{% else %}Press “Refresh”.{% endif %}</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad">An import takes the newest record of every finding of every host of the repository: the hosts become assets of the ATO, findings that are no longer reported are closed, and the import is listed under <a href="{% url 'imports' %}">Import</a>, where it can be undone. It is done again whenever Splunk has newer records of the repository.</p>
+</div>
+
+{% if is_admin %}
+<div class="card section">
+  <details class="fold"><summary>Source</summary>
+    <form method="post" action="{% url 'tenable_repositories_options' %}" class="assign-form" style="margin-top: 10px">{% csrf_token %}
+      <label for="sc-index">Index</label><input type="text" id="sc-index" name="index" value="{{ options.index }}" spellcheck="false" style="max-width: 16em">
+      <label for="sc-days">Look-back (days)</label><input type="number" id="sc-days" name="days" value="{{ options.days }}" min="1" max="365" style="width: 6em">
+      <button class="btn btn-sm">Save</button>
+    </form>
+    <p class="card-foot">The index Tenable.sc's add-on writes to (<span class="mono">sc_vulnerability</span> with Qmulos, often <span class="mono">tenable</span> with Tenable's own add-on). A record's fields are looked for under each name the add-ons give them: the repository as <span class="mono">repository.name</span> or <span class="mono">repository</span>, the plugin as <span class="mono">pluginID</span> or <span class="mono">plugin_id</span>, and so on.</p>
+  </details>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

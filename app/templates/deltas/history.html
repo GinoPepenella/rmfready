@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}History · Deltas · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>History</h1>
+    <p class="lede">Every list compared for {{ system.acronym }}, with its counts as they were then.</p></div>
+  {% if may %}<div class="actions"><a class="btn btn-primary" href="{% url 'deltas' %}">{% icon "file-up" %}Compare a list</a></div>{% endif %}
+</div>
+<div class="card flush">
+  {% if items %}
+  <div class="table-wrap tall"><table class="table">
+    <thead><tr><th>Compared</th><th>File</th><th>List of</th><th class="num">Rows</th><th class="num">Missing{% info "On the list, not found by the scans" %}</th><th class="num">Different</th><th class="num">Unlisted{% info "Found by the scans, not on the list" %}</th><th class="num">Matching</th><th>By</th>{% if may %}<th></th>{% endif %}</tr></thead>
+    <tbody>{% for c in items %}<tr>
+      <td class="nowrap"><a href="{% url 'deltas_result' c.pk %}">{{ c.compared_at|date:"j M Y H:i" }}</a></td>
+      <td class="title"><span class="primary"><a href="{% url 'deltas_result' c.pk %}">{{ c.filename }}</a></span>{% if c.sheet %}<span class="sub">sheet {{ c.sheet }}</span>{% endif %}</td>
+      <td>{{ c.get_kind_display|cut:" list" }}</td>
+      <td class="num">{{ c.counts.rows|default:0|intcomma }}</td>
+      <td class="num">{{ c.counts.list_only|default:0|intcomma }}</td>
+      <td class="num">{{ c.counts.different|default:0|intcomma }}</td>
+      <td class="num">{{ c.counts.found_only|default:0|intcomma }}</td>
+      <td class="num">{{ c.counts.same|default:0|intcomma }}</td>
+      <td class="small">{{ c.created_by }}</td>
+      {% if may %}<td class="nowrap"><form method="post" action="{% url 'deltas_delete' c.pk %}" data-confirm="Remove the comparison of {{ c.filename }}?">{% csrf_token %}<button class="btn btn-ghost btn-sm" title="Remove">{% icon "trash" %}</button></form></td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">{% icon "history" %}<h3>No list compared yet</h3>{% if may %}<p><a href="{% url 'deltas' %}">Compare the team's hardware or software list</a> with what the scans read.</p>{% endif %}</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Open ports · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Open ports</h1>
+    <p class="lede">Every port open on the hosts of {{ system.acronym }}, and what saw it.</p></div>
+  <div class="actions"><a class="btn btn-primary" href="{% url 'ports_scan_new' %}">{% icon "radar" %}Scan ports</a>
+    {% if shown %}<a class="btn" href="?format=csv{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if source %}&amp;source={{ source }}{% endif %}{% if loopback %}&amp;loopback=1{% endif %}">{% icon "download" %}CSV</a>{% endif %}</div>
+</div>
+
+{% if running %}<div class="notice tone-accent" data-pull-watch="{{ running.pk }}" data-status-url="{% url 'ports_scan_status' %}">{% icon "hourglass" %}<div>
+  <p><strong>A port scan is running</strong>: <span data-pull-text>{{ running.message|default:"starting" }}</span> · <a href="{% url 'ports_scan' running.pk %}">follow it</a></p>
+  <div class="progress"><span data-pull-bar style="width: {{ running.percent }}%"></span></div></div></div>{% endif %}
+
+{% if not result.ports %}
+<div class="card section"><div class="empty">{% icon "radar" %}<h3>No open port known yet</h3>
+  <p>Three ways: a <a href="{% url 'collect' %}">host scan</a> that reads security settings lists what each host listens on (TCP and UDP, with the process); a port scan asks each host over the network which TCP ports accept a connection; an nmap result brought in under <a href="{% url 'network_evidence' %}">Device files</a> is read as it is.</p></div></div>
+{% else %}
+<form class="filters no-print" method="get">
+  <select name="source" data-autosubmit aria-label="Seen by"><option value="">All sources</option>{% for key, label, count in sources %}{% if count %}<option value="{{ key }}"{% if source == key %} selected{% endif %}>{{ label }} ({{ count }})</option>{% endif %}{% endfor %}</select>
+  <span class="nowrap"><label class="check-inline"><input type="checkbox" name="loopback" value="1" data-autosubmit{% if loopback %} checked{% endif %}> Loopback</label>{% info "Also list the ports open on the loopback address only: they are not reachable from elsewhere." %}</span>
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Host, port, service, process…" aria-label="Find a port"></div>
+  <button class="btn">{% icon "search" %}Find</button>
+</form>
+<div class="card flush section">
+  <div class="card-head"><h2>By host</h2><span class="sub">{{ shown|intcomma }} port{{ shown|pluralize }} on {{ hosts|length }} host{{ hosts|length|pluralize }}</span></div>
+  <div class="table-wrap"><table class="table compact ports-hosts">
+    <thead><tr><th>Host</th><th class="num">Open</th><th>Ports</th><th>Seen by</th><th>Last seen</th></tr></thead>
+    <tbody>{% for h in hosts %}<tr>
+      <td class="title"><span class="primary">{% if h.asset_id %}<a href="{% url 'asset_detail' h.asset_id %}">{{ h.name }}</a>{% elif h.facts_id %}<a href="{% url 'collect_host' h.facts_id %}">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %}</span>{% if h.address and h.address != h.name %}<span class="sub mono">{{ h.address }}</span>{% endif %}</td>
+      <td class="num">{{ h.ports|length }}{% if h.unregistered and result.ppsm %}<span class="sub tone-critical-ink">{{ h.unregistered }} not in the PPSM</span>{% endif %}</td>
+      <td class="ports-list">{% for s in h.ports %}<span class="port-chip{% if not s.exposed %} loop{% elif result.ppsm and s.status != 'registered' %} bad{% endif %}" title="{{ s.service|default:'' }}{% if s.process %} · {{ s.process }}{% endif %}{% if s.bound %} · listens on {{ s.bound }}{% endif %}{% if not s.exposed %} · loopback only{% elif result.ppsm and s.status == 'not_approved' %} · in the PPSM, not approved{% elif result.ppsm and s.status == 'unregistered' %} · not in the PPSM{% endif %}"><b>{{ s.port }}</b>/{{ s.protocol }}{% if s.process %} {{ s.process }}{% endif %}</span>{% endfor %}</td>
+      <td class="small">{{ h.source_labels }}</td>
+      <td class="small nowrap">{{ h.last_seen|date:"j M Y" }}</td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty compact"><p>No port matches.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad">{% if result.ppsm %}Red: not in the PPSM. {% endif %}Rest on a port for its service, process and the addresses it listens on; the CSV has one line per port. {{ hosts_told }} of {{ hosts_read }} host{{ hosts_read|pluralize }} read with security settings told what {{ hosts_read|pluralize:"it listens,they listen" }} on{% if smb_only %}; {{ smb_only }} Windows host{{ smb_only|pluralize }} read over SMB do{{ smb_only|pluralize:"es," }} not say (one read over SSH with PowerShell does){% endif %}. The process is known where the scan read as root (Linux: sudo on the credential) or with PowerShell.</p>
+</div>
+{% endif %}
+
+<div class="card flush section" id="scans">
+  <div class="card-head"><h2>Port scans</h2>{% if scans %}<span class="sub">the last {{ scans|length }}</span>{% endif %}</div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Scan</th><th>Ports asked</th><th class="num">Hosts</th><th>Status</th><th>When</th></tr></thead>
+    <tbody>{% for s in scans %}<tr>
+      <td><a href="{% url 'ports_scan' s.pk %}">{{ s.name }}</a><span class="sub">{% if s.tool == "nmap" %}nmap (before 5.9){% else %}built-in scan{% endif %}</span></td>
+      <td class="small">{{ s.get_port_set_display }}{% if s.port_list %}: <span class="mono">{{ s.port_list|truncatechars:40 }}</span>{% endif %}</td>
+      <td class="num">{{ s.found }} <span class="faint">of {{ s.total }}</span></td>
+      <td class="small">{{ s.get_status_display }}</td>
+      <td class="small nowrap">{{ s.created_at|date:"j M Y H:i" }}</td>
+    </tr>{% empty %}<tr><td colspan="5"><div class="empty compact"><p>No port scan yet. <a href="{% url 'ports_scan_new' %}">Scan ports</a>.</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load viz humanize charts %}
+{% block title %}POA&M · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>POA&amp;M</h1>
+</div>
+  <div class="actions no-print">{% if total %}<a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>{% endif %}</div>
+</div>
+
+{% if can_edit %}
+<div class="card upload-card">
+  <form method="post" enctype="multipart/form-data" class="upload-inline">{% csrf_token %}
+    <div><label for="poam-file">{% icon "file-spreadsheet" %} Upload the eMASS POA&amp;M export</label>
+      <span class="help">.xlsx or .csv. It replaces the POA&amp;M on file for {{ system.acronym }} with the file's contents{% if imported %} (last upload {{ imported|days_ago }}){% endif %}; Undo restores the previous one.</span></div>
+    <input id="poam-file" type="file" name="files" accept=".xlsx,.xlsm,.csv" required>
+    <button class="btn btn-primary" data-busy="Importing…">{% icon "upload" %}Upload</button>
+  </form>
+</div>
+{% endif %}
+
+{% if not total %}
+<div class="card section"><div class="empty">{% icon "list-checks" %}<h3>No POA&amp;M on file</h3><p>Export the POA&amp;M from eMASS (POA&amp;M → Export) and upload it here.</p></div></div>
+{% else %}
+<div class="kpi-row section">
+  <a class="tile" href="?status=ongoing"><span class="tile-label">Ongoing</span><span class="tile-value">{{ counts.ongoing|intcomma }}</span><span class="tile-sub">{{ counts.cat1 }} CAT I</span></a>
+  <a class="tile {% if counts.overdue %}alert{% else %}ok{% endif %}" href="?status=overdue"><span class="tile-label">Overdue</span><span class="tile-value">{{ counts.overdue|intcomma }}</span><span class="tile-sub">past scheduled completion</span></a>
+  <div class="tile {% if counts.due_30 %}warn{% endif %}"><span class="tile-label">Due soon{% info "Ongoing items due within 30 days." %}</span><span class="tile-value">{{ counts.due_30|intcomma }}</span><span class="tile-sub">ongoing items</span></div>
+  <a class="tile" href="?status=accepted"><span class="tile-label">Risk accepted</span><span class="tile-value">{{ counts.accepted|intcomma }}</span><span class="tile-sub">{{ counts.completed }} completed</span></a>
+  <a class="tile" href="{% url 'controls' %}?status=poam#list"><span class="tile-label">Controls on POA&amp;M{% info "Controls with open findings that an active POA&M item justifies." %}</span><span class="tile-value">{{ controls_on_poam|intcomma }}</span><span class="tile-sub">open, justified by an item</span></a>
+  <a class="tile {% if controls_untracked %}alert{% else %}ok{% endif %}" href="{% url 'controls' %}?status=open#list"><span class="tile-label">Not satisfied{% info "Controls with open findings and no POA&M item." %}</span><span class="tile-value">{{ controls_untracked|intcomma }}</span><span class="tile-sub">open findings, not on the POA&amp;M</span></a>
+</div>
+
+<div class="grid cols-1-2 section">
+  <div class="card">
+    <div class="card-head"><h2>By status</h2><span class="sub">{{ total }} in all</span></div>
+    {% segbar segments tall=True %}
+    <div class="legend">{% for s in segments %}<span class="key s-{{ s.tone }}"><span class="swatch"></span>{{ s.label }} <span class="val">{{ s.value }}</span></span>{% endfor %}</div>
+    <h3 class="sub-h">Raw severity{% info "Ongoing items by the severity the POA&M itself gives them." %}</h3>
+    {% segbar severity_segments tall=True show="value" %}
+    <div class="legend">{% for s in severity_segments %}<span class="key s-{{ s.tone }}"><span class="swatch"></span>{{ s.label }} <span class="val">{{ s.value }}</span></span>{% endfor %}</div>
+    {% if counts.no_plan %}<p class="card-foot">{{ counts.no_plan }} ongoing item{{ counts.no_plan|pluralize }} lack{{ counts.no_plan|pluralize:"s," }} a completion date, a responsible office or a milestone.</p>{% endif %}
+    {% if counts.no_controls %}<p class="card-foot">{{ counts.no_controls }} item{{ counts.no_controls|pluralize }} name{{ counts.no_controls|pluralize:"s," }} no control, so {{ counts.no_controls|pluralize:"it,they" }} cannot justify one.</p>{% endif %}
+  </div>
+  <div class="card"><div class="card-head"><h2>Schedule{% info "Ongoing items by scheduled completion and raw severity." %}</h2><div class="tools">{% include "partials/table_toggle.html" %}</div></div>
+    {% echart spec.schedule 250 "Ongoing POA&M items by scheduled completion month and severity" %}</div>
+</div>
+
+<div class="card flush section" id="items">
+  <div class="card-head"><h2>Items</h2><span class="sub">{{ shown }} of {{ total }}</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    <select name="status" data-autosubmit aria-label="Status"><option value="">Any status</option>{% for value, text in status_choices %}<option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+    <select name="cat" data-autosubmit aria-label="Severity"><option value="">Any severity</option><option value="1"{% if cat == "1" %} selected{% endif %}>CAT I</option><option value="2"{% if cat == "2" %} selected{% endif %}>CAT II</option><option value="3"{% if cat == "3" %} selected{% endif %}>CAT III</option></select>
+    <input type="text" name="control" value="{{ control }}" placeholder="Control, e.g. AC-2" aria-label="Control" style="width: 150px">
+    <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Weakness, item ID or check…" aria-label="Search POA&M"></div>
+    <button class="btn">{% icon "search" %}Search</button>
+  </form>
+  {% include "partials/pager.html" with at="top" anchor="items" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Item</th><th>Weakness</th><th>Controls</th><th>Severity</th><th>Status</th><th>Scheduled completion</th><th class="num">Milestones</th></tr></thead>
+    <tbody>{% for i in page %}<tr>
+      <td class="nowrap"><a class="primary" href="{% url 'poam_detail' i.pk %}">{{ i.emass_id|default:i.row }}</a></td>
+      <td class="title"><a href="{% url 'poam_detail' i.pk %}">{{ i.title|truncatechars:130 }}</a>{% if i.office %}<span class="sub">{{ i.office }}</span>{% endif %}</td>
+      <td>{% for c in i.control_ids|slice:":4" %}<a class="tag" href="{% url 'control_detail' c %}">{{ c }}</a> {% empty %}<span class="zero">–</span>{% endfor %}{% if i.control_ids|length > 4 %}<span class="faint">+{{ i.control_ids|length|add:"-4" }}</span>{% endif %}</td>
+      <td class="nowrap">{% cat_badge i.severity %}</td>
+      <td class="nowrap">{% if i.is_overdue %}<span class="badge has-icon tone-critical">{% icon "clock" %}Overdue</span>{% elif i.status == "ongoing" %}<span class="badge tone-warning">Ongoing</span>{% elif i.status == "accepted" %}<span class="badge tone-muted">Risk accepted</span>{% elif i.status == "completed" %}<span class="badge tone-good">Completed</span>{% else %}<span class="badge tone-muted">{{ i.get_status_display }}</span>{% endif %}</td>
+      <td class="nowrap">{% if i.scheduled_completion %}{{ i.scheduled_completion|date:"j M Y" }}{% if i.is_open and i.days_to_due is not None %}<span class="sub">{% if i.days_to_due < 0 %}{{ i.days_to_due|cut:"-" }} d late{% else %}in {{ i.days_to_due }} d{% endif %}</span>{% endif %}{% else %}<span class="zero">–</span>{% endif %}</td>
+      <td class="num">{{ i.milestones|length|zero_dash }}</td>
+    </tr>{% empty %}<tr><td colspan="7"><div class="empty">{% icon "list-checks" %}<h3>No item matches</h3></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="items" %}
+</div>
+{% endif %}
+{% endblock %}

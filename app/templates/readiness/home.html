@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Readiness · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ system.acronym }} readiness</h1>
+    {% if days_to_assessment is not None and days_to_assessment >= 0 %}<p class="lede">The assessment is in {{ days_to_assessment }} day{{ days_to_assessment|pluralize }}.</p>{% endif %}
+</div>
+  <div class="actions"><a class="btn btn-primary" href="{% url 'readiness' %}">{% icon "list-checks" %}Inspection checklist</a><a class="btn" href="{% url 'validation' %}">{% icon "shield-check" %}System health</a>{% if can_edit %}<a class="btn" href="{% url 'imports' %}">{% icon "folder-input" %}Import</a>{% endif %}</div>
+</div>
+
+<div class="home-top">
+  <a class="home-card" href="{% url 'readiness' %}">
+    <span class="home-label">{% icon "list-checks" %}Inspection checklist</span>
+    <span class="home-value">{{ checklist.answered }}<span class="unit">of {{ checklist.total }} answered</span></span>
+    <span class="home-bar" role="img" aria-label="{{ checklist.percent }}% answered"><span style="width: {{ checklist.percent }}%"></span></span>
+    <span class="home-lines">{% for l in lists %}<span>{{ l.label|truncatechars:34 }}: <b>{{ l.answered }}</b> of {{ l.total }}</span>{% endfor %}</span>
+    <span class="home-foot">{% if checklist.data_no %}<span class="badge tone-critical">{{ checklist.data_no }} data says no</span>{% endif %}{% if checklist.from_data %}<span class="badge tone-accent">{{ checklist.from_data }} from data</span>{% endif %}
+      <span class="faint">{{ checklist.auto }} automated · {{ checklist.assisted }} pre-filled{% if checklist.manual %} · {{ checklist.manual }} manual{% endif %}</span></span>
+  </a>
+  <a class="home-card" href="{% url 'validation' %}">
+    <span class="home-label">{% icon "shield-check" %}Systems</span>
+    <span class="home-value">{{ summary.ready }}<span class="unit">of {{ summary.total }} healthy</span></span>
+    <span class="sv-verdict-bar" role="img" aria-label="{{ summary.ready }} healthy, {{ summary.blocked }} need{{ summary.blocked|pluralize:"s," }} attention, {{ summary.unverified }} not verified">{% if summary.total %}<span class="s-good" style="flex: {{ summary.ready }}"></span><span class="s-critical" style="flex: {{ summary.blocked }}"></span><span class="s-muted" style="flex: {{ summary.unverified }}"></span>{% endif %}</span>
+    <span class="home-lines"><span><b>{{ summary.blocked }}</b> need{{ summary.blocked|pluralize:"s," }} attention · <b>{{ summary.unverified }}</b> not verified</span>
+      <span>Drive encrypted: <b>{{ summary.columns.dar.good }}</b> of {{ summary.columns.dar.asked }}</span><span>ePO agent reporting: <b>{{ summary.columns.agent.good }}</b> of {{ summary.columns.agent.asked }}</span>
+      <span>AV signatures: <b>{{ summary.columns.antivirus.good }}</b> of {{ summary.columns.antivirus.asked }}</span></span>
+    <span class="home-foot">{% if summary.cat1 %}<span class="badge tone-critical">{{ summary.cat1|intcomma }} open CAT I</span>{% endif %}{% if summary.critical %}<span class="badge tone-critical">{{ summary.critical|intcomma }} critical</span>{% endif %}{% if not summary.cat1 and not summary.critical %}<span class="badge tone-good">nothing CAT I or critical open</span>{% endif %}</span>
+  </a>
+  <a class="home-card" href="{% url 'network_evidence' %}">
+    <span class="home-label">{% icon "network" %}Network{% info "What the network says of itself: its devices' own output, and what answers on it." %}</span>
+    <span class="home-value">{{ summary.total }}<span class="unit">asset{{ summary.total|pluralize }} on file</span></span>
+    <span class="home-lines"><span>Unlisted{% info "Answers on the network, or is in a switch's tables, and no ATO lists it as an asset." %}: <b{% if unlisted %} class="tone-critical-ink"{% endif %}>{{ unlisted }}</b></span><span>Not seen in {{ stale_days }} days: <b>{{ summary.stale }}</b></span>
+      {% for row in sources %}{% if row.source.name == "Device output" or row.source.name == "Network discovery" %}<span>{{ row.source.name }}: <b>{{ row.source.have }}</b></span>{% endif %}{% endfor %}</span>
+  </a>
+</div>
+
+<div class="card flush section" id="next">
+  <div class="card-head"><h2>Next steps</h2><span class="sub">{% if actions %}{{ actions|length }} thing{{ actions|length|pluralize }}, the most pressing first{% if pressing %} · {{ pressing }} pressing{% endif %}{% else %}nothing stands out{% endif %}</span></div>
+  {% if actions %}<ol class="todo-list">{% for a in actions %}<li class="tone-{{ a.tone }}">
+    <span class="todo-mark" aria-hidden="true"></span>
+    <span class="todo-text"><strong>{{ a.text }}</strong><span class="why">{{ a.why }}</span></span>
+    <span class="todo-do">{% if a.post %}<form method="post" action="{{ a.post.action }}" class="inline-form"{% if a.post.confirm %} data-confirm="{{ a.post.confirm }}"{% endif %}>{% csrf_token %}{% for name, value in a.post.fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% for name, values in a.post.many.items %}{% for value in values %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endfor %}<button class="btn btn-sm btn-primary" data-busy="Working…">{{ a.label }}</button></form>
+      {% else %}<a class="btn btn-sm" href="{{ a.url }}">{{ a.label }} {% icon "arrow-right" %}</a>{% endif %}</span></li>{% endfor %}</ol>
+  {% else %}<div class="empty compact">{% icon "circle-check" %}<h3>Nothing stands out</h3><p>Every checklist item is answered, nothing at the top severity is open, and every source is current.</p></div>{% endif %}
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card" id="sources">
+    <div class="card-head"><h2>Sources{% info "Where the answers come from, best first." %}</h2></div>
+    <ul class="source-list">{% for row in sources %}{% with s=row.source %}<li title="{{ s.hint }}">
+      <span class="check-dot state-{% if s.tone == 'good' %}good{% elif s.tone == 'critical' %}bad{% elif s.tone == 'warning' %}warn{% else %}unknown{% endif %}"></span>
+      <a class="name" href="{{ s.url }}">{{ s.name }}</a><span class="have">{{ s.have }}</span>
+      <span class="when">{% if row.days is None %}<span class="faint">–</span>{% elif row.days == 0 %}today{% else %}{{ row.days }} day{{ row.days|pluralize }} ago{% endif %}</span></li>{% endwith %}{% endfor %}</ul>
+    <p class="card-foot">An answer is taken from the best source that speaks of it, and says which: the machine itself (a host scan), then Trellix ePO, then the machine's own STIG checklist. Of the network: its devices' own output first, then what answered, then what is written.</p>
+  </div>
+  <div class="card flush" id="sections">
+    <div class="card-head"><h2>Checklist sections</h2></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Section</th><th>Answered</th><th class="num">Data says no</th><th class="num">From data</th></tr></thead>
+      <tbody>{% for s in sections %}<tr><td class="title"><a href="{% url 'readiness' %}?list={{ s.kind }}&amp;q={{ s.title|truncatechars:40|urlencode }}">{{ s.title|truncatechars:60 }}</a><span class="sub">{{ s.list }} · {{ s.auto }} of {{ s.total }} read from data</span></td>
+        <td><span class="home-bar thin" role="img" aria-label="{{ s.answered }} of {{ s.total }}"><span style="width: {{ s.percent }}%"></span></span><span class="sub">{{ s.answered }} of {{ s.total }}</span></td>
+        <td class="num">{% if s.data_no %}<b class="tone-critical-ink">{{ s.data_no }}</b>{% else %}<span class="faint">0</span>{% endif %}</td><td class="num">{% if s.from_data %}{{ s.from_data }}{% else %}<span class="faint">0</span>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="4" class="muted">No checklist is loaded.</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+</div>
+<p class="muted small section">The scores behind the rating, the trends and the breakdown by pillar are under <a href="{% url 'overview' %}">Posture score</a>.</p>
+{% endblock %}

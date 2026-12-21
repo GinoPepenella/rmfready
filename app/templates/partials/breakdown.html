@@ -1,0 +1,12 @@
+{% load viz %}
+<div class="breakdown">
+  {% for c in pillar.components %}
+  <div class="row">
+    <span class="name">{{ c.label }}{% if c.weight %}<span class="w">×{{ c.weight }}</span>{% else %}<span class="w">reference only</span>{% endif %}</span>
+    <span class="val">{{ c.value|score }}</span>
+    {% meter c.value %}
+    <span class="detail">{{ c.detail }}</span>
+  </div>
+  {% endfor %}
+</div>
+<p class="card-foot"><a href="{% url 'scoring' %}">How this is weighted, and why</a></p>

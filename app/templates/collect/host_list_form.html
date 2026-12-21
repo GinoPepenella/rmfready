@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{% if list %}{{ list.name }}{% else %}New host list{% endif %} · Host lists{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'collect' %}">Scans</a> / <a href="{% url 'collect_lists' %}">Host lists</a> /</div>
+  <h1>{% if list %}{{ list.name }}{% else %}New host list{% endif %}</h1></div></div>
+<div class="card" style="max-width: 720px">
+  <form method="post" enctype="multipart/form-data" autocomplete="off">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid one">
+      <div class="field"><label for="{{ form.file.id_for_label }}">Host file</label>{{ form.file }}<span class="help">{{ form.file.help_text }}</span>{{ form.file.errors }}</div>
+      <div class="field"><label for="{{ form.name.id_for_label }}">Name</label>{{ form.name }}<span class="help">Left empty, the list is named after its file.</span>{{ form.name.errors }}</div>
+      <div class="field"><label for="{{ form.hosts.id_for_label }}">Hosts</label>{{ form.hosts }}<span class="help">Addresses, names, subnets (10.1.2.0/24) and ranges (10.1.2.10-40), one per line or separated by commas.</span>{{ form.hosts.errors }}</div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary">Save</button><a class="btn btn-ghost" href="{% url 'collect_lists' %}">Cancel</a></div>
+  </form>
+  {% if list %}<form method="post" action="{% url 'collect_list_delete' list.pk %}" class="form-actions" data-confirm="Delete {{ list.name }}? Scans that use it lose it.">{% csrf_token %}
+    <button class="btn btn-danger">{% icon "trash" %}Delete host list</button></form>{% endif %}
+</div>
+{% endblock %}

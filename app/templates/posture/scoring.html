@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Grading{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Grading{% info "How the posture score is worked out: the method, one example, what it follows and every number with its reason." %}</h1>
+    <p class="lede">The method in short, one worked example, what each part follows, and then every number with its reason.</p>
+  </div>
+</div>
+
+<nav class="method-index no-print" aria-label="On this page">On this page: <a href="#m-short">Summary</a> · <a href="#m-example">Example</a> · <a href="#m-follows">Sources</a> · {% for section in sections %}<a href="#m-{{ section.key }}">{{ section.title }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</nav>
+
+{# ---- (a) the method in short ------------------------------------------------------------------------------------ #}
+<section class="card method-section section" id="m-short" aria-labelledby="m-short-h">
+  <div class="card-head"><h2 id="m-short-h">Summary{% info "The method in short." %}</h2></div>
+  <p class="method-lead">The score grades the evidence on file for one ATO: its STIG checklists, its vulnerability scans, the status of its controls and its POA&amp;M. It is a number from 0 to 100. It is worked out the same way for every program.</p>
+  <p class="method-lead">Five areas share the 100 points. Each area has a score from 0 to 100 of its own.</p>
+  <div class="table-wrap"><table class="table method-areas">
+    <thead><tr><th>Area</th><th class="num">Points</th><th>Measured by</th></tr></thead>
+    <tbody>{% for area in account.areas %}<tr><td class="primary">{{ area.label }}</td><td class="num" data-label="Points of the 100"><strong>{{ area.points }}</strong></td><td>{{ area.measured }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <dl class="method-brief">
+    <div><dt>Score</dt>
+      <dd>The weighted average of the area scores. Each measure and each area score is rounded to one decimal before it is used, so the sum can be repeated by hand from the figures on a page.</dd></div>
+    <div><dt>Letter and rating</dt>
+      <dd><span class="grade-row">{% for step in account.scale %}<span class="band-chip"><b class="rv-grade tone-{{ step.tone }}">{{ step.letter }}</b> {{ step.label }}, {{ step.range }}</span>{% endfor %}</span>
+        The rating is the band the score falls in, and nothing else moves it. {{ account.passing_from }} and above is passing.</dd></div>
+    <div><dt>Set aside</dt>
+      <dd>A finding recorded as risk accepted is set aside. So is a finding, or a control, that an ongoing POA&amp;M item lists. Set aside means it is not counted as open and it is not counted as passing. It is listed on its own.</dd></div>
+    <div><dt>Missing evidence</dt>
+      <dd>An area with no evidence yet is left out, and the other areas share its points in proportion. The score is then marked provisional, with what is missing. POA&amp;M health is not in use until a POA&amp;M has been uploaded for the ATO: it is not scored, the other four areas share its points, and the conditions that ask about the POA&amp;M are not evaluated. The score is not marked provisional for that.</dd></div>
+    <div><dt>Conditions</dt>
+      <dd>{{ account.conditions }} thresholds on what the score already measures, each met or not met. They change neither the score nor the rating. A report shows one that is not met with how far it is satisfied: the share of what it asks about that is as it asks.</dd></div>
+    <div><dt>Fixed</dt>
+      <dd>Nothing on this page can be changed, by an administrator or by anybody else: a program cannot adjust how it is graded. A number changes only with a new release of the application, and then for every program at once.</dd></div>
+  </dl>
+  <h3 class="method-h">Terms</h3>
+  <dl class="method-brief method-words">{% for word in account.words %}
+    <div><dt>{{ word.term }}</dt><dd>{{ word.means }}</dd></div>{% endfor %}
+  </dl>
+</section>
+
+{# ---- (b) one example, scored by the engine as the page is drawn ------------------------------------------------- #}
+<section class="card method-section section" id="m-example" aria-labelledby="m-example-h">
+  <div class="card-head"><h2 id="m-example-h">Example{% info "One reference system, scored by the application as the page is opened." %}</h2></div>
+  <p class="method-lead">One of the reference systems the method is tested on, with {{ example.hosts }} hosts. No figure below is written into this page: the application works each one out from the system's evidence as the page is opened, with the numbers on this page.</p>
+
+  <h3 class="method-h">1. Measures and areas</h3>
+  <p class="method-lead muted">A measure is a figure from 0 to 100. An area's score is the weighted average of its measures.</p>
+  <div class="table-wrap"><table class="table method-example">
+    <thead><tr><th>Area and measure</th><th class="num">Figure</th><th>Weight</th><th>Basis</th></tr></thead>
+    {% for area in example.areas %}
+    <tbody>
+      <tr class="method-area"><th scope="row">{{ area.label }}</th><td class="num" data-label="Area score"><strong>{{ area.score }}</strong></td><td data-label="Counts for">{{ area.weight }} of the 100 points</td><td>{% if area.sum %}{{ area.sum }}{% else %}Its only measure.{% endif %}</td></tr>
+      {% for measure in area.measures %}<tr><td class="primary">{{ measure.label }}</td><td class="num" data-label="Figure">{{ measure.value }}</td><td data-label="Counts for">{{ measure.share }} of the area</td><td class="muted small">{{ measure.detail }}</td></tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table></div>
+
+  <h3 class="method-h">2. Score and rating</h3>
+  <p class="method-sum">{{ example.sum }}</p>
+  <p class="method-lead">{{ example.score }} is in the band {{ example.range }}: <span class="band-chip"><b class="rv-grade tone-{{ example.tone }}">{{ example.letter }}</b> {{ example.rating }}</span>. {{ example.standing }}.{% if example.next %} {{ example.next.label }} begins at {{ example.next.at }}, {{ example.next.points }} points higher.{% endif %}</p>
+
+  <h3 class="method-h">3. Points lost</h3>
+  <p class="method-lead muted">A measure carries its share of the points of its area. It loses them in proportion to what its figure lacks to 100.</p>
+  <div class="table-wrap"><table class="table compact ledger method-ledger">
+    <thead><tr><th>Measure</th><th>Area</th><th class="num">Figure</th><th class="num">Carries</th><th class="num">Loses</th></tr></thead>
+    <tbody>{% for row in example.ledger %}<tr><td class="primary">{{ row.label }}</td><td>{{ row.area }}</td><td class="num">{{ row.figure }}</td><td class="num">{{ row.worth }}</td><td class="num">{{ row.lost }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><th scope="row">All {{ example.ledger|length }} measures</th><td></td><td></td><td class="num">{{ example.carried }}</td><td class="num">{{ example.lost }}</td></tr></tfoot>
+  </table></div>
+  <p class="method-lead">{{ example.carried }} points less the {{ example.lost }} that are lost is the score, {{ example.score }}.</p>
+
+  <h3 class="method-h">4. Conditions</h3>
+  {% if example.conditions.not_met %}
+  <p class="method-lead">{{ example.conditions.not_met|length }} of the {{ example.conditions.evaluated }} conditions that are evaluated for this system are not met. The score and the rating are what they would be without them.</p>
+  <ul class="method-list">{% for c in example.conditions.not_met %}<li>{{ c.label }}: <strong>{{ c.value }}</strong> <span class="muted">(met with {{ c.threshold }})</span></li>{% endfor %}</ul>
+  {% else %}
+  <p class="method-lead">All {{ example.conditions.evaluated }} conditions that are evaluated for this system are met. The score and the rating are what they would be without them.</p>
+  {% endif %}
+</section>
+
+{# ---- (c) what each part of the method follows -------------------------------------------------------------------- #}
+<section class="card method-section section" id="m-follows" aria-labelledby="m-follows-h">
+  <div class="card-head"><h2 id="m-follows-h">Sources{% info "The source each part of the method follows, and what it says." %}</h2></div>
+  <p class="method-lead"><strong>The score is an aid to the people who prepare and assess a package. It is not the Authorizing Official's decision.</strong></p>
+  <p class="method-lead">The Risk Management Framework has no numeric grade. NIST SP 800-37 Rev. 2 has the Authorizing Official determine the risk (Task R-2) and decide whether it is acceptable (Task R-4). The decision is taken from the authorization package: the plans, the assessment reports, the POA&amp;M and an executive summary (Task R-1). DoDI 8510.01 names the decisions (section 3.2.f): an authorization to operate, one with conditions, an interim authorization to test, or a denial. Risk is stated in levels, from very low to very high (NIST SP 800-30 Rev. 1, Table I-2). The words “score” and “grade” do not occur in SP 800-37, in DoDI 8510.01 or in SP 800-53A.</p>
+  <p class="method-lead">{{ note }}</p>
+  <p class="method-lead">The table gives, for each part of the method, the source it follows and what that source says. Where no standard gives a number, the number is the application's own choice, and the table says so.</p>
+  <div class="table-wrap"><table class="table method-follows">
+    <thead><tr><th>Part</th><th>Source</th><th>Source text</th></tr></thead>
+    <tbody>{% for row in follows %}<tr{% if row.own %} class="is-own"{% endif %}><td><span class="primary">{{ row.part }}</span><span class="method-uses">{{ row.uses }}</span></td><td data-label="Source">{{ row.source }}</td><td class="muted small" data-label="What the source says">{{ row.says }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <h3 class="method-h">Documents</h3>
+  <ul class="method-list">{% for source in sources %}<li><strong>{{ source.name }}</strong>, {{ source.title }}{% if source.date %} ({{ source.date }}){% endif %}</li>{% endfor %}</ul>
+  <p class="method-lead muted small">{{ not_checked }}</p>
+</section>
+
+{# ---- (d) the detail: every parameter with its reason ------------------------------------------------------------- #}
+<h2 class="method-part" id="m-detail">Detail{% info "Every number of the method, with its reason." %}</h2>
+{% for section in sections %}
+<section class="card method-section section" id="m-{{ section.key }}" aria-labelledby="m-{{ section.key }}-h">
+  <div class="card-head"><h2 id="m-{{ section.key }}-h">{{ section.title }}</h2></div>
+  {% if section.intro %}<p class="muted method-intro">{{ section.intro }}</p>{% endif %}
+  {% if section.rows %}
+  <div class="table-wrap"><table class="table method-table">
+    <thead><tr><th>Item</th><th>Value</th><th>Why</th></tr></thead>
+    <tbody>{% for row in section.rows %}<tr><td class="primary">{{ row.label }}</td><td><strong>{{ row.value }}</strong></td><td class="muted small">{{ row.why }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if section.scale %}
+  <div class="table-wrap"><table class="table method-table">
+    <thead><tr><th>Letter</th><th>Rating</th><th>Score</th><th>Standing</th></tr></thead>
+    <tbody>{% for step in section.scale reversed %}<tr><td><span class="rv-grade tone-{{ step.tone }}">{{ step.letter }}</span></td><td class="primary">{{ step.label }}</td><td>{{ step.range }}</td><td>{% if step.passing %}Passing{% else %}Not passing{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% for curve in section.curves %}
+  <div class="method-curve">
+    <h3>{{ curve.title }}</h3>
+    <p class="muted small">{{ curve.why }}</p>
+    <div class="table-wrap"><table class="table compact method-points">
+      <tbody><tr><th scope="row">{{ curve.unit|capfirst }}</th>{% for point in curve.points %}<td class="num">{{ point.at }}</td>{% endfor %}</tr>
+        <tr><th scope="row">Reads</th>{% for point in curve.points %}<td class="num"><strong>{{ point.score }}</strong></td>{% endfor %}</tr></tbody>
+    </table></div>
+    <p class="faint small">Straight lines between the points.</p>
+  </div>
+  {% endfor %}
+  {% if section.conditions %}
+  <div class="table-wrap"><table class="table method-table">
+    <thead><tr><th>Condition</th><th>Met with</th><th>Why</th></tr></thead>
+    <tbody>{% for c in section.conditions %}<tr><td class="primary">{{ c.label }}</td><td class="nowrap"><strong>{{ c.passes }}</strong></td><td class="muted small">{{ c.why }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+{% endfor %}
+<p class="muted small section">The arithmetic behind each area, with worked examples, is in the document “Scoring” that ships with the application (docs/SCORING.md).</p>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Documentation and evidence · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Documentation and evidence</h1>
+</div>
+  <div class="actions no-print"><a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a></div>
+</div>
+
+{% if can_evidence %}<details class="card section no-print fold-card" id="hand-in"{% if not total %} open{% endif %}>
+  <summary class="card-head"><h2>{% icon "file-up" %}Upload</h2><span class="sub">for {{ system.acronym }} or for one of its systems</span></summary>
+  <form method="post" enctype="multipart/form-data" action="{% url 'evidence_upload' %}">{% csrf_token %}
+    <div class="form-grid">
+      <div class="field wide"><label for="ev-files">Files</label><input type="file" id="ev-files" name="files" multiple required>
+        <span class="help">Up to {{ max_files }} files of at most {{ max_mb }} MB each. A checklist, a scan and a device's configuration are read as Import reads them, and the file is kept as well. Reports, diagrams, plans, policies, rule reviews and pictures are kept for a reviewer. Programs, scripts and archives are not kept.</span></div>
+      <div class="field"><label for="ev-asset">System</label><select id="ev-asset" name="asset"><option value="">{{ system.acronym }}: the ATO as a whole, or whichever system each file names</option>{% for a in assets %}<option value="{{ a.pk }}">{{ a.hostname }}{% if a.lifecycle == "onboarding" %} (pending deployment){% endif %}</option>{% endfor %}</select>
+        <span class="help">Evidence of a deployment is uploaded from the deployment, where what is read is held to the deployment's systems.</span></div>
+      <div class="field"><label for="ev-kind">File type</label><select id="ev-kind" name="kind"><option value="">Auto-detect</option>{% for value, label in declared %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="field wide"><label for="ev-note">Notes</label><input type="text" id="ev-note" name="note" maxlength="300"></div>
+      <div class="field check wide"><input type="checkbox" id="ev-assume" name="assume" value="1"><label for="ev-assume">Assign files to the selected system</label></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" data-busy="Uploading…">{% icon "upload" %}Upload</button><span class="faint small">Read in the background; this page says what became of each file.</span></div>
+  </form>
+</details>{% endif %}
+
+<form class="filters no-print section" method="get">
+  <div class="seg-control"><a href="{% qs status='' page=None %}"{% if not status %} class="on"{% endif %}>All {{ total }}</a>
+    {% for value, label in statuses %}{% with n=counts|get:value %}{% if n %}<a href="{% qs status=value page=None %}"{% if status == value %} class="on"{% endif %}>{{ label }} {{ n }}</a>{% endif %}{% endwith %}{% endfor %}
+    {% if awaiting %}<a href="{% qs status='review' page=None %}"{% if status == "review" %} class="on"{% endif %}>Awaiting review {{ awaiting }}</a>{% endif %}
+    <a href="{% qs status='withdrawn' page=None %}"{% if status == "withdrawn" %} class="on"{% endif %}>Withdrawn</a></div>
+  <select name="scope" data-autosubmit aria-label="Scope"><option value="">Any scope</option><option value="ato"{% if within == "ato" %} selected{% endif %}>The ATO as a whole</option><option value="system"{% if within == "system" %} selected{% endif %}>One system</option><option value="deployment"{% if within == "deployment" %} selected{% endif %}>A deployment</option></select>
+  <select name="kind" data-autosubmit aria-label="Kind"><option value="">Any kind</option>{% for value, label in kinds %}<option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}{% if host %}<input type="hidden" name="asset" value="{{ host }}">{% endif %}
+  <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="File, system, who uploaded it, or the start of a SHA-256…" aria-label="Search the repository"></div>
+  <button class="btn">{% icon "search" %}Search</button>
+</form>
+<div class="card flush" id="files">
+  {% if page %}{% include "partials/pager.html" with at="top" anchor="files" %}{% include "artifacts/_table.html" with show_deployment=True %}{% include "partials/pager.html" with anchor="files" %}
+  {% else %}<div class="empty">{% icon "archive" %}<h3>{% if total %}No artifact matches{% else %}The repository of {{ system.acronym }} is empty{% endif %}</h3>
+    {% if not total %}<p>Files uploaded here are kept as they were uploaded: the system security plan, diagrams, approvals, a system's checklist and its scan. Evidence that was imported before version 5 was read and not kept; its findings are on file all the same.</p>{% endif %}</div>{% endif %}
+</div>
+{% endblock %}

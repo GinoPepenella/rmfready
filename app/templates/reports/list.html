@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Reports · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Reports</h1></div>
+</div>
+
+<div class="section-title"><h2>Templates</h2></div>
+<div class="grid report-templates">
+  {% for t in templates %}
+  <section class="card report-template">
+    <div class="card-head"><h3>{% icon t.icon %}{{ t.name }}</h3><span class="sub">{{ t.sections|length }} chapter{{ t.sections|length|pluralize }}</span></div>
+    <p class="muted">{{ t.about }}</p>
+    <p class="form-actions"><a class="btn btn-primary" href="{% url 'report_run' %}?template={{ t.key }}">{% icon "file-text" %}Generate</a><a class="btn" href="{% url 'report_new' %}?template={{ t.key }}">Tailor</a></p>
+  </section>
+  {% endfor %}
+</div>
+
+<div class="card flush section">
+  <div class="card-head"><h2>Saved reports</h2><span class="sub">{{ saved|length }}</span></div>
+  {% if saved %}<div class="table-wrap"><table class="table">
+    <thead><tr><th>Report</th><th>Chapters</th><th>By</th><th>Changed</th><th class="no-print"></th></tr></thead>
+    <tbody>{% for r in saved %}<tr>
+      <td class="title"><a class="primary" href="{% url 'report' r.pk %}">{{ r.name }}</a>{% if r.title and r.title != r.name %}<span class="sub">{{ r.title }}</span>{% endif %}</td>
+      <td class="small">{{ r.sections|length }}</td><td class="small">{{ r.created_by }}</td><td class="small nowrap">{{ r.updated_at|date:"j M Y" }}</td>
+      <td class="right nowrap no-print"><a class="btn btn-sm" href="{% url 'report' r.pk %}">Generate</a> <a class="btn btn-sm btn-ghost" href="{% url 'report_edit' r.pk %}">Edit</a>
+        {% if can_save %}<form class="inline-form" method="post" action="{% url 'report_delete' r.pk %}" data-confirm="Remove “{{ r.name }}”?">{% csrf_token %}<button class="btn btn-sm btn-ghost">Remove</button></form>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="empty compact"><p>Tailor a template and save it: it is listed here, and is written from the data of the day it is opened.</p></div>{% endif %}
+</div>
+{% endblock %}

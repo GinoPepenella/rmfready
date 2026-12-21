@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}Approvals{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'deployments' %}">New System Certification</a> /</div><h1>Approvals</h1>
+</div>
+</div>
+{% if system %}<form class="filters no-print" method="get"><div class="seg-control"><a href="{% qs of='all' page=None %}"{% if which == "all" %} class="on"{% endif %}>All programs</a><a href="{% qs of='ato' page=None %}"{% if which == "ato" %} class="on"{% endif %}>{{ system.acronym }}</a></div></form>{% endif %}
+
+<div class="card flush section" id="ready">
+  <div class="card-head pad-head"><h2>For the ISSM</h2></div>
+  {% if ready or partly or to_look_at %}<div class="table-wrap"><table class="table"><thead><tr><th>Deployment</th><th>ATO</th><th>Status</th><th>Next step</th><th class="no-print"></th></tr></thead><tbody>
+    {% for row in ready %}<tr><td><a class="primary" href="{% url 'deployment_detail' row.deployment.pk %}">{{ row.deployment.name }}</a><span class="sub">{{ row.gate.summary.total }} system{{ row.gate.summary.total|pluralize }}{% if row.deployment.reference %} · {{ row.deployment.reference }}{% endif %}</span></td>
+      <td>{{ row.deployment.system.acronym }}</td><td class="nowrap">{% include "deployment/_status.html" with gate=row.gate %}</td>
+      <td class="small"><strong>Its authorization.</strong> Every line of every system is done or accepted{% if row.gate.summary.approved_exceptions %} ({{ row.gate.summary.approved_exceptions }} accepted){% endif %}.</td>
+      <td class="no-print right"><a class="btn btn-sm{% if can_decide %} btn-primary{% endif %}" href="{% url 'deployment_detail' row.deployment.pk %}#issm">{% if can_decide %}Review and authorize{% else %}Open{% endif %} {% icon "arrow-right" %}</a></td></tr>{% endfor %}
+    {% for row in partly %}<tr><td><a class="primary" href="{% url 'deployment_detail' row.deployment.pk %}">{{ row.deployment.name }}</a><span class="sub">{{ row.gate.summary.total }} system{{ row.gate.summary.total|pluralize }}</span></td>
+      <td>{{ row.deployment.system.acronym }}</td><td class="nowrap">{% include "deployment/_status.html" with gate=row.gate %}</td>
+      <td class="small">A part may be approved: {{ row.gate.ready_members|length }} system{{ row.gate.ready_members|length|pluralize }} {{ row.gate.ready_members|length|pluralize:"is,are" }} ready{% if row.gate.summary.for_issm %}; {{ row.gate.summary.for_issm }} line{{ row.gate.summary.for_issm|pluralize }} left open to accept or send back{% endif %}.</td>
+      <td class="no-print right"><a class="btn btn-sm" href="{% url 'deployment_detail' row.deployment.pk %}#issm">Open {% icon "arrow-right" %}</a></td></tr>{% endfor %}
+    {% for row in to_look_at %}<tr><td><a class="primary" href="{% url 'deployment_detail' row.deployment.pk %}">{{ row.deployment.name }}</a><span class="sub">{{ row.gate.summary.total }} system{{ row.gate.summary.total|pluralize }}</span></td>
+      <td>{{ row.deployment.system.acronym }}</td><td class="nowrap">{% include "deployment/_status.html" with gate=row.gate %}</td>
+      <td class="small">{{ row.gate.summary.for_issm }} line{{ row.gate.summary.for_issm|pluralize }} left open: fixed, or accepted with a reason.{% if row.gate.summary.files or row.gate.summary.answers %} <span class="faint">The checklist is not finished: {% if row.gate.summary.files %}{{ row.gate.summary.files }} file{{ row.gate.summary.files|pluralize }} to upload{% endif %}{% if row.gate.summary.files and row.gate.summary.answers %}, {% endif %}{% if row.gate.summary.answers %}{{ row.gate.summary.answers }} line{{ row.gate.summary.answers|pluralize }} to answer{% endif %}.</span>{% endif %}</td>
+      <td class="no-print right"><a class="btn btn-sm" href="{% url 'deployment_detail' row.deployment.pk %}#issm">{% if can_decide %}Review{% else %}Open{% endif %} {% icon "arrow-right" %}</a></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty compact">{% icon "shield-check" %}<h3>Nothing waits for the ISSM</h3>{% if waiting %}<p>{{ waiting|length }} deployment{{ waiting|length|pluralize }} {{ waiting|length|pluralize:"is,are" }} still being worked: <a href="{% url 'deployments' %}">see what is left of each</a>.</p>{% endif %}</div>{% endif %}
+</div>
+
+{# The longer way (a system's Details page): shown only while something of it waits for somebody. #}
+{% if requests %}<div class="card flush section" id="requests">
+  <div class="card-head pad-head"><h2>Pending requests{% if policy.two_person %}{% info "Asked for on a system's own page. A request changes nothing until it is approved, and whoever asked does not decide." %}{% else %}{% info "Asked for on a system's own page. A request changes nothing until it is approved." %}{% endif %}</h2></div>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Line</th><th>Asked for</th><th>Justification</th><th>Asked by</th><th class="no-print"></th></tr></thead><tbody>
+    {% for d in requests %}{% with r=d.requirement %}<tr><td><span class="primary">{{ r.title }}</span><span class="sub">{% if r.member_id %}{{ r.member.asset.hostname }}{% else %}the deployment{% endif %} · {{ r.deployment.name }} · {{ r.deployment.system.acronym }}</span></td>
+      <td class="nowrap">{{ d.get_kind_display }}{% if d.expires_on %}<span class="sub">until {{ d.expires_on|date:"j M Y" }}</span>{% endif %}</td><td class="small">{{ d.justification|truncatechars:260 }}{% if d.reference %}<span class="sub">{{ d.reference }}</span>{% endif %}</td>
+      <td class="small nowrap">{{ d.requested_by }}<span class="sub">{{ d.requested_at|date:"j M Y" }}</span></td>
+      <td class="no-print right"><a class="btn btn-sm" href="{% url 'deployment_detail' r.deployment_id %}#issm">{% if can_decide %}Decide{% else %}Open{% endif %} {% icon "arrow-right" %}</a></td></tr>{% endwith %}{% endfor %}
+  </tbody></table></div>
+</div>{% endif %}
+
+{% if reviews %}<div class="card flush section" id="reviews">
+  <div class="card-head pad-head"><h2>Awaiting review{% info "Lines handed to a reviewer to assess." %}</h2></div>
+  <div class="table-wrap"><table class="table compact"><thead><tr><th>Line</th><th>System</th><th>Deployment</th><th>Uploaded</th><th class="no-print"></th></tr></thead><tbody>
+    {% for r in reviews %}<tr><td><span class="primary">{{ r.title }}</span></td><td class="small">{% if r.member_id %}{{ r.member.asset.hostname }}{% else %}–{% endif %}</td>
+      <td class="small">{{ r.deployment.name }} · {{ r.deployment.system.acronym }}</td><td class="small nowrap">{{ r.submitted_by }}<span class="sub">{{ r.submitted_at|date:"j M Y H:i" }}</span></td>
+      <td class="no-print right"><a class="btn btn-sm" href="{% if r.member_id %}{% url 'deployment_system' r.deployment_id r.member_id %}{% else %}{% url 'deployment_detail' r.deployment_id %}{% endif %}#r-{{ r.pk }}">{% if can_review %}Assess{% else %}Open{% endif %} {% icon "arrow-right" %}</a></td></tr>{% endfor %}
+  </tbody></table></div>
+</div>{% endif %}
+
+{% if unread %}<div class="card flush section" id="unread">
+  <div class="card-head pad-head"><h2>Unreviewed files{% info "Files nobody has reviewed yet." %}</h2></div>
+  <div class="table-wrap"><table class="table compact"><thead><tr><th>File</th><th>Kind</th><th>System</th><th>Status</th><th>Uploaded</th><th class="no-print"></th></tr></thead><tbody>
+    {% for a in unread %}<tr><td><a class="primary" href="{% url 'artifact' a.pk %}">{{ a.name|truncatechars:54 }}</a></td><td class="small">{{ a.get_kind_display }}</td>
+      <td class="small">{{ a.asset.hostname|default:"the deployment" }}<span class="sub">{{ a.deployment.name|truncatechars:30 }} · {{ a.deployment.system.acronym }}</span></td>
+      <td class="small"><span class="badge tone-{{ a.tone }}">{{ a.status_label }}</span><span class="sub">{{ a.message|truncatechars:120 }}</span></td><td class="small nowrap">{{ a.uploaded_by }}<span class="sub">{{ a.uploaded_at|date:"j M Y" }}</span></td>
+      <td class="no-print right"><a class="btn btn-sm" href="{% url 'artifact' a.pk %}#review">{% if can_review %}Review{% else %}Open{% endif %}</a></td></tr>{% endfor %}
+  </tbody></table></div>
+</div>{% endif %}
+
+<div class="card flush section" id="decided">
+  <div class="card-head pad-head"><h2>Decisions</h2></div>
+  {% if page %}{% include "partials/pager.html" with at="top" anchor="decided" %}<div class="table-wrap"><table class="table compact"><thead><tr><th>Decision</th><th>Deployment</th><th>ATO</th><th>Scope</th><th>By</th><th>When</th></tr></thead><tbody>
+    {% for a in page %}<tr><td><a class="primary" href="{% url 'deployment_approval' a.pk %}">{{ a.label }}</a>{% if a.override %}<span class="sub tone-critical-ink">{{ a.override_reason|truncatechars:90 }}</span>{% endif %}</td><td class="small">{{ a.deployment.name }}</td><td class="small">{{ a.deployment.system.acronym }}</td>
+      <td class="small">{% if a.decision == "approved" %}{{ a.systems|length }} system{{ a.systems|length|pluralize }} · {{ a.get_scope_display|lower }}{% else %}–{% endif %}</td>
+      <td class="small">{{ a.decided_name|default:a.decided_by }}{% if a.decided_role %}<span class="sub">{{ a.decided_role }}</span>{% endif %}</td><td class="small nowrap">{{ a.decided_at|date:"j M Y H:i" }}</td></tr>{% endfor %}
+  </tbody></table></div>{% include "partials/pager.html" with anchor="decided" %}{% else %}<div class="empty compact"><h3>No decision has been taken yet</h3></div>{% endif %}
+  <p class="card-foot pad small faint">{{ statement }}</p>
+</div>
+{% endblock %}

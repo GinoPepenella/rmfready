@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load viz static %}
+{% block title %}Sign in{% endblock %}
+{% block shell %}
+<div class="login-page">
+  <div class="login-card">
+    <div class="login-brand">
+      <h1 class="logo-plate"><img class="login-logo" src="{% static 'img/logo-rmfready.png' %}" width="760" height="165" alt="{{ APP_NAME }}"></h1>
+      <div class="muted">ATO posture for DCSA-assessed systems{% if ORG_NAME %} · {{ ORG_NAME }}{% endif %}</div>
+    </div>
+    {% if login_banner %}<div class="login-banner" role="note">{{ login_banner }}</div>{% endif %}
+    {% include "partials/messages.html" %}
+    <form method="post" autocomplete="on" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="notice tone-critical" role="alert">{% icon "octagon-alert" %}<div>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div></div><br>{% endif %}
+      <div class="field">
+        <label for="{{ form.username.id_for_label }}">User name</label>
+        {{ form.username }}
+        {% if ldap_enabled %}<span class="help">Your network (Active Directory) user name, or a local account.</span>{% endif %}
+        {{ form.username.errors }}
+      </div>
+      <div class="field">
+        <label for="{{ form.password.id_for_label }}">Password</label>
+        {{ form.password }}
+        {{ form.password.errors }}
+      </div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn btn-primary" type="submit">{% if login_banner %}Accept and sign in{% else %}Sign in{% endif %}</button>
+    </form>
+    <div class="login-foot">{{ APP_NAME }} {{ APP_VERSION }}{% if ldap_enabled %} · directory sign-in enabled{% endif %}</div>
+    <div class="login-developer"><span>Developed by</span><span class="logo-plate"><img src="{% static 'img/logo-developer.png' %}" width="460" height="106" alt="Lockheed Martin"></span></div>
+  </div>
+</div>
+{% endblock %}

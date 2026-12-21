@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{% if repo %}{{ repo.name }}{% else %}Add a repository{% endif %} · Package repositories{% endblock %}
+{% block content %}
+<div class="page-head"><div><div class="crumbs"><a href="{% url 'collect_repos' %}">Package repositories</a> /</div>
+  <h1>{% if repo %}{{ repo.name }}{% else %}Add a repository{% endif %}</h1>
+</div></div>
+<div class="card" style="max-width: 980px">
+  <form method="post" autocomplete="off">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="form-grid">{% include "partials/form_fields.html" %}</div>
+    <div class="form-actions"><button class="btn btn-primary">Save{% if not repo %} and read{% endif %}</button><a class="btn btn-ghost" href="{% url 'collect_repos' %}">Cancel</a></div>
+  </form>
+  {% if repo %}<form method="post" action="{% url 'collect_repo_delete' repo.pk %}" class="form-actions" data-confirm="Remove {{ repo.name }} and the package list held for it?">{% csrf_token %}
+    <button class="btn btn-danger">{% icon "trash" %}Remove</button><span class="faint small">Packages only it offered then count as offered by no repository.</span></form>{% endif %}
+</div>
+<div class="card section" style="max-width: 980px">
+  <div class="card-head"><h2>Sources</h2></div>
+  <ul class="plain">
+    <li><strong>An address</strong>: <span class="mono">https://server/…/os/</span>, the folder that holds <span class="mono">repodata/</span>. A server that asks for a client certificate (Foreman and Satellite content often does) takes the certificate and key a registered host uses, <span class="mono">/etc/pki/entitlement/*.pem</span>, copied to this computer.</li>
+    <li><strong>A folder on this computer or a share</strong>: a copy of the repository (with its <span class="mono">repodata</span>), as carried to a network that cannot reach the server.</li>
+    <li><strong>A file</strong>: a <span class="mono">primary.xml</span> (compressed or not), or a plain list of package file names, one per line (what <span class="mono">hammer package list</span>, <span class="mono">repoquery</span> or <span class="mono">ls *.rpm</span> print). A plain list has no build times, so a rebuilt package with the same name and version is not told apart.</li>
+  </ul>
+</div>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "review/issm_base.html" %}
+{% load viz humanize %}
+{% block title %}Findings &amp; Deficiencies{% if f.locked %} · {{ f.ato.acronym }}{% endif %}{% endblock %}
+{% block issm_content %}
+<div class="page-head"><div><h1>Findings &amp; Deficiencies</h1>
+{% if f.locked %}<p class="lede">{{ f.ato.acronym }} only. <a href="{% url 'review_findings' %}">See every program</a></p>{% endif %}</div>
+  <div class="actions no-print"><a class="btn" href="?{{ f.query }}{% if f.query %}&amp;{% endif %}format=csv">{% icon "download" %}CSV</a></div>
+</div>
+
+<form class="card filter-card no-print" method="get" action="{{ here }}" aria-label="Narrow the list">
+  {% if f.kind %}<input type="hidden" name="kind" value="{{ f.kind }}">{% endif %}
+  <div class="filter-grid">
+    {% if not f.locked %}{% if f.domains %}<label><span>Domain</span><select name="domain" data-autosubmit><option value="">Every domain</option>{% for d in f.domains %}<option value="{{ d.pk }}"{% if f.domain.pk == d.pk %} selected{% endif %}>{{ d.acronym }} and its enclaves</option>{% endfor %}</select></label>{% endif %}
+    <label><span>ATO{% if f.domains %} / enclave{% endif %}</span><select name="ato" data-autosubmit><option value="">All programs</option>{% for s in systems %}<option value="{{ s.pk }}"{% if f.ato.pk == s.pk %} selected{% endif %}>{{ s.acronym }} — {{ s.name|truncatechars:40 }}</option>{% endfor %}</select></label>{% endif %}
+    <label><span>System</span><input type="search" name="system" value="{{ f.host }}" placeholder="Host name or address" maxlength="80" autocomplete="off" spellcheck="false"></label>
+    <label><span>Severity</span><select name="severity" data-autosubmit><option value="">Any</option>{% for value, label in severities %}<option value="{{ value }}"{% if f.severity == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label><span>Control family</span><select name="family" data-autosubmit><option value="">Any</option>{% for key, name in families %}<option value="{{ key }}"{% if f.family == key %} selected{% endif %}>{{ key }} {{ name|truncatechars:34 }}</option>{% endfor %}</select></label>
+    <label><span>Compliance status</span><select name="status" data-autosubmit>{% for value, label in statuses %}<option value="{{ value }}"{% if f.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label><span>Assessment status</span><select name="assessment" data-autosubmit><option value="">Any</option>{% for value, label in assessments %}<option value="{{ value }}"{% if f.assessment == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <div class="filter-go"><button class="btn btn-primary btn-sm">Apply</button>{% if f.narrowed %}<a class="btn btn-ghost btn-sm" href="{{ here }}{% if f.kind %}?kind={{ f.kind }}{% endif %}">Clear</a>{% endif %}</div>
+  </div>
+  {% if f.said %}<p class="filter-said">Showing {{ f.said|join:" · " }}{% if not f.systems %}. <strong>No ATO is left by that choice</strong>: the ATO chosen is not inside the domain chosen.{% endif %}</p>{% endif %}
+</form>
+
+<div class="kpi-row rv-kpis section">
+  <a class="tile {% if answers.cat1_stig or answers.cat1_vuln or answers.controls_open %}alert{% else %}ok{% endif %}" href="?{{ f.query }}#stig">
+    <span class="tile-label">Not compliant</span><span class="tile-value">{{ answers.controls_open|intcomma }}<span class="unit">control{{ answers.controls_open|pluralize }} not satisfied</span></span>
+    <span class="tile-sub">{% if answers.controls_poam %}{{ answers.controls_poam|intcomma }} more on a POA&amp;M · {% endif %}{% if answers.controls_partial %}{{ answers.controls_partial|intcomma }} partially · {% endif %}{{ answers.stig|intcomma }} STIG rule{{ answers.stig|pluralize }} open ({{ answers.cat1_stig }} CAT I) · {{ answers.vuln|intcomma }} vulnerabilit{{ answers.vuln|pluralize:"y,ies" }} ({{ answers.cat1_vuln }} critical or high)</span></a>
+  <a class="tile {% if answers.unassessed or answers.waiting_evidence %}warn{% else %}ok{% endif %}" href="{{ queue_url }}">
+    <span class="tile-label">Awaiting review</span><span class="tile-value">{{ answers.unassessed|intcomma }}<span class="unit">control{{ answers.unassessed|pluralize }} not assessed</span></span>
+    <span class="tile-sub">{{ answers.waiting_evidence|intcomma }} piece{{ answers.waiting_evidence|pluralize }} of evidence wait{{ answers.waiting_evidence|pluralize:"s," }} for a reviewer{% if answers.moved %} · the evidence of {{ answers.moved }} assessed control{{ answers.moved|pluralize }} has moved{% endif %}</span></a>
+  <a class="tile {% if answers.late_poam or answers.late_vuln %}alert{% else %}ok{% endif %}" href="?{{ links.overdue }}">
+    <span class="tile-label">Overdue</span><span class="tile-value">{{ answers.late_poam|intcomma }}<span class="unit">POA&amp;M item{{ answers.late_poam|pluralize }}</span></span>
+    <span class="tile-sub">{{ answers.late_vuln|intcomma }} vulnerabilit{{ answers.late_vuln|pluralize:"y,ies" }} past the remediation deadline · {{ answers.late_stig|intcomma }} STIG rule{{ answers.late_stig|pluralize }} on a late item</span></a>
+</div>
+
+<nav class="seg-control section no-print" aria-label="Kind of deficiency">
+  <a href="?{{ links.all }}"{% if not f.kind %} class="on" aria-current="true"{% endif %}>All four</a>
+  {% for s in sections %}<a href="?{{ s.link }}"{% if f.kind == s.key %} class="on" aria-current="true"{% endif %}>{{ s.label }} <span class="faint">{{ s.total|intcomma }}</span></a>{% endfor %}
+</nav>
+
+{% for s in sections %}{% if not f.kind or f.kind == s.key %}
+<section class="card flush section" id="{{ s.key }}" aria-labelledby="def-{{ s.key }}-h">
+  <div class="card-head"><h2 id="def-{{ s.key }}-h">{{ s.label }}{% if s.key == "stig" %}{% info "One row for each rule of each ATO." %}{% elif s.key == "vuln" %}{% info "One row for each plugin of each ATO." %}{% elif s.key == "poam" %}{% info "The latest first." %}{% else %}{% info "One row for each control of each ATO." %}{% endif %}</h2>
+    <span class="sub">{{ s.total|intcomma }}</span>
+    {% if not f.kind and s.more %}<div class="tools no-print"><a class="btn btn-sm" href="?{{ s.link }}">All {{ s.total|intcomma }}</a></div>{% endif %}</div>
+  {% if s.rows %}
+  {% if f.kind %}{% include "partials/pager.html" with page=s.paged base=s.link anchor=s.key at="top" %}{% endif %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>ATO</th><th>Severity</th>
+      {% if s.key == "control" %}<th>Control</th><th>Evidence</th><th class="num">Open findings</th><th>POA&amp;M</th><th>Assessment</th>
+      {% elif s.key == "poam" %}<th>Item</th><th>Controls</th><th>Scheduled</th><th>Status</th>
+      {% else %}<th>{% if s.key == "stig" %}Rule{% else %}Plugin{% endif %}</th><th class="num">Systems</th><th>Open since</th><th>Status</th>{% endif %}</tr></thead>
+    <tbody>{% for row in s.rows %}<tr{% if row.late %} class="rv-late"{% endif %}>
+      <td class="nowrap">{% include "review/_ato_link.html" with system=row.system to=row.to %}</td>
+      <td class="nowrap">{% if row.severity %}<span class="badge cat{{ row.severity }}">{% if row.level %}{{ row.level }}{% else %}{{ row.severity|cat_label }}{% endif %}</span>{% else %}<span class="zero">–</span>{% endif %}{% if row.kev %} <span class="badge tone-critical" title="On CISA's Known Exploited Vulnerabilities list">KEV</span>{% endif %}</td>
+      {% if s.key == "control" %}
+        <td class="title"><span class="primary mono">{{ row.number }}</span> {{ row.title|truncatechars:70 }}</td>
+        <td class="nowrap"><span class="badge tone-{{ row.tone }}">{{ row.source }}</span></td>
+        <td class="num">{{ row.open|zero_dash }}</td>
+        <td class="nowrap small">{% if row.poam %}{{ row.poam.emass_id|default:"item" }}{% if row.late %} <span class="badge tone-critical">late</span>{% endif %}{% else %}<span class="zero">–</span>{% endif %}</td>
+        <td class="small">{% if row.assessment %}<span class="badge tone-{{ row.assessment.tone }}">{{ row.assessment.get_determination_display }}</span> <span class="faint">{{ row.assessment.assessed_name|default:row.assessment.assessed_by }}, {{ row.assessment.assessed_at|date:"j M Y" }}</span>{% if row.moved %} <span class="badge tone-warning" title="The evidence reads differently now than when this was assessed">evidence moved</span>{% endif %}{% else %}<span class="badge tone-muted">Not assessed</span>{% endif %}</td>
+      {% elif s.key == "poam" %}
+        <td class="title"><span class="primary mono">{{ row.number }}</span> {{ row.title|truncatechars:80 }}{% if row.source %}<span class="sub">{{ row.source|truncatechars:60 }}</span>{% endif %}</td>
+        <td class="small mono">{{ row.controls|join:", "|default:"–" }}</td>
+        <td class="nowrap">{% if row.due %}{{ row.due|date:"j M Y" }}{% else %}<span class="badge tone-warning">no date</span>{% endif %}</td>
+        <td class="nowrap">{% if row.late %}<span class="badge tone-critical">{{ row.days_late }} day{{ row.days_late|pluralize }} late</span>{% elif row.accepted %}<span class="badge tone-accent">{{ row.poam.get_status_display }}</span>{% else %}<span class="badge plain">Ongoing</span>{% endif %}</td>
+      {% else %}
+        <td class="title"><span class="primary mono">{{ row.number }}</span> {{ row.title|truncatechars:84 }}<span class="sub">{% if row.also %}{{ row.also }} · {% endif %}{{ row.source|truncatechars:70 }}{% if row.controls %} · {{ row.controls|join:", " }}{% endif %}</span></td>
+        <td class="num">{{ row.hosts|intcomma }}</td>
+        <td class="nowrap small">{% if row.since %}{{ row.since|date:"j M Y" }}{% else %}<span class="zero">–</span>{% endif %}</td>
+        <td class="nowrap small">{% if row.late %}<span class="badge tone-critical">Overdue</span>{% elif row.documented %}<span class="badge tone-muted" title="Listed by an ongoing POA&amp;M item: not counted, and not risk accepted">On POA&amp;M</span>{% elif row.accepted %}<span class="badge tone-accent">Risk accepted</span>{% elif row.poam %}<span class="badge tone-warning">On a POA&amp;M</span>{% else %}<span class="badge plain">Open</span>{% endif %}{% if row.poam %} <span class="faint">{{ row.poam.emass_id }}</span>{% endif %}</td>
+      {% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if f.kind and s.pages > 1 %}{% include "partials/pager.html" with page=s.paged base=s.link anchor=s.key %}
+  {% elif not f.kind and s.more %}<p class="card-foot"><a href="?{{ s.link }}">{{ s.more|intcomma }} more</a></p>{% endif %}
+  {% else %}
+  <div class="empty compact">{% if s.note %}<p>{{ s.note }}</p>{% elif f.narrowed %}<p>Nothing of this kind is left by the choice above.</p>{% else %}<p>{% if s.key == "poam" %}No POA&amp;M item is open.{% elif s.key == "control" %}No control with evidence is left not satisfied.{% elif s.key == "stig" %}No STIG finding is open.{% else %}No vulnerability is open.{% endif %}</p>{% endif %}</div>
+  {% endif %}
+</section>
+{% endif %}{% endfor %}
+<p class="muted small section">A row opens the page of the ATO it belongs to: a rule or a plugin among its findings, an item in its POA&amp;M, a control in its review, where its assessment is recorded. Systems still being deployed are not counted here until their deployment is approved.</p>
+{% endblock %}

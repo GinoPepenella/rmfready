@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}System verification · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>System verification</h1>
+</div>
+  <div class="actions">{% if can_answer %}<a class="btn btn-primary" href="{% url 'verification_device_new' %}">{% icon "plus" %}Add device</a>{% endif %}</div>
+</div>
+
+<div class="kpi-row">
+  <a class="tile {% if device_states.bad %}alert{% elif device_states.unknown %}warn{% elif devices %}ok{% endif %}" href="#devices"><span class="tile-label">Network devices</span><span class="tile-value">{{ devices|length }}</span><span class="tile-sub">{{ device_states.good }} at an approved version · {{ device_states.bad }} not · {{ device_states.unknown }} not known</span></a>
+  {% for t in totals %}<a class="tile {% if t.wrong %}alert{% elif t.installed and not t.unheld %}ok{% endif %}" href="#software"><span class="tile-label">{{ t.label }}</span><span class="tile-value">{{ t.installed }}<span class="unit">of {{ computers }}</span></span><span class="tile-sub">{% if t.wrong %}{{ t.wrong }} not the approved version{% elif t.unheld %}no approved version entered{% elif t.installed %}all at an approved version{% elif read %}not found on any host read{% else %}no host has been read yet{% endif %}</span></a>{% endfor %}
+</div>
+{% if unset %}<p class="muted small" style="margin-top: 8px">{% icon "info" %} {{ unset }} entr{{ unset|pluralize:"y,ies" }} of the CCB's list {{ unset|pluralize:"has,have" }} no approved version yet: a version is listed below and cannot be judged until <a href="#baselines">one is entered</a>.</p>{% endif %}
+
+<div class="card flush section" id="devices">
+  <div class="card-head"><h2>Network devices{% info "Software and firmware of the switches, routers and firewalls." %}</h2><span class="sub">{{ system.acronym }}</span>
+    <span class="tools">{% if can_answer and learnable %}<form method="post" action="{% url 'verification_devices_learn' %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm">{% icon "radar" %}Use scanned versions ({{ learnable }})</button></form>{% endif %}</span></div>
+  {% if not devices %}
+  <div class="empty compact">{% icon "network" %}<h3>No network device among the assets</h3><p>A switch or firewall becomes an asset when its STIG checklist or a scan of it is imported{% if can_answer %}, or <a href="{% url 'verification_device_new' %}">add one here</a>{% endif %}.</p></div>
+  {% else %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Device</th><th>Kind</th><th>Model</th><th>Software version</th><th>Firmware version</th><th>CCB</th><th>Source</th>{% if can_answer %}<th><span class="sr-only">Edit</span></th>{% endif %}</tr></thead>
+    <tbody>{% for view in devices %}{% with d=view.device c=view.checks.device %}<tr>
+      <td class="title"><span class="primary"><a href="{% url 'asset_detail' view.asset.pk %}">{{ view.asset.hostname }}</a></span><span class="sub mono">{{ view.asset.ip_address }}{% if view.subnet %} · {{ view.subnet.name }}{% endif %}</span></td>
+      <td>{{ view.role|title }}</td>
+      <td class="title"><span class="primary">{{ d.model|default:"" }}</span>{% if d.vendor or d.serial %}<span class="sub">{{ d.vendor }}{% if d.serial %} · S/N {{ d.serial }}{% endif %}</span>{% endif %}</td>
+      <td>{% if d.software_version %}<span class="mono">{{ d.software_version }}</span><span class="sub">{{ d.software }}</span>{% elif view.asset.os_name %}<span class="faint">{{ view.asset.os_name|truncatechars:34 }}</span>{% else %}<span class="faint">not on file</span>{% endif %}</td>
+      <td>{% if d.firmware_version %}<span class="mono">{{ d.firmware_version }}</span>{% else %}<span class="faint">not on file</span>{% endif %}</td>
+      <td>{% if c %}<span class="check-cell state-{{ c.state }} tone-{{ c.tone }}" title="{{ c.detail }}"><span class="check-dot state-{{ c.state }}"></span><span>{% if c.state == "good" %}Approved{% elif c.state == "bad" %}Not approved{% else %}Not judged{% endif %}</span></span><span class="sub">{{ c.detail|truncatechars:70 }}</span>{% endif %}</td>
+      <td class="small">{% if d %}{{ d.get_source_display }}<span class="sub">{{ d.updated_at|date:"j M Y" }}</span>{% else %}<span class="faint">–</span>{% endif %}</td>
+      {% if can_answer %}<td><a class="btn btn-sm" href="{% url 'verification_device' view.asset.pk %}">{% icon "pencil" %}{% if d %}Edit{% else %}Describe{% endif %}</a></td>{% endif %}
+    </tr>{% endwith %}{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad">The software is the operating system image the device runs; the firmware is the boot loader (ROMMON, BIOS) under it. Both are read from the device's own <span class="mono">show version</span>, pasted under “Describe”. A vulnerability scan names the software only.</p>
+  {% endif %}
+</div>
+
+<div class="card flush section" id="software">
+  <div class="card-head"><h2>Security software{% info "Installed, and at which version, on each host read." %}</h2><span class="sub">{{ read }} of {{ computers }} hosts read</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    <div class="seg-control"><a href="{% url 'verification' %}#software"{% if not show %} class="on"{% endif %}>All</a><a href="?show=wrong#software"{% if show == "wrong" %} class="on"{% endif %}>Unapproved{% info "Installed at a version the CCB did not approve." %}</a><a href="?show=missing#software"{% if show == "missing" %} class="on"{% endif %}>Missing{% info "A product is not installed on a host that listed its software." %}</a><a href="?show=unread#software"{% if show == "unread" %} class="on"{% endif %}>Not read</a></div>
+  </form>
+  {% if not lines %}<div class="empty compact">{% icon "package" %}<h3>{% if show %}No host matches{% else %}No host on file{% endif %}</h3></div>{% else %}
+  <div class="table-wrap"><table class="table compact checks">
+    <thead><tr><th>Host</th>{% for key, label in columns %}<th>{{ label }}</th>{% endfor %}<th>Servers{% info "Server products found on the host." %}</th><th>Source</th></tr></thead>
+    <tbody>{% for line in lines %}<tr>
+      <td class="title"><span class="primary"><a href="{% url 'asset_detail' line.view.asset.pk %}">{{ line.view.asset.hostname }}</a></span><span class="sub">{{ line.view.asset.os_label|default:line.view.asset.os_name|truncatechars:34 }}</span></td>
+      {% for cell in line.cells %}<td>{% if cell %}<span class="check-cell state-{{ cell.state }} tone-{{ cell.tone }}" title="{{ cell.label }} {{ cell.version }}{% if cell.approved %}. The CCB approved {{ cell.approved }}.{% else %}. No approved version has been entered.{% endif %} Read from: {{ cell.source }}."><span class="check-dot state-{{ cell.state }}"></span><span class="mono">{{ cell.version|default:"installed" }}</span></span>
+        {% elif line.read %}<span class="check-cell state-warn tone-warning" title="Not found among the software this host listed"><span class="check-dot state-warn"></span><span>Not installed</span></span>
+        {% else %}<span class="check-cell state-unknown tone-muted" title="This host has not been scanned and ePO holds no record of it"><span class="check-dot state-unknown"></span><span>Not read</span></span>{% endif %}</td>{% endfor %}
+      <td class="small">{% for s in line.servers %}<span class="chip tone-{{ s.tone }}" title="{% if s.approved %}The CCB approved {{ s.approved }}{% else %}No approved version entered{% endif %}">{{ s.label }} <span class="mono">{{ s.version }}</span></span>{% endfor %}</td>
+      <td class="small">{% if line.view.scanned_software %}Host scan{% endif %}{% if line.view.scanned_software and line.view.endpoint %} · {% endif %}{% if line.view.endpoint %}ePO{% endif %}{% if not line.read %}<span class="faint">–</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="card-foot pad">Green: installed at a version the CCB approved. Red: installed at another version. A ring: installed, and no approved version has been entered to hold it against. Amber: the host listed its software and this was not on it.
+    {% if not epo %}Trellix ePO is not connected: its record of the Trellix products is not part of this. {% endif %}A <a href="{% url 'collect' %}">host scan</a> lists the software of every host{% if not epo %}; <a href="{% url 'epo' %}">connecting ePO</a> adds what it holds{% endif %}.</p>
+  {% endif %}
+</div>
+
+<div class="card flush section" id="baselines">
+  <div class="card-head"><h2>CCB-approved versions</h2></div>
+  {% for label, rows in baselines %}{% if rows %}
+  <h3 class="rl-group">{{ label }}</h3>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Product</th><th>Approved versions</th><th>Note</th><th>Updated</th>{% if can_answer %}<th><span class="sr-only">Remove</span></th>{% endif %}</tr></thead>
+    <tbody>{% for b in rows %}<tr>
+      <td class="title"><span class="primary">{{ b.label }}</span>{% if b.sunset %}<span class="sub"><span class="tag tag-warn">End of life</span> on the POA&amp;M and the RAL</span>{% endif %}</td>
+      <td>{% if can_answer %}<form method="post" action="{% url 'verification_baseline' b.pk %}" class="inline-form bl-form">{% csrf_token %}<input type="hidden" name="quick" value="1">
+        <input type="text" name="approved" value="{{ b.approved }}" maxlength="300" placeholder="not entered" aria-label="Approved version of {{ b.label }}" class="mono"><button class="btn btn-sm">Save</button></form>
+        {% else %}<span class="mono">{{ b.approved|default:"" }}</span>{% if not b.approved %}<span class="faint">not entered</span>{% endif %}{% endif %}</td>
+      <td class="small muted">{{ b.note }}</td>
+      <td class="small nowrap">{% if b.updated_by %}{{ b.updated_at|date:"j M Y" }}<span class="sub">{{ b.updated_by }}</span>{% elif b.builtin %}<span class="faint">not entered yet</span>{% endif %}</td>
+      {% if can_answer %}<td>{% if not b.builtin %}<form method="post" action="{% url 'verification_baseline_delete' b.pk %}" class="inline-form" data-confirm="Remove {{ b.label }} from the list?">{% csrf_token %}<button class="btn btn-sm btn-ghost" title="Remove">{% icon "trash" %}<span class="sr-only">Remove</span></button></form>{% endif %}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}{% endfor %}
+  {% if can_answer %}<details class="fold pad-fold"><summary>{% icon "plus" %}Add an entry</summary>
+    <form method="post" action="{% url 'verification_baseline_new' %}" class="form-grid">{% csrf_token %}
+      <div class="field"><label for="b-label">What</label><input id="b-label" name="label" type="text" maxlength="160" required placeholder="Cisco Catalyst 9500"></div>
+      <div class="field"><label for="b-cat">Kind</label><select id="b-cat" name="category"><option value="firmware">Network device software and firmware</option><option value="software">Security software</option><option value="stig">STIG checklist</option></select></div>
+      <div class="field"><label for="b-pattern">Recognised by</label><input id="b-pattern" name="pattern" type="text" maxlength="300" placeholder="c?9500" class="mono"><span class="help">Words found in a device's model, a software title or a STIG's title.</span></div>
+      <div class="field"><label for="b-approved">Approved version(s)</label><input id="b-approved" name="approved" type="text" maxlength="300" placeholder="17.9.4a, >= 17.12.1" class="mono"></div>
+      <div class="field check"><input id="b-sunset" name="sunset" type="checkbox"><label for="b-sunset">End of life (legacy)</label></div>
+      <div class="field wide"><label for="b-note">Note</label><input id="b-note" name="note" type="text" maxlength="300"></div>
+      <div class="form-actions"><button class="btn btn-primary">Add</button></div>
+    </form></details>{% endif %}
+  <p class="card-foot pad">Versions are written as the product writes them, several separated by commas: <span class="mono">10.7.19</span> exactly, <span class="mono">10.7.*</span> any that begins so, <span class="mono">&gt;= 9.2.1</span> that or later, <span class="mono">V2R7</span> a STIG release. The list starts with a row for each common STIG and security product and no version in any: the versions are your Configuration Control Board's, and are entered here.</p>
+</div>
+
+{% if items %}<div class="card flush section" id="checklist">
+  <div class="card-head"><h2>Checklist items</h2></div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Item</th><th>Question</th><th>Data</th><th>Answer</th></tr></thead>
+    <tbody>{% for row in items %}<tr>
+      <td class="nowrap"><a href="{% url 'readiness' %}?list={{ row.item.kind }}&amp;open={{ row.item.number }}#item-{{ row.item.pk }}"><b>{{ row.item.ref }}</b></a></td>
+      <td>{{ row.item.text|truncatechars:150 }}</td>
+      <td class="small">{% if row.result %}{% include "readiness/_state.html" with result=row.result %}<span class="sub">{{ row.result.summary|truncatechars:120 }}</span>{% endif %}</td>
+      <td>{% if row.answered %}<span class="badge tone-{{ row.answer_tone }}">{{ row.response.get_answer_display }}</span>{% if row.response.carried_from %}<span class="sub">from {{ row.response.carried_from.ref }}</span>{% endif %}{% else %}<span class="faint small">not answered</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>{% endif %}
+{% endblock %}

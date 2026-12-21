@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{{ item.filename }} · Deltas · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'deltas' %}">Deltas</a> / <a href="{% url 'deltas_history' %}">History</a> /</div>
+    <h1>{{ item.filename }}</h1>
+    <p class="lede">{{ item.get_kind_display }} of {{ summary.rows|intcomma }} row{{ summary.rows|pluralize }}, compared {{ item.compared_at|date:"j M Y H:i" }} by {{ item.created_by|default:"–" }}{% if data.matched_by %}. Matched by {% for how, n in data.matched_by.items %}{{ how }} {{ n }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}.</p></div>
+  <div class="actions">
+    {% if may %}<a class="btn" href="{% url 'deltas_map' item.pk %}">{% icon "sliders" %}Edit matching</a>{% endif %}
+    <a class="btn" href="{% url 'deltas_export' item.pk %}">{% icon "download" %}CSV</a>
+  </div>
+</div>
+
+{% if hardware and not data.seen %}<div class="notice tone-warning">{% icon "triangle-alert" %}<div><p>No scan has read a machine of {{ system.acronym }} yet: every row is on the list only. To fix: <a href="{% url 'collect' %}">scan the hosts</a>.</p></div></div>
+{% elif not hardware and not data.source %}<div class="notice tone-warning">{% icon "triangle-alert" %}<div><p>No host scan has read the software of {{ system.acronym }} yet. To fix: <a href="{% url 'collect' %}">scan the hosts</a> with installed software ticked.</p></div></div>
+{% elif not hardware and data.source == "software reports" %}<div class="notice">{% icon "info" %}<div><p>No host scan has read software here: the list is held against the software reports on file.</p></div></div>{% endif %}
+
+<div class="kpi-row">
+  <a class="tile {% if summary.list_only %}warn{% else %}ok{% endif %}" href="#list_only"><span class="tile-label">{{ summary.labels.list_only }}{% info summary.about.list_only %}</span><span class="tile-value">{{ summary.list_only|intcomma }}</span></a>
+  <a class="tile {% if summary.different %}warn{% else %}ok{% endif %}" href="#different"><span class="tile-label">{{ summary.labels.different }}{% info summary.about.different %}</span><span class="tile-value">{{ summary.different|intcomma }}</span></a>
+  <a class="tile {% if summary.found_only %}warn{% else %}ok{% endif %}" href="#found_only"><span class="tile-label">{{ summary.labels.found_only }}{% info summary.about.found_only %}</span><span class="tile-value">{{ summary.found_only|intcomma }}</span>{% if not hardware and data.hosts_read %}<span class="tile-sub">on {{ data.hosts_read }} host{{ data.hosts_read|pluralize }} read</span>{% endif %}</a>
+  <div class="tile"><span class="tile-label">{{ summary.labels.same }}{% info summary.about.same %}</span><span class="tile-value">{{ summary.same|intcomma }}</span>{% if summary.ignored %}<span class="tile-sub">{{ summary.ignored }} ignored</span>{% endif %}</div>
+</div>
+
+<details class="deltas-columns small section"><summary>Columns used</summary>
+  <p>{% for label, header in mapped %}<span class="tag">{{ label }} ← {{ header }}</span> {% endfor %}</p>
+  {% if na %}<p class="muted">N/A: {{ na|join:", " }}.</p>{% endif %}
+  {% if extras %}<p class="muted">Shown beside each delta: {{ extras|join:", " }}.</p>{% endif %}
+</details>
+
+{% for g in groups %}
+<form method="post" action="{% url 'deltas_action' item.pk %}" class="card flush section deltas-group" id="{{ g.key }}"{% if g.side %} data-pick-form{% endif %}>{% csrf_token %}
+  <input type="hidden" name="side" value="{{ g.side }}">
+  <div class="card-head"><h2>{{ g.label }}{% info g.about %}</h2><span class="sub">{{ g.total|intcomma }}</span>
+    {% if g.key == "found_only" and g.total %}<a class="btn btn-sm" href="{% url 'deltas_export' item.pk %}?found=1" title="In the list's own columns, to add to it">{% icon "download" %}CSV for the list</a>{% endif %}</div>
+  {% if g.rows %}
+  <div class="table-wrap tall"><table class="table{% if g.side and may %} pick-table{% endif %}">
+    {% if g.key == "list_only" %}
+    <thead><tr>{% if may %}<th class="pick"><label class="pick-box" title="Select or clear every row shown"><input type="checkbox" data-action="select-all" data-name="key" aria-label="Select or clear every row shown"></label></th>{% endif %}
+      <th class="num">Row</th><th>Listed as</th>{% if hardware %}<th>Address</th>{% else %}<th>Version</th><th>Host</th>{% endif %}<th>Note</th>{% if extras %}<th>More</th>{% endif %}</tr></thead>
+    <tbody>{% for r in g.rows %}<tr{% if may %} data-pick-row{% endif %}>
+      {% if may %}<td class="pick"><label class="pick-box"><input type="checkbox" name="key" value="{{ r.key }}" aria-label="Select {{ r.label }}"></label></td>{% endif %}
+      <td class="num muted">{{ r.row }}</td>
+      {% if hardware %}<td class="title"><span class="primary">{% if r.url %}<a href="{{ r.url }}">{{ r.label }}</a>{% else %}{{ r.label }}{% endif %}</span>{% if r.values.model or r.values.serial or r.values.location or r.values.asset_tag %}<span class="sub">{{ r.values.model }}{% if r.values.serial %} · S/N {{ r.values.serial }}{% endif %}{% if r.values.location %} · {{ r.values.location }}{% endif %}{% if r.values.asset_tag %} · tag {{ r.values.asset_tag }}{% endif %}</span>{% endif %}</td>
+        <td class="mono small">{{ r.values.ip|default:"" }}</td>
+      {% else %}<td class="title"><span class="primary">{{ r.title }}</span>{% if r.vendor %}<span class="sub">{{ r.vendor }}</span>{% endif %}</td><td class="small">{{ r.version }}</td><td class="small">{{ r.host }}</td>{% endif %}
+      <td class="small muted">{{ r.note|default:"" }}</td>
+      {% if extras %}<td class="small">{% for pair in r.extras %}<span class="nowrap"><span class="muted">{{ pair.0 }}:</span> {{ pair.1 }}</span>{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+    {% elif g.key == "different" %}
+    <thead><tr><th class="num">Row</th><th>Listed as</th><th>{% if hardware %}Machine{% else %}Installed as{% endif %}</th><th>Field</th><th>List</th><th>Scans</th>{% if extras %}<th>More</th>{% endif %}</tr></thead>
+    <tbody>{% for r in g.rows %}{% for c in r.changes %}<tr>
+      {% if forloop.first %}<td class="num muted" rowspan="{{ r.changes|length }}">{{ r.row }}</td>
+      <td class="title" rowspan="{{ r.changes|length }}"><span class="primary">{{ r.label }}</span>{% if r.vendor %}<span class="sub">{{ r.vendor }}</span>{% endif %}</td>
+      <td rowspan="{{ r.changes|length }}">{% if hardware %}<a href="{{ r.url }}">{{ r.machine }}</a><span class="sub">by {{ r.matched_by }}</span>{% else %}{{ r.installed|truncatechars:80 }}{% endif %}</td>{% endif %}
+      <td class="nowrap dch"><strong>{{ c.label }}</strong></td>
+      <td class="small dch">{{ c.listed }}</td>
+      <td class="small dch">{{ c.found }}</td>
+      {% if extras %}{% if forloop.first %}<td class="small" rowspan="{{ r.changes|length }}">{% for pair in r.extras %}<span class="nowrap"><span class="muted">{{ pair.0 }}:</span> {{ pair.1 }}</span>{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>{% endif %}{% endif %}
+    </tr>{% endfor %}{% endfor %}</tbody>
+    {% else %}
+    <thead><tr>{% if may %}<th class="pick"><label class="pick-box" title="Select or clear every row shown"><input type="checkbox" data-action="select-all" data-name="key" aria-label="Select or clear every row shown"></label></th>{% endif %}
+      {% if hardware %}<th>Machine</th><th>Address</th><th>Model</th><th>Operating system</th><th>Read by</th>{% else %}<th>Title</th><th>Versions</th><th class="num">Hosts</th><th>On</th>{% endif %}</tr></thead>
+    <tbody>{% for r in g.rows %}<tr{% if may %} data-pick-row{% endif %}>
+      {% if may %}<td class="pick"><label class="pick-box"><input type="checkbox" name="key" value="{{ r.key }}" aria-label="Select {{ r.label }}"></label></td>{% endif %}
+      {% if hardware %}<td class="title"><span class="primary"><a href="{{ r.url }}">{{ r.label }}</a></span>{% if r.pending %}<span class="sub">pending deployment</span>{% elif r.values.hostname and r.values.hostname != r.label %}<span class="sub">{{ r.values.hostname }}</span>{% endif %}</td>
+        <td class="mono small">{{ r.values.ip|default:"" }}</td>
+        <td class="small">{{ r.values.model|default:"" }}{% if r.values.serial %}<span class="sub">S/N {{ r.values.serial }}</span>{% endif %}</td>
+        <td class="small">{{ r.values.os|default:"" }} {{ r.values.os_version|default:"" }}</td>
+        <td class="small muted">{{ r.sources|join:", " }}</td>
+      {% else %}<td class="title"><span class="primary">{{ r.label }}</span>{% if r.vendor %}<span class="sub">{{ r.vendor }}</span>{% endif %}</td>
+        <td class="small">{{ r.versions|join:", "|truncatechars:60 }}</td>
+        <td class="num">{{ r.host_count }}</td>
+        <td class="small">{{ r.hosts|slice:":4"|join:", " }}{% if r.host_count > 4 %} <span class="faint">+{{ r.host_count|add:"-4" }}</span>{% endif %}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+    {% endif %}
+  </table></div>
+  {% if g.more %}<p class="small muted deltas-more">{{ g.more|intcomma }} more not shown. <a href="?all=1#{{ g.key }}">Show all</a> or download the CSV.</p>{% endif %}
+  {% if may and g.side %}<div class="pick-actions no-print">
+    {% if g.key == "list_only" and hardware %}<button class="btn btn-primary" name="action" value="scan" data-needs-pick="key">{% icon "radar" %}Scan these</button>{% endif %}
+    <button class="btn" name="action" value="ignore" data-needs-pick="key">{% icon "circle-slash" %}Ignore</button>
+    <span class="help" data-pick-count="key" data-one="1 row selected" data-many="{n} rows selected" data-none="Tick the rows to act on.">Tick the rows to act on.</span>
+  </div>{% endif %}
+  {% else %}
+  <div class="empty"><p>{% if g.hidden %}Nothing else: the rest is ignored.{% else %}None.{% endif %}</p></div>
+  {% endif %}
+</form>
+{% if g.hidden %}
+<form method="post" action="{% url 'deltas_action' item.pk %}" class="deltas-hidden small">{% csrf_token %}<input type="hidden" name="side" value="{{ g.side }}">
+  <details><summary>{{ g.hidden|length }} ignored</summary>
+    <ul>{% for r in g.hidden %}<li>{% if may %}<label class="check-inline"><input type="checkbox" name="key" value="{{ r.key }}"> {{ r.label }}</label>{% else %}{{ r.label }}{% endif %}</li>{% endfor %}</ul>
+    {% if may %}<button class="btn btn-sm" name="action" value="unignore">{% icon "eye" %}Show again</button>{% endif %}
+  </details>
+</form>
+{% endif %}
+{% endfor %}
+{% endblock %}

@@ -1,171 +1,172 @@
-RMF Ready - ATO posture for systems assessed under the Risk Management Framework
-=================================================================================
+RMF Ready 5.9.0 - third-party software and data
+================================================
 
-RMF Ready is an internal tool. Add a LICENSE file that matches your organisation's policy.
+RMF Ready is an internal tool and carries no licence of its own: add a LICENSE file that matches
+your organisation's policy.
 
 RMF Ready is not affiliated with, sponsored by, or endorsed by NIST, DISA, DCSA, Tenable, VMware,
-Broadcom, Progress Chef, the CINC project, Splunk, Cisco or Qmulos. "STIG", "STIG Viewer", "ACAS",
-"eMASS", "Nessus", "InSpec" and "CINC Auditor" are used only to describe the file formats it reads
-and writes; "Splunk", "Qmulos", "Q-Compliance", "Q-Audit" and "Q-BA2" only to describe the products
-whose data it can read. It contains no part of any of them: what it reads from a Splunk it reads
-through the interface Splunk documents, with a credential its user supplies.
+Broadcom, Progress Chef, the CINC project, Splunk, Qmulos, Trellix, Cisco or Red Hat. "STIG",
+"STIG Viewer", "ACAS", "eMASS", "Nessus", "InSpec" and "CINC Auditor" are used only to describe the
+file formats it reads and writes; "Splunk", "Qmulos", "Q-Compliance", "Q-Audit", "Q-BA2",
+"Tenable.sc", "Trellix ePO" and "Foreman" only to describe the products whose data it can read. It
+contains no part of any of them.
 
 The checklist files it writes follow DISA's checklist schema (U_Checklist_Schema_V2.xsd, published
-with STIG Viewer). The schema itself is not included in this release.
+with STIG Viewer). The schema itself is not included.
 
 
-Bundled reference data
-----------------------
+1. Base images
+--------------
 
-* NIST SP 800-53 Revision 4 and Revision 5 control catalogs and LOW / MODERATE / HIGH baselines
-  Source: NIST OSCAL content, https://github.com/usnistgov/oscal-content
-  A work of the United States Government; not subject to copyright in the United States.
-  Stored in condensed form as app/refdata/controls.json.gz (rebuild: tools/build_refdata.py).
+The three images of this release (images.tar.gz) are built on official Docker images, unchanged but
+for what build/*/Dockerfile does: Alpine's latest package updates applied, the packages below added,
+and Alpine's package manager (apk-tools, libapk and, with them, ca-certificates-bundle) removed.
+Every Alpine package keeps its own licence. Every package of the three images, with its version,
+licence and source, is listed in security/packages.csv and security/sbom.cdx.json (CycloneDX).
 
-* DISA Control Correlation Identifier (CCI) List
-  Source: https://public.cyber.mil (U_CCI_List.zip), publicly released by DISA.
-  Stored in condensed form as app/refdata/cci.json.gz (rebuild: tools/build_refdata.py).
+  rmfready-app     docker.io/library/python:3.12-alpine
+                   Python 3.12 (Python Software Foundation License 2.0) on Alpine Linux.
+                   Removed: pip, ensurepip, idlelib, test, tkinter, turtledemo.
+  rmfready-db      docker.io/library/postgres:16-alpine
+                   PostgreSQL 16 (PostgreSQL Licence) on Alpine Linux.
+                   Removed: gosu, su-exec, PostgreSQL's LLVM JIT module and its libraries
+                   (llvm22-libs, libffi).
+  rmfready-nginx   docker.io/library/nginx:stable-alpine-slim
+                   nginx (BSD-2-Clause) on Alpine Linux.
 
-* CNSSI No. 1253, Categorization and Control Selection for National Security Systems
-  (29 July 2022), Appendix D: which controls each confidentiality, integrity and availability
-  level selects. Source: https://www.cnss.gov, a publicly released U.S. Government document.
-  Stored as app/refdata/cnssi1253.json (control identifiers and selection marks only; rebuild:
-  tools/build_cnssi1253.py).
-
-* DISA SRG-STIG library (October 2026) and the STIGs DISA published after it
-  Source: https://www.cyber.mil/stigs/compilations/ (U_SRG-STIG_Library_October_2026.zip) and
-  https://www.cyber.mil/stigs/downloads/ (the Palo Alto Networks and Splunk Enterprise 8.x STIGs),
-  publicly released by DISA. Stored in reduced form as app/refdata/stig_library.json.gz: for each
-  of 391 benchmarks its identifier, title and release, and for each of 19,536 rules its
-  identifiers, SRG requirement, severity, title and the CCIs it cites. No discussion, check or
-  fix text is included (rebuild: tools/build_stig_library.py).
-
-* VMware STIG Readiness Guides
-  Source: https://github.com/vmware/dod-compliance-and-automation (revision 5df7dc8 of
-  27 October 2026). Copyright (c) 2019 VMware, Inc. Licensed under the Apache License,
-  Version 2.0; the licence and the project's notice are included as
-  app/refdata/licenses/vmware-dod-compliance-and-automation/LICENSE and NOTICE.txt.
-  Stored in reduced form as app/refdata/vendor_library.json.gz: for each of 82 guides its
-  identifier, title and release, and for each of 2,714 rules its identifiers, SRG requirement,
-  severity, title and the CCIs it cites. That is a change from the source: the XCCDF files were
-  read and reduced to those fields, and no discussion, check or fix text, profile code or
-  automation of the project is included (rebuild: tools/build_vendor_library.py). A guide DISA
-  has published as a STIG is taken from DISA's library instead.
-  RMF Ready is not affiliated with, sponsored by, or endorsed by VMware or Broadcom.
-
-* The control baselines other bodies publish, as lists of control numbers
-  NIST SP 800-53B Privacy baseline: NIST OSCAL content (above). FedRAMP High, Moderate, Low and
-  LI-SaaS baselines for Revision 4 and Revision 5: the OSCAL profiles FedRAMP published
-  (release fedramp2.1.0-oscal1.0.4), read from the copy the OSCAL Compass project keeps,
-  https://github.com/oscal-compass-lab/fedramp-automation. CMS Acceptable Risk Safeguards (ARS)
-  5.0 Low, Moderate, High and High Value Asset: https://github.com/CMSgov/ars-machine-readable.
-  All are works of the United States Government. Stored as app/refdata/baselines.json: for each
-  baseline the identifiers of the controls it selects, with the address, version, date and
-  SHA-256 of the file each was read from; no parameter, guidance or other text of them is
-  included (rebuild: tools/build_baselines.py).
-  RMF Ready is not affiliated with, sponsored by, or endorsed by FedRAMP, GSA or CMS.
-
-* DCSA Moderate-Low-Low control table and overlays
-  Source: DCSA Assessment and Authorization Process Manual (DAAPM) version 1.3, Appendix B, a
-  publicly released U.S. Government document. Stored as app/refdata/dcsa_overlay.json
-  (rebuild: tools/build_dcsa_overlay.py).
-
-* Capability catalog
-  The rule-to-CCI references of DISA's publicly released STIGs and SRGs (SRG-STIG library,
-  https://www.cyber.mil/stigs/compilations/) and of VMware's STIG Readiness Guides (above), plus
-  mappings curated for this project.
-  Stored as app/refdata/capabilities.json.gz (rebuild: tools/build_capability_catalog.py).
-  No STIG text is included in it beyond requirement titles.
-
-* SRG requirement to CCI table
-  Which CCIs each requirement of DISA's publicly released Security Requirements Guides implements
-  (identifiers only, no requirement text), from the same SRG-STIG library.
-  Stored as app/refdata/srg.json.gz (rebuild: tools/build_srg_table.py).
+The Dockerfiles behind the official images are published under the MIT licence
+(docker-library/python, docker-library/postgres) and the BSD-2-Clause licence (nginx/docker-nginx).
 
 
-Software Baseline Tool
-----------------------
+2. Alpine packages added
+------------------------
 
-app/collect/swb/ holds four modules of the Software Baseline Tool (version 3.4.0),
-unchanged but for one report title: swb_smb.py, swb_win.py, swb_rpm.py and swb_source.py. They are how a pull logs in to a
-host and reads it, and how a package is held against a repository. The tool belongs to the
-organisation that develops RMF Ready and is carried with its direction; it is covered by that
-organisation's terms, not by any licence named in this file. They use the Python standard library
-only.
+As installed when the images of this release were built (a rebuild takes Alpine's newest).
 
+  rmfready-app
+    libpq 19.0                     PostgreSQL                        PostgreSQL's client library
+    openssh-client-default 10.6p2  SSH-OpenSSH (BSD-style)           host scans over SSH
+      with openssh-client-common, openssh-keygen
+    openssl 3.5.10                 Apache-2.0                        seals stored credentials
+    zstd 1.6.0, zstd-libs          BSD-3-Clause OR GPL-2.0-or-later  reads zstd-compressed repository indexes
+    and as their dependencies:
+    libedit                        BSD-3-Clause
+    libgcc, libstdc++              GPL-2.0-or-later AND LGPL-2.1-or-later (GCC runtime libraries)
 
-Logos
------
+  rmfready-nginx
+    openssl 3.5.10                 Apache-2.0                        makes the self-signed certificate
 
-app/static/img/logo-rmfready.png (the product logo) and app/static/img/logo-developer.png (the
-mark shown beside "Developed by" on the sign-in page) are cut from artwork supplied by the
-organisation that develops RMF Ready (tools/build_logo.py). They are that organisation's marks,
-used with its direction, and are not covered by any licence named in this file. Replace both
-files if the tool is passed on outside that organisation.
-
-
-Icons
------
-
-Lucide (https://lucide.dev) - vendored as app/templates/partials/icons.html.
-
-  ISC License
-
-  Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT).
-  All other copyright (c) for Lucide are held by Lucide Contributors 2022.
-
-  Permission to use, copy, modify, and/or distribute this software for any purpose with or without
-  fee is hereby granted, provided that the above copyright notice and this permission notice appear
-  in all copies.
-
-  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS
-  SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE
-  AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
-  NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE
-  OF THIS SOFTWARE.
+  rmfready-db
+    nothing added.
 
 
-Python packages (see requirements.txt for exact versions and hashes; vendored as wheels/ in the bundle)
----------------------------------------------------------------------------------------------------------
+3. Python packages
+------------------
 
-  Django                 BSD-3-Clause
-  asgiref                BSD-3-Clause
-  sqlparse               BSD-3-Clause
-  gunicorn               MIT
-  whitenoise             MIT
-  openpyxl               MIT
-  et-xmlfile             MIT
-  pyasn1                 BSD-2-Clause
-  defusedxml             PSF-2.0
-  typing-extensions      PSF-2.0
-  ldap3                  LGPL-3.0-or-later   (used unmodified as a library)
-  psycopg                LGPL-3.0-only       (pure-Python build, used unmodified as a library)
-  pip                    MIT                 (used only to install the wheels)
+requirements.txt pins each by version and SHA-256. All are pure-Python wheels from PyPI, installed
+unmodified into /opt/rmfready/venv of rmfready-app; each one's licence text is in its
+*.dist-info folder there.
 
-Programs and operating-system packages in the images
-----------------------------------------------------
-
-  nginx 1.30.9           2-clause BSD          the package of nginx.org
-  PostgreSQL 16.16       PostgreSQL Licence    the packages of the PostgreSQL project (PGDG)
-  nmap 7.993             Nmap Public Source License (https://nmap.org/npsl/)
-                                               built from the signed source of nmap.org; holds libpcap 1.10.7
-                                               (BSD-3-Clause) and Lua 5.4.9 (MIT)
-  Trivy 0.77.0           Apache-2.0            built from the source of the release with Go 1.27.5 and
-                                               golang.org/x/net 0.64.0
-
-Everything else (Python, OpenSSL, the OpenSSH client and their dependencies) comes from the repositories of
-Red Hat Universal Base Image 9 under the respective licences.
+  asgiref             3.13.0   BSD-3-Clause
+  defusedxml          0.7.1    PSF-2.0
+  Django              5.2.20   BSD-3-Clause
+  et-xmlfile          2.0.0    MIT
+  gunicorn            26.2.0   MIT
+  ldap3               2.9.1    LGPL-3.0-or-later   (used unmodified as a library)
+  openpyxl            3.1.5    MIT
+  psycopg             3.3.8    LGPL-3.0-only       (pure-Python build, used unmodified as a library)
+  pyasn1              0.6.5    BSD-2-Clause
+  sqlparse            0.6.1    BSD-3-Clause
+  typing-extensions   4.16.0   PSF-2.0
+  whitenoise          6.12.0   MIT
 
 
-Charts
-------
+4. In the application (app/)
+----------------------------
 
-Apache ECharts 5.6.0 (https://echarts.apache.org), Apache License 2.0, vendored unmodified as
-app/static/vendor/echarts/ with its LICENSE; pinned by SHA-256 in VENDOR.json.
+* Apache ECharts 5.6.0 (https://echarts.apache.org), Apache License 2.0, vendored unmodified as
+  app/static/vendor/echarts/ with its LICENSE (which also names the parts of d3.js it embeds,
+  BSD-3-Clause); pinned by SHA-256 in VENDOR.json.
+
+* Lucide icons (https://lucide.dev), vendored as app/templates/partials/icons.html.
+
+    ISC License
+
+    Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT).
+    All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+    Permission to use, copy, modify, and/or distribute this software for any purpose with or
+    without fee is hereby granted, provided that the above copyright notice and this permission
+    notice appear in all copies.
+
+    THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS
+    SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE
+    AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+    WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
+    NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+    PERFORMANCE OF THIS SOFTWARE.
+
+* No web fonts are shipped: the pages use the browser's system fonts.
+
+* Software Baseline Tool: app/collect/swb/ holds four of its modules (version 3.4.0), unchanged
+  but for one report title: swb_smb.py, swb_win.py, swb_rpm.py and swb_source.py. The tool
+  belongs to the organisation that develops RMF Ready and is covered by that organisation's
+  terms, not by any licence named here. They use the Python standard library only.
+
+* Logos: app/static/img/logo-rmfready.png and app/static/img/logo-developer.png are cut from
+  artwork supplied by the organisation that develops RMF Ready. They are that organisation's
+  marks, are not covered by any licence named here, and should be replaced if the tool is passed
+  on outside that organisation.
 
 
-Sample data
------------
+5. Bundled reference data (app/refdata/)
+----------------------------------------
 
-The files in samples/ are synthetic. Their benchmark identifiers carry a DEMO_ prefix.
+* NIST SP 800-53 Revision 4 and Revision 5 control catalogs and LOW / MODERATE / HIGH baselines.
+  Source: NIST OSCAL content, https://github.com/usnistgov/oscal-content. A work of the United
+  States Government, not subject to copyright in the United States. Stored in condensed form as
+  controls.json.gz.
+
+* DISA Control Correlation Identifier (CCI) List. Source: https://public.cyber.mil
+  (U_CCI_List.zip), publicly released by DISA. Stored in condensed form as cci.json.gz.
+
+* CNSSI No. 1253 (29 July 2022), Appendix D: which controls each confidentiality, integrity and
+  availability level selects. A publicly released U.S. Government document
+  (https://www.cnss.gov). Stored as cnssi1253.json (control identifiers and selection marks only).
+
+* DISA SRG-STIG library (October 2026) and the STIGs DISA published after it. Source:
+  https://www.cyber.mil/stigs/, publicly released by DISA. Stored in reduced form as
+  stig_library.json.gz: for each of 391 benchmarks its identifier, title and release, and for
+  each of 19,536 rules its identifiers, SRG requirement, severity, title and the CCIs it cites.
+  No discussion, check or fix text is included.
+
+* VMware STIG Readiness Guides. Source: https://github.com/vmware/dod-compliance-and-automation
+  (revision 5df7dc8 of 27 October 2026). Copyright (c) 2019 VMware, Inc. Licensed under the
+  Apache License, Version 2.0; the licence and the project's notice are included as
+  licenses/vmware-dod-compliance-and-automation/LICENSE and NOTICE.txt. Stored in reduced form as
+  vendor_library.json.gz: for each of 82 guides its identifier, title and release, and for each
+  of 2,714 rules its identifiers, SRG requirement, severity, title and the CCIs it cites. That is
+  a change from the source: the XCCDF files were read and reduced to those fields; no
+  discussion, check or fix text, profile code or automation of the project is included.
+
+* Control baselines other bodies publish, as lists of control numbers: the NIST SP 800-53B
+  Privacy baseline (NIST OSCAL content); FedRAMP High, Moderate, Low and LI-SaaS for Revision 4
+  and 5 (FedRAMP's OSCAL profiles, release fedramp2.1.0-oscal1.0.4, from
+  https://github.com/oscal-compass-lab/fedramp-automation); CMS Acceptable Risk Safeguards 5.0
+  (https://github.com/CMSgov/ars-machine-readable). Works of the United States Government.
+  Stored as baselines.json: the control identifiers each baseline selects, with the address,
+  version, date and SHA-256 of the file each was read from; no other text.
+
+* DCSA Moderate-Low-Low control table and overlays. Source: DCSA Assessment and Authorization
+  Process Manual (DAAPM) version 1.3, Appendix B, a publicly released U.S. Government document.
+  Stored as dcsa_overlay.json.
+
+* Capability catalog: the rule-to-CCI references of DISA's STIGs and SRGs and of VMware's
+  guides (above), plus mappings curated for this project. Stored as capabilities.json.gz. No
+  STIG text beyond requirement titles.
+
+* SRG requirement to CCI table: which CCIs each requirement of DISA's Security Requirements
+  Guides implements (identifiers only), from the same SRG-STIG library. Stored as srg.json.gz.
+
+The tools/build_*.py scripts that rebuild these files are in the source tree, not in the
+release package.

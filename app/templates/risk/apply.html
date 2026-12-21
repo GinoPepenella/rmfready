@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Apply · Risk Acceptance · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Apply a risk acceptance</h1></div>
+  <div class="actions no-print"><a class="btn" href="{% url 'risk_new' %}">Advanced form</a></div>
+</div>
+{% if problems %}<div class="notice tone-critical">{% icon "triangle-alert" %}<div>{% for text in problems %}<p>{{ text }}</p>{% endfor %}</div></div>{% endif %}
+
+<form method="post" class="stack apply-form" data-pick-form>{% csrf_token %}
+  <section class="card">
+    <div class="card-head"><h2><span class="step-n">1</span>Findings</h2></div>
+    <div class="apply-what">
+      {% for key, label, hint in what %}
+      <label class="apply-choice"><input type="radio" name="what" value="{{ key }}"{% if chosen == key %} checked{% endif %} data-shows="what-{{ key }}"><span><strong>{{ label }}</strong><small>{{ hint }}</small></span></label>
+      {% endfor %}
+    </div>
+    <div class="form-grid apply-inputs">
+      <div class="field wide" id="what-rule" data-shown-by="what"><label for="ap-rule">STIG rule (SV, Vuln ID or STIG ID)</label><input type="text" id="ap-rule" name="rule" value="{{ asked.rule }}" placeholder="SV-257777" autocomplete="off" spellcheck="false"></div>
+      <div class="field wide" id="what-plugin" data-shown-by="what" hidden><label for="ap-plugin">Plugin ID or CVE</label><input type="text" id="ap-plugin" name="plugin" value="{{ asked.plugin }}" placeholder="33850 or CVE-2024-6387" autocomplete="off" spellcheck="false"></div>
+      <div class="field wide" id="what-os" data-shown-by="what" hidden><label for="ap-os">Operating system</label>
+        <select id="ap-os" name="os" data-filter-attr="os" data-filter-target="#host-rows"><option value="">Choose…</option>{% for label in os_labels %}<option value="{{ label }}"{% if asked.os == label %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="field" id="what-severity"><label for="ap-limit">Highest severity covered</label>
+        <select id="ap-limit" name="max_severity">{% for value, label in limits %}<option value="{{ value }}"{% if limit == value|stringformat:"s" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2><span class="step-n">2</span>Systems</h2>
+      <span class="sub" data-pick-count="host" data-none="All {{ assets|length }} systems" data-one="1 system selected" data-many="{n} systems selected">All {{ assets|length }} systems</span></div>
+    <div class="host-tools">
+      <div class="grow"><input type="search" placeholder="Filter by name, address or operating system" aria-label="Filter the systems" data-filter-text data-filter-target="#host-rows" autocomplete="off" spellcheck="false"></div>
+      <button type="button" class="btn btn-sm" data-check-shown="host" data-filter-target="#host-rows">Select all</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-check-none="host">Clear</button>
+    </div>
+    <div class="host-rows" id="host-rows">
+      {% for a in assets %}<label class="host-row" data-pick-row data-filter-row="{{ a.hostname|lower }} {{ a.ip_address }} {{ a.os_name|lower }}" data-os="{{ a.os_label }}"><input type="checkbox" name="host" value="{{ a.hostname }}"{% if a.hostname in picked %} checked{% endif %}><span class="mono">{{ a.hostname }}</span><small>{{ a.os_label|default:a.os_name|default:"–" }}</small><small class="mono">{{ a.ip_address }}</small></label>
+      {% empty %}<p class="muted">No systems on record yet.</p>{% endfor %}
+    </div>
+    <p class="card-foot">None selected: the acceptance applies to every system. Select some and it applies to those only.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2><span class="step-n">3</span>Decision</h2></div>
+    <div class="form-grid">
+      <div class="field"><label for="ap-by">Accepted by</label><input type="text" id="ap-by" name="approved_by" value="{{ asked.approved_by }}" maxlength="200" placeholder="J. Smith, Authorizing Official" required></div>
+      <div class="field"><label for="ap-ref">RAL or reference</label><input type="text" id="ap-ref" name="reference" value="{{ asked.reference }}" maxlength="200" placeholder="RAL 2026-014"></div>
+      <div class="field"><label for="ap-on">Accepted on</label>{{ date_on }}</div>
+      <div class="field"><label for="ap-until">Expires</label>{{ date_until }}</div>
+      <div class="field wide"><label for="ap-why">Justification</label><textarea id="ap-why" name="justification" rows="3" required>{{ asked.justification }}</textarea></div>
+      <div class="field wide"><label for="ap-title">Title <span class="faint">(optional)</span></label><input type="text" id="ap-title" name="title" value="{{ asked.title }}" maxlength="200"></div>
+    </div>
+    {% if preview %}<div class="notice {% if preview.total %}tone-accent{% else %}tone-warning{% endif %}">{% icon "eye" %}<div><p><strong>{% if preview.total %}Covers {{ preview.vuln_total|intcomma }} scan finding{{ preview.vuln_total|pluralize }} on {{ preview.vuln_hosts }} system{{ preview.vuln_hosts|pluralize }} and {{ preview.stig_total|intcomma }} STIG finding{{ preview.stig_total|pluralize }} on {{ preview.stig_hosts }} system{{ preview.stig_hosts|pluralize }}.{% else %}Covers nothing that is open now.{% endif %}</strong>{% if preview.cat1 %} {{ preview.cat1|intcomma }} of them CAT I, critical or high.{% endif %} Nothing is saved yet.</p></div></div>{% endif %}
+    <div class="form-actions"><button class="btn" name="action" value="preview">{% icon "eye" %}Preview</button><button class="btn btn-primary" name="action" value="save">{% icon "check" %}Accept</button></div>
+  </section>
+</form>
+{% endblock %}

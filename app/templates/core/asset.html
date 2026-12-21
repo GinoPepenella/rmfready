@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% load viz humanize container_tags foreman_tags %}
+{% block title %}{{ asset.hostname }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'home' %}">{{ scope.system.acronym }}</a> / <a href="{% url 'assets' %}{% if asset.is_onboarding %}?flag=pending{% endif %}">System inventory</a> /</div><h1>{{ asset.hostname }}{% if asset.is_onboarding %} <span class="badge tone-accent">Pending deployment</span>{% endif %}</h1>
+    <p class="lede">{{ asset.get_kind_display }}{% if asset.os_name %} · {{ asset.os_name }}{% endif %}{% if whitelisted %} · <a class="badge has-icon tone-muted" href="{% url 'vuln_hosts' %}?show=listed" title="Its scan findings are left out of every count">{% icon "circle-slash" %}Whitelisted{% if whitelisted == "os" %} through its operating system{% endif %}</a>{% endif %}{% if asset.ip_address %} · {{ asset.ip_address }}{% endif %}{% if asset.fqdn %} · {{ asset.fqdn }}{% endif %}</p></div>
+</div>
+{% if asset.is_onboarding %}<div class="notice section">{% icon "info" %}<div><p><strong>Pending deployment.</strong> This is the inventory record of {{ asset.hostname }}, and it is not in the inventory of {{ scope.system.acronym }} yet: what is on file for it is shown here and counts in none of {{ scope.system.acronym }}'s figures.
+  {% for m in memberships %}{% if not m.approved and not m.deployment.cancelled %}It enters the inventory when <a href="{% url 'deployment_system' m.deployment_id m.pk %}">{{ m.deployment.name }}</a> is approved.{% endif %}{% empty %}It is in no deployment: a deployment that brings it in, and is approved, puts it in the inventory.{% endfor %}</p></div></div>{% endif %}
+<div class="kpi-row">
+  <a class="tile {% if counts.stig_open %}warn{% else %}ok{% endif %}" href="{% url 'stig_findings' %}?asset={{ asset.pk }}"><span class="tile-label">Open STIG findings</span><span class="tile-value">{{ counts.stig_open|intcomma }}</span><span class="tile-sub">{{ checklists|length }} checklist{{ checklists|length|pluralize }}</span></a>
+  <a class="tile {% if counts.vuln_open %}warn{% else %}ok{% endif %}" href="{% url 'vuln_findings' %}?asset={{ asset.pk }}"><span class="tile-label">Open vulnerabilities</span><span class="tile-value">{{ counts.vuln_open|intcomma }}</span><span class="tile-sub">from its latest scan</span></a>
+  {% if counts.accepted %}<a class="tile" href="{% url 'risk' %}"><span class="tile-label">Risk accepted{% info "Findings under a risk acceptance: not counted as open." %}</span><span class="tile-value">{{ counts.accepted|intcomma }}</span><span class="tile-sub">findings</span></a>{% endif %}
+  {% if counts.documented %}<a class="tile" href="{% url 'stig_findings' %}?status=poam&amp;asset={{ asset.pk }}"><span class="tile-label">On POA&amp;M{% info "Findings listed by an ongoing POA&M item: not counted, for or against." %}</span><span class="tile-value">{{ counts.documented|intcomma }}</span><span class="tile-sub">findings</span></a>{% endif %}
+  {% if counts.whitelisted %}<a class="tile" href="{% url 'vuln_findings' %}?asset={{ asset.pk }}&amp;state=whitelisted"><span class="tile-label">Whitelisted{% info "Scan findings left out of every count." %}</span><span class="tile-value">{{ counts.whitelisted|intcomma }}</span><span class="tile-sub">scan findings</span></a>{% endif %}
+  <div class="tile"><span class="tile-label">Last scan</span><span class="tile-value" style="font-size: 1.35rem">{{ asset.last_scan_at|days_ago }}</span><span class="tile-sub">{{ asset.last_scan_at|date:"j M Y" }}</span></div>
+  <div class="tile"><span class="tile-label">Last checklist</span><span class="tile-value" style="font-size: 1.35rem">{{ asset.last_checklist_at|days_ago }}</span><span class="tile-sub">{{ asset.last_checklist_at|date:"j M Y" }}</span></div>
+</div>
+
+<div class="grid cols-2 section" id="record">
+  <div class="card">
+    <div class="card-head"><h2>Inventory record</h2></div>
+    {% if can_edit %}<form method="post" action="{% url 'asset_edit' asset.pk %}">{% csrf_token %}
+      <div class="form-grid tight">
+        <div class="field"><label for="r-type">System type</label><select id="r-type" name="system_type"><option value="">Not set</option>{% for value, label in types %}<option value="{{ value }}"{% if asset.system_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="r-ver">Operating system version</label><input type="text" id="r-ver" name="os_version" value="{{ asset.os_version }}" maxlength="80"></div>
+        <div class="field"><label for="r-crit">Criticality</label><select id="r-crit" name="criticality"><option value="">Not set</option>{% for value, label in criticalities %}<option value="{{ value }}"{% if asset.criticality == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="r-owner">Assigned owner</label><input type="text" id="r-owner" name="owner" value="{{ asset.owner }}" maxlength="150"></div>
+      </div>
+      <div class="form-actions"><button class="btn btn-sm btn-primary">Save</button><span class="faint small">Its name, its address and what runs on it come from the evidence.</span></div></form>
+    {% else %}<dl class="kv"><dt>System type</dt><dd>{{ asset.get_system_type_display|default:"–" }}</dd><dt>Operating system version</dt><dd>{{ asset.os_version|default:"–" }}</dd>
+      <dt>Criticality</dt><dd>{{ asset.get_criticality_display|default:"–" }}</dd><dt>Assigned owner</dt><dd>{{ asset.owner|default:"–" }}</dd></dl>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Origin{% info "How it came into the inventory: the ATO, since when, the evidence kept and the deployment that brought it in." %}</h2></div>
+    <dl class="kv"><dt>ATO</dt><dd>{{ scope.system.acronym }} ({{ scope.system.name }})</dd><dt>Stands</dt><dd>{{ asset.get_lifecycle_display }}</dd><dt>On file since</dt><dd>{{ asset.created_at|date:"j M Y" }}</dd>
+      <dt>Serial number</dt><dd class="mono">{{ asset.serial_number|default:"Not read" }}</dd><dt>Hardware ID</dt><dd class="mono small">{{ asset.hardware_id|default:"Not read" }}</dd>
+      <dt>Evidence kept</dt><dd><a href="{% url 'evidence' %}?asset={{ asset.pk }}">{{ artifact_count }} artifact{{ artifact_count|pluralize }}</a> in the evidence repository</dd></dl>
+    {% if memberships %}<h3 class="sub-h">Deployments</h3><ul class="plain-list">{% for m in memberships %}<li><a href="{% url 'deployment_system' m.deployment_id m.pk %}">{{ m.deployment.name }}</a>
+      {% if m.approved %}<span class="badge tone-good-strong">Approved {{ m.approved_at|date:"j M Y" }}</span>{% elif m.deployment.cancelled %}<span class="badge tone-muted">Cancelled</span>{% else %}<span class="badge tone-accent">In work</span>{% endif %}
+      <span class="sub">{% if m.introduced %}made this record{% else %}took the record that was on file{% endif %} · added {{ m.added_at|date:"j M Y" }} by {{ m.added_by }}{% if m.approval %} · <a href="{% url 'deployment_approval' m.approval_id %}">{% if m.approval.override %}approved by override{% else %}the decision{% endif %}</a>{% endif %}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted small">It was not brought in by a deployment: the evidence that first named it made its record.</p>{% endif %}
+  </div>
+</div>
+
+{% if standing %}
+<div class="card section" id="validation">
+  <div class="card-head"><h2>System health</h2>
+    <span class="tools"><span class="badge tone-{% if standing.verdict == 'ready' %}good{% elif standing.verdict == 'blocked' %}critical{% else %}muted{% endif %}">{% if standing.verdict == "ready" %}Healthy{% elif standing.verdict == "blocked" %}Needs attention{% else %}Not verified{% endif %}</span>
+      <a class="btn btn-sm" href="{% url 'validation' %}?q={{ asset.hostname|urlencode }}#systems">{% icon "shield-check" %}System health</a></span></div>
+  {% if standing.blockers %}<p>{% for b in standing.blockers %}<span class="chip sw-bad">{{ b }}</span>{% endfor %}</p>{% endif %}
+  <dl class="check-list">
+    {% for key, c in standing.checks.items %}{% if c.state != "na" %}<dt>{% if key == "device" %}Software / firmware{% else %}{{ c.label }}{% endif %}{% if c.source %}<span class="sub">from the {{ c.source }}</span>{% endif %}</dt>
+      <dd><span class="check-cell state-{{ c.state }} tone-{{ c.tone }}"><span class="check-dot state-{{ c.state }}"></span><span>{{ c.value }}</span></span>{% if c.detail %}<span class="why">{{ c.detail }}</span>{% endif %}</dd>{% endif %}{% endfor %}
+    {% if standing.endpoint %}{% with e=standing.endpoint %}<dt>Trellix ePO<span class="sub">{{ e.server.name }}</span></dt>
+      <dd><span class="check-cell tone-accent"><span>{{ e.name }}{% if e.agent_version %}, agent {{ e.agent_version }}{% endif %}{% if e.last_update %}, last communication {{ e.last_update|date:"j M Y H:i" }}{% endif %}</span></span>
+        <span class="why">{% for name, version in e.products.items %}{{ name }} {{ version }}{% if not forloop.last %} · {% endif %}{% endfor %}{% if e.dat_date %} · content {{ e.dat_version }} of {{ e.dat_date|date:"j M Y" }}{% endif %}{% if e.group_path %} · {{ e.group_path }}{% endif %}{% if standing.inherited %} · read from this machine's record in {{ standing.inherited }}{% endif %}</span></dd>{% endwith %}{% endif %}
+    {% if standing.software %}<dt>Security software<span class="sub">against the CCB's versions</span></dt>
+      <dd>{% for key, sw in standing.software.items %}<span class="chip sw-{{ sw.state }}" title="{% if sw.ok %}An approved version{% elif sw.ok is False %}Not the approved version ({{ sw.approved }}){% else %}No approved version entered{% endif %}; from the {{ sw.source }}">{{ sw.label }} <span class="mono">{{ sw.version|default:"installed" }}</span></span>{% endfor %}</dd>{% endif %}
+    {% if standing.subnet %}<dt>Subnet</dt><dd>{{ standing.subnet.name }} <span class="mono">{{ standing.subnet.cidr }}</span></dd>{% endif %}
+  </dl>
+</div>
+{% endif %}
+{% if standing and standing.place or asset.stated_role or asset.tech_area %}
+<div class="card section" id="placement">
+  <div class="card-head"><h2>Placement{% info "Where the machine sits, as the target comments of its checklists say." %}</h2>
+    <div class="tools no-print"><a class="btn btn-sm" href="{% url 'topology' %}">{% icon "network" %}Network map</a></div></div>
+  <dl class="check-list">
+    {% if asset.stated_role %}<dt>Role</dt><dd>{{ asset.stated_role }}</dd>{% endif %}
+    {% if asset.tech_area %}<dt>Technology area</dt><dd>{{ asset.tech_area }}</dd>{% endif %}
+    {% if asset.mac_address %}<dt>MAC address</dt><dd class="mono">{{ asset.mac_address }}</dd>{% endif %}
+    {% if standing.place %}{% for label, value in standing.place.read %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+    {% for note in standing.place.notes %}<dt class="muted">Also noted</dt><dd class="muted">{{ note }}</dd>{% endfor %}{% endif %}
+  </dl>
+  <p class="small muted">Read from the target comment as lines of “Key: value”. The picture of the enclave draws its connections from them, and the role of the machine is taken from “Function” before its name.</p>
+</div>
+{% endif %}
+{% if protection %}
+<div class="card section" id="security">
+  <div class="card-head"><h2>Security settings</h2><span class="sub">{% if protection.record.security_at %}as the machine said on {{ protection.record.security_at|date:"j M Y H:i" }}, {% if protection.record.source == "ssh" %}over SSH{% else %}from its registry{% endif %}{% elif protection.answers %}what ePO lists on it{% else %}what Splunk receives from it{% endif %}</span>
+    <div class="tools no-print">{% if protection.record %}<a class="btn btn-sm btn-primary" href="{% url 'collect_host' protection.record.pk %}">{% icon "radar" %}Scan details {% icon "arrow-right" %}</a>{% endif %}{% if can_edit %}<a class="btn btn-sm" href="{% url 'collect' %}">Scans</a>{% endif %}</div></div>
+  <dl class="check-list">
+    {% for a in protection.answers %}<dt>{{ a.label }}{% if a.control %}<span class="sub">{{ a.control }}</span>{% endif %}</dt>
+    <dd><span class="check-cell state-{{ a.state }} tone-{{ a.tone }}"><span class="check-dot state-{{ a.state }}"></span><span>{{ a.value }}</span></span>{% if a.detail %}<span class="why">{{ a.detail }}</span>{% endif %}</dd>{% endfor %}
+    {% if protection.logs %}{% with a=protection.logs %}<dt>{{ a.label }}<span class="sub">{{ a.control }}</span></dt>
+    <dd><span class="check-cell state-{{ a.state }} tone-{{ a.tone }}"><span class="check-dot state-{{ a.state }}"></span><span>{{ a.value }}</span></span>{% if a.detail %}<span class="why">{{ a.detail }}</span>{% endif %}
+      {% if protection.log_rows %}<span class="why">{% for log in protection.log_rows %}{{ log.label }}: {% if log.last %}last record {{ log.last|date:"j M Y H:i" }}{% if log.events %} ({{ log.events|intcomma }} in the days looked at){% endif %}{% else %}nothing{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</span>{% endif %}</dd>{% endwith %}
+    {% elif protection.answers and not protection.splunk %}<dt>Logs in Splunk<span class="sub">AU-6, AU-12</span></dt><dd><span class="check-cell state-unknown"><span class="check-dot state-unknown"></span><span>Not read</span></span><span class="why">No Splunk connection says which of this machine's logs arrive. <a href="{% url 'conmon_splunk' %}">Monitoring, Splunk</a>.</span></dd>{% endif %}
+  </dl>
+</div>
+{% endif %}
+
+{% update_source asset %}{# (5.7) where it takes its updates from (foreman/templatetags) #}
+{% container_section asset %}
+<div class="card flush section">
+  <div class="card-head"><h2>Checklists</h2>{% if checklists %}<div class="tools no-print"><a class="btn btn-sm" href="{% url 'stig_checklists' %}?asset={{ asset.pk }}" title="Export this host's checklists as .ckl or .cklb">{% icon "download" %}Export</a></div>{% endif %}</div>
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>STIG</th><th>Release</th><th>Evaluated</th><th class="num">CAT I</th><th class="num">CAT II</th><th class="num">CAT III</th><th class="num">Not reviewed</th><th class="num">Compliance</th></tr></thead>
+    <tbody>{% for c in checklists %}<tr>
+      <td><a class="primary" href="{% url 'stig_findings' %}?asset={{ asset.pk }}&amp;benchmark={{ c.benchmark_id }}&amp;status=unresolved">{{ c.benchmark.short_title }}</a>{% if c.qualifier %}<span class="sub">{{ c.qualifier }}</span>{% endif %}</td>
+      <td class="nowrap">{{ c.version_label }}{% if c.is_outdated %} <span class="badge tone-warning" title="A newer release has been seen: {{ c.benchmark.latest_label }}">older</span>{% endif %}</td>
+      <td class="nowrap">{{ c.evidence_date|date:"j M Y" }}<span class="sub" title="{{ c.tool }}">{% if c.tool %}{{ c.tool|truncatechars:60 }}{% else %}{{ c.source_format|upper }}{% endif %}</span></td>
+      <td class="num">{% if c.o1 %}<span class="badge cat1">{{ c.o1 }}</span>{% else %}<span class="zero">0</span>{% endif %}</td><td class="num">{{ c.o2|zero_dash }}</td><td class="num">{{ c.o3|zero_dash }}</td>
+      <td class="num">{{ c.nr_total|zero_dash }}</td><td class="num">{{ c.compliance_pct|pct }}</td></tr>
+    {% empty %}<tr><td colspan="8" class="muted">No checklist for this asset.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card flush">
+    <div class="card-head"><h2>Unresolved STIG findings</h2><span class="sub">first 200, worst first</span></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Rule</th><th>CAT</th><th>Requirement</th><th>Status</th></tr></thead>
+      <tbody>{% for x in open_findings %}<tr>
+        <td class="nowrap"><a class="primary mono" href="{% url 'stig_rule' x.rule_id %}">{{ x.rule.ref }}</a></td><td>{% cat_badge x.severity %}</td>
+        <td class="title">{{ x.rule.title|truncatechars:90 }}<span class="sub">{{ x.rule.benchmark.short_title }}</span></td><td>{% if x.accepted %}{% include "partials/accepted.html" %}{% else %}{% status_badge x.status %}{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="4" class="muted">Nothing unresolved.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="card flush">
+    <div class="card-head"><h2>Open vulnerabilities</h2><span class="sub">first 200, worst first</span></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Severity</th><th>Plugin</th><th class="num">Age</th></tr></thead>
+      <tbody>{% for x in open_vulns %}<tr>
+        <td>{% sev_badge x.severity %}</td>
+        <td class="title"><a class="primary" href="{% url 'vuln_plugin' x.plugin.plugin_id %}">{{ x.plugin.name|truncatechars:80 }}</a><span class="sub">{{ x.plugin.plugin_id }}{% if x.port %} · {{ x.protocol }}/{{ x.port }}{% endif %}{% if x.plugin.known_exploited %} · <strong>known exploited</strong>{% endif %}</span></td>
+        <td class="num nowrap">{% if x.accepted %}{% include "partials/accepted.html" %}{% else %}{{ x.age_days }} d{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="3" class="muted">Nothing open{% if not asset.last_scan_at %}: this asset has not been scanned{% endif %}.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+{% if can_edit and asset.os_label %}<p class="muted small no-print section">Operating system detected: <strong>{{ asset.os_label }}</strong>. If the risk of running it has been accepted for {{ scope.system.acronym }}, select it under <a href="{% url 'risk' %}#os">Risk acceptance</a>; to leave this host's scan findings out of the counts, select it under <a href="{% url 'vuln_hosts' %}?q={{ asset.hostname|urlencode }}#hosts">Hosts and whitelist</a>.</p>{% endif %}
+{% endblock %}

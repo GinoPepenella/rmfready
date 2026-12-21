@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}{% if connection %}{{ connection.name }}{% else %}New connection{% endif %} · Continuous monitoring{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'conmon_setup' %}">Connection</a> /</div>
+    <h1>{% if connection %}{{ connection.name }}{% else %}Connect to Splunk{% endif %}</h1>
+    {% if connection %}<p class="lede">{{ connection.base_url }}{% if connection.status == "ok" and connection.message %} · {{ connection.message }}{% endif %}</p>{% endif %}</div>
+</div>
+{% if connection and connection.status == "failed" %}<div class="notice tone-critical">{% icon "triangle-alert" %}<div><p><strong>Not connected.</strong> {{ connection.message|truncatechars:600 }}</p></div></div>{% endif %}
+
+<div class="card" style="max-width: 720px">
+  <form method="post" autocomplete="off">{% csrf_token %}
+    {% include "conmon/_connection_fields.html" %}
+    <div class="form-actions">
+      <button class="btn btn-primary" data-busy="Connecting…">{% icon "plug" %}{% if connection %}Save and connect{% else %}Connect{% endif %}</button>
+      <a class="btn btn-ghost" href="{% url 'conmon_setup' %}">Cancel</a>
+    </div>
+  </form>
+  {% if connection %}<form method="post" action="{% url 'conmon_connection_delete' connection.pk %}" class="form-actions" data-confirm="Disconnect from this Splunk and remove what was read from it?">{% csrf_token %}
+    <button class="btn btn-danger">{% icon "trash" %}Disconnect</button><span class="faint small">{{ feeds|length }} feed{{ feeds|length|pluralize }} go with it. Nothing on Splunk is touched.</span></form>{% endif %}
+</div>
+
+{% if connection and connection.status == "ok" %}
+<div class="card section" id="more">
+  <div class="card-head"><h2>More feeds</h2>
+    <div class="tools"><form class="inline-form" method="post" action="{% url 'conmon_connection_discover' connection.pk %}">{% csrf_token %}<button class="btn btn-sm" data-busy="Looking… this takes a minute">{% icon "search" %}Discover feeds</button></form></div></div>
+  <p class="muted" style="margin: 0">Control status, reporting hosts and alerts sync by default. Discover lists everything else the Qmulos apps hold.</p>
+</div>
+{% endif %}
+
+{% if connection and found.apps or proposals %}
+<form class="card flush section" method="post" action="{% url 'conmon_connection_adopt' connection.pk %}">{% csrf_token %}
+  <div class="card-head"><h2>Available data{% info "What the Splunk server holds that can be read as a feed." %}</h2><span class="sub">looked at {{ found.checked_at|slice:":16" }}{% if found.server.version %} · Splunk {{ found.server.version }}{% endif %}{% if found.server.username %} · as {{ found.server.username }}{% endif %}</span></div>
+  {% if found.apps %}<div class="found-apps">{% for app in found.apps %}<div class="found-app"><strong>{{ app.label }}</strong> <span class="badge tone-accent">{{ app.product }}</span>{% if app.version %} <span class="faint">{{ app.version }}</span>{% endif %}
+    <span class="sub">{{ app.collections|length }} KV store collection{{ app.collections|length|pluralize }} · {{ app.saved }} saved search{{ app.saved|pluralize:"es" }}, {{ app.alerts }} of them alert{{ app.alerts|pluralize }} · {{ app.datamodels|length }} data model{{ app.datamodels|length|pluralize }}</span></div>{% endfor %}</div>
+  {% else %}<p class="muted pad">No Qmulos app was found there, or this account may not see it. What every Splunk can answer is offered below.</p>{% endif %}
+  {% if found.problems %}<div class="notice tone-warning pad-notice">{% icon "triangle-alert" %}<div><p><strong>Some of it could not be read with this account.</strong></p><ul class="reasons">{% for problem in found.problems|slice:":6" %}<li>{{ problem }}</li>{% endfor %}</ul></div></div>{% endif %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th class="check-col"><span class="sr-only">Read it</span></th><th>Source</th><th>Role</th><th>Columns{% info "Its columns, as they would be read." %}</th></tr></thead>
+    <tbody>{% for p in proposals %}<tr class="{% if p.feed %}is-feed{% endif %}">
+      <td class="check-col">{% if p.feed %}<span title="Already a feed">{% icon "circle-check" %}</span>{% else %}<input type="checkbox" name="proposal" value="{{ p.key }}" id="p-{{ forloop.counter }}"{% if p.recommended %} checked{% endif %} aria-label="Read {{ p.name }}">{% endif %}</td>
+      <td class="title"><label class="primary" for="p-{{ forloop.counter }}">{{ p.name }}</label><span class="sub">{{ p.why }}</span>{% if p.feed %}<span class="sub"><a href="{% url 'conmon_feed' p.feed %}">already a feed</a></span>{% endif %}</td>
+      <td class="nowrap">{{ p.role|title }}{% if p.recommended %} <span class="badge tone-good">suggested</span>{% endif %}</td>
+      <td class="small">{% for part, column in p.mapping.items %}<span class="chip"><span class="faint">{{ part }}</span> {{ column }}</span>{% empty %}<span class="faint">{{ p.columns|slice:":8"|join:", " }}{% if p.columns|length > 8 %}…{% endif %}</span>{% endfor %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="form-actions pad">
+    <label for="adopt-system">Default program</label>
+    <select name="system" id="adopt-system"><option value="">the system each row names</option>{% for s in systems %}<option value="{{ s.pk }}">{{ s.acronym }}</option>{% endfor %}</select>
+    <button class="btn btn-primary" data-busy="Reading…">{% icon "plus" %}Add selected</button>
+    <span class="faint small">Each becomes a feed and is read once now; how its columns are read can be corrected on its page.</span>
+  </div>
+</form>
+{% endif %}
+
+{% endblock %}

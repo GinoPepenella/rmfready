@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Match the columns · Deltas · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'deltas' %}">Deltas</a> /</div>
+    <h1>Match the columns</h1>
+    <p class="lede">{{ item.filename }}{% if item.sheet %} (sheet {{ item.sheet }}){% endif %}: {{ item.rows|length|intcomma }} row{{ item.rows|length|pluralize }}, {{ item.headers|length }} column{{ item.headers|length|pluralize }}. {{ guessed }} matched by the page; check them and compare.</p></div>
+</div>
+{% for note in item.notes %}<div class="notice tone-warning">{% icon "info" %}<div><p>{{ note }}</p></div></div>{% endfor %}
+
+<form method="get" class="filters no-print deltas-kind">
+  <label for="m-kind">It lists</label>
+  <select id="m-kind" name="kind" data-autosubmit>{% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <noscript><button class="btn">Change</button></noscript>
+</form>
+
+<form method="post">{% csrf_token %}<input type="hidden" name="kind" value="{{ kind }}">
+<div class="card flush section">
+  <div class="card-head"><h2>Columns{% info "Which column of the list holds each field. N/A where the list has none." %}</h2></div>
+  <div class="table-wrap"><table class="table deltas-map">
+    <thead><tr><th>Field</th><th>Column</th><th>Sample</th><th>Why</th></tr></thead>
+    <tbody>{% for f in fields %}<tr>
+      <td class="nowrap"><label for="map-{{ f.name }}"><strong>{{ f.label }}</strong></label></td>
+      <td><select id="map-{{ f.name }}" name="map_{{ f.name }}" class="deltas-pick">
+        <option value="">N/A</option>{% for index, header in headers %}<option value="{{ index }}"{% if f.column == index %} selected{% endif %}>{{ header }}</option>{% endfor %}</select></td>
+      <td class="small mono deltas-samples">{% for s in f.samples %}<span>{{ s|truncatechars:40 }}</span>{% empty %}<span class="muted">–</span>{% endfor %}</td>
+      <td class="small muted">{{ f.why|default:"" }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+{% if left %}
+<div class="card section">
+  <div class="card-head"><h2>Unused columns</h2><span class="sub">{{ left|length }} not matched to any field</span></div>
+  <p class="small muted">Ignored, unless ticked: a ticked column is shown beside each delta, as it is in the list.</p>
+  <ul class="deltas-left">{% for c in left %}<li><label class="check-inline"><input type="checkbox" name="extra" value="{{ c.index }}"{% if c.on %} checked{% endif %}> <strong>{{ c.name }}</strong></label>
+    <span class="small mono muted">{% for s in c.samples %}{{ s|truncatechars:30 }}{% if not forloop.last %} · {% endif %}{% endfor %}</span></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="form-actions"><button class="btn btn-primary" data-busy="Comparing…">{% icon "layers" %}Compare</button>
+  <a class="btn btn-ghost" href="{% url 'deltas' %}">Cancel</a></div>
+</form>
+{% endblock %}

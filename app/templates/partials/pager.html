@@ -1,0 +1,9 @@
+{% load viz humanize %}{# (5.7) The pager of a list: the count, Previous, the pages by number and Next. `at="top"` is the copy above the table, drawn only when there is more than one page; `anchor` (the id of the list's card) brings each link back to the list; `base` replaces the query string the links keep. #}{% pager_links page base=base anchor=anchor as p %}{% if p.count %}{% if at != "top" or p.pages > 1 %}<nav class="pager{% if at == "top" %} pager-top{% endif %}" aria-label="Pagination">
+  <span>{{ p.start|intcomma }}–{{ p.end|intcomma }} of {{ p.count|intcomma }}</span>
+  <span class="spacer"></span>
+  {% if p.pages > 1 %}<span class="pager-pages">
+    {% if p.previous %}<a class="btn btn-sm" href="{{ p.previous }}" rel="prev">Previous</a>{% else %}<span class="btn btn-sm" aria-disabled="true">Previous</span>{% endif %}
+    {% for n in p.numbers %}{% if not n %}<span class="pager-gap" aria-hidden="true">…</span>{% elif n.current %}<span class="btn btn-sm on" aria-current="page">{{ n.number }}</span>{% else %}<a class="btn btn-sm" href="{{ n.href }}">{{ n.number }}</a>{% endif %}{% endfor %}
+    {% if p.next %}<a class="btn btn-sm" href="{{ p.next }}" rel="next">Next</a>{% else %}<span class="btn btn-sm" aria-disabled="true">Next</span>{% endif %}
+  </span>{% endif %}
+</nav>{% endif %}{% endif %}

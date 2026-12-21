@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Storage and retention{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Storage and retention</h1>
+</div>
+  <div class="actions no-print"><a class="btn" href="{% url 'audit_log' %}?action=retention">{% icon "scroll-text" %}Audit log</a></div>
+</div>
+
+<div class="kpi-row">
+  <div class="tile {% if storage.volume.pct > 85 %}warn{% endif %}"><span class="tile-label">Data volume</span><span class="tile-value">{{ storage.volume.pct|default:"–" }}<span class="unit">% used</span></span><span class="tile-sub">{% if storage.volume %}{{ storage.volume.free|filesize }} free of {{ storage.volume.total|filesize }}{% else %}not readable{% endif %}</span></div>
+  <div class="tile"><span class="tile-label">Database</span><span class="tile-value" style="font-size: 1.35rem">{% if storage.database is None %}–{% else %}{{ storage.database|filesize }}{% endif %}</span><span class="tile-sub">{% if db_vendor == "postgresql" %}PostgreSQL{% elif db_vendor == "sqlite" %}SQLite{% else %}{{ db_vendor }}{% endif %}: evidence, findings, the audit log</span></div>
+  <div class="tile"><span class="tile-label">Undo history</span><span class="tile-value" style="font-size: 1.35rem">{{ storage.undo|filesize }}</span><span class="tile-sub">saved states on disk</span></div>
+  <div class="tile"><span class="tile-label">Evidence repository{% info "The files uploaded as evidence: kept, and never removed by a retention period." %}</span><span class="tile-value" style="font-size: 1.35rem">{{ storage.evidence|filesize }}</span></div>
+  <div class="tile"><span class="tile-label">Uploads{% info "Uploads in progress: removed as soon as they are imported." %}</span><span class="tile-value" style="font-size: 1.35rem">{{ storage.uploads|filesize }}</span></div>
+  <div class="tile {% if would_remove %}warn{% else %}ok{% endif %}"><span class="tile-label">{% if previewing %}Would remove{% info "The records the periods typed above would remove." %}{% else %}Past period{% info "The records past their retention period now: removed at the next daily clean-up." %}{% endif %}</span><span class="tile-value">{{ would_remove|intcomma }}</span><span class="tile-sub">record{{ would_remove|pluralize }} past {{ would_remove|pluralize:"its,their" }} period</span></div>
+  <div class="tile"><span class="tile-label">Last clean-up</span><span class="tile-value" style="font-size: 1.35rem">{% if last_run.day %}{{ last_run.day }}{% else %}never{% endif %}</span><span class="tile-sub">{% if last_run.day %}by {{ last_run.by }}{% else %}the worker runs it once a day{% endif %} · {{ tailored }} period{{ tailored|pluralize }} set</span></div>
+</div>
+
+{% if previewing %}<div class="notice tone-accent section">{% icon "info" %}<div><p><strong>Preview.</strong> The last column shows what these periods would remove. Nothing is stored until <em>Save the policy</em>, and nothing is removed until the next daily run or <em>Clean up now</em>.</p></div></div>{% endif %}
+{% if errors %}<div class="notice tone-critical section">{% icon "octagon-alert" %}<div><p>{{ errors|length }} period{{ errors|length|pluralize }} cannot be used as entered; nothing was saved.</p></div></div>{% endif %}
+
+<form method="post" class="section">{% csrf_token %}
+  {% for group, lines in groups %}
+  <div class="card flush section">
+    <div class="card-head"><h2>{{ group }}</h2></div>
+    <div class="table-wrap"><table class="table retention-table">
+      <thead><tr><th>Record</th><th class="num">On file</th><th>Oldest</th><th>Keep for</th><th class="num">{% if previewing %}Would remove{% else %}Past period{% endif %}</th></tr></thead>
+      <tbody>{% for line in lines %}
+        <tr>
+          <td class="title"><label class="primary" for="ret-{{ line.kind.key }}">{{ line.kind.label }}</label><span class="sub">{{ line.kind.what }}</span></td>
+          <td class="num nowrap">{% if line.count is None %}<span class="zero">–</span>{% else %}{{ line.count|intcomma }}{% endif %}{% if line.note %}<span class="sub">{{ line.note }}</span>{% endif %}</td>
+          <td class="nowrap">{% if line.oldest %}{{ line.oldest|date:"j M Y" }}{% else %}<span class="zero">–</span>{% endif %}</td>
+          <td class="nowrap"><span class="unit-input"><input type="number" id="ret-{{ line.kind.key }}" name="{{ line.kind.key }}" value="{{ line.value }}" min="{% if line.kind.required %}{{ line.kind.floor }}{% else %}0{% endif %}" max="36500" step="1" inputmode="numeric"{% if line.error %} aria-invalid="true" aria-describedby="ret-{{ line.kind.key }}-err"{% endif %}><span class="faint">{{ line.kind.unit }}</span></span>
+            <span class="sub">{% if line.kind.required %}at least {{ line.kind.floor }}{% else %}0 keeps everything{% if line.kind.floor %} · otherwise at least {{ line.kind.floor }}{% endif %}{% endif %}</span>
+            {% if line.error %}<span class="sub" id="ret-{{ line.kind.key }}-err" style="color: var(--critical-ink); font-weight: 600">{{ line.error }}</span>{% endif %}</td>
+          <td class="num nowrap">{% if line.count is None %}<span class="zero">–</span>{% elif line.stale %}<span class="badge tone-warning">{{ line.stale|intcomma }}</span>{% else %}<span class="zero">0</span>{% endif %}</td>
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </div>
+  {% endfor %}
+  <div class="tailor-actions retention-actions no-print">
+    <button class="btn btn-primary" name="action" value="save">{% icon "check" %}Save</button>
+    <button class="btn" name="action" value="preview">{% icon "eye" %}Preview</button>
+    <button class="btn btn-danger" name="action" value="clean" formnovalidate {% if running %}disabled title="An import or undo is running"{% endif %} data-confirm="Remove everything that is past its period under the SAVED policy now? This cannot be undone: it is not part of the undo history. What was removed is written to the audit log.">{% icon "trash" %}Clean up now</button>
+    <span class="help">Clean up now applies the policy as it is saved, not what is typed above. Expired sign-in sessions and uploads that were never started are always cleared.</span>
+  </div>
+</form>
+
+<div class="card flush section">
+  <div class="card-head"><h2>Recent clean-ups</h2></div>
+  {% if runs %}
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>When</th><th>By</th><th>Removed</th></tr></thead>
+    <tbody>{% for event in runs %}<tr><td class="nowrap">{{ event.ts|date:"j M Y H:i" }}</td><td>{{ event.username|default:"worker" }}</td>
+      <td class="small">{% for key, count in event.pairs %}{{ count|intcomma }} {{ key }}{% if not forloop.last %} · {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="empty compact"><p>Nothing has been removed yet.</p></div>{% endif %}
+  <p class="card-foot" style="padding: 0 18px 14px">Removing records frees space inside the database for new ones; the database files themselves shrink only when the database is next reorganised{% if db_vendor == "postgresql" %} (PostgreSQL does this on its own schedule){% endif %}. The saved states of the undo history are files, and are freed at once.</p>
+</div>
+{% endblock %}

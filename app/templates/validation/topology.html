@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load viz static %}
+{% block title %}Network map · {{ root.acronym }}{% endblock %}
+{% block body_class %}topo-page{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Network map <span class="beta-tag big">Beta</span></h1>
+</div>
+  <div class="actions">
+    {% if enabled and has_parent %}<div class="seg-control"><a href="{% url 'topology' %}"{% if span != "domain" %} class="on"{% endif %} title="{{ system.acronym }} and the ATOs inside it">{{ system.acronym }} only</a><a href="?scope=domain"{% if span == "domain" %} class="on"{% endif %} title="The domain {{ system.acronym }} belongs to, with every ATO inside it: {{ domain_size }} systems. Slower to draw.">Whole domain</a></div>{% endif %}
+    {# The switch. It is a form, so it works without a script, and the choice is kept with the person. #}
+    <form method="post" action="{% url 'topology_toggle' %}" class="inline-form no-print">{% csrf_token %}
+      {% if span == "domain" %}<input type="hidden" name="scope" value="domain">{% endif %}
+      <button type="submit" name="on" value="{% if enabled %}0{% else %}1{% endif %}" class="vtoggle{% if enabled %} on{% endif %}" role="switch" aria-checked="{{ enabled|yesno:'true,false' }}" aria-label="Network map"
+        title="{% if enabled %}On for you. Select to switch the map off: it is then neither worked out nor loaded.{% else %}Off. Select to switch the map on for yourself.{% endif %}">
+        <span class="vtoggle-track" aria-hidden="true"><span class="vtoggle-knob"></span></span><span class="vtoggle-label">Network map</span></button>
+    </form>
+  </div>
+</div>
+
+{% if not enabled %}
+<div class="card section map-off">
+  <div class="empty">{% icon "network" %}<h3>The network map is off</h3>
+    <p>The map is the most expensive page of {{ APP_NAME }}: every system it draws is joined to every source on file and laid out. It is therefore off until you switch it on, and while it is off nothing is worked out for it, here or on any other page.{% if not empty %} Switched on, it draws {{ system.acronym }}{% if boundaries_drawn > 1 %} and the {{ boundaries_drawn|add:"-1" }} ATO{{ boundaries_drawn|add:"-1"|pluralize }} inside it{% endif %}: {{ systems_drawn }} system{{ systems_drawn|pluralize }}.{% endif %}</p>
+    <form method="post" action="{% url 'topology_toggle' %}">{% csrf_token %}<button class="btn btn-primary" name="on" value="1">{% icon "network" %}Enable network map</button></form>
+    <p class="small muted">Your choice is remembered for you alone. Everything else works without the map: the <a href="{% url 'assets' %}">inventory</a>, <a href="{% url 'network_evidence' %}">network evidence and discovery</a>, <a href="{% url 'validation_subnets' %}">subnets</a>.</p>
+  </div>
+</div>
+{% elif empty %}
+<div class="card"><div class="empty">{% icon "network" %}<h3>Nothing to draw yet</h3><p>{{ root.acronym }} has no asset on file. The picture is made of assets: import checklists or scans, or run a host scan.</p></div></div>
+{% else %}
+{% if unlearned %}
+<div class="notice section no-print">{% icon "sparkles" %}<div><p>
+  <strong>The checklists name {{ unlearned_total }} subnet{{ unlearned_total|pluralize }} that {{ unlearned_total|pluralize:"is,are" }} not on file</strong>
+  ({% for one, count in unlearned %}{{ one.acronym }} {{ count }}{% if not forloop.last %}, {% endif %}{% endfor %}). With them the picture groups the machines by subnet and hangs each subnet off its gateway.
+  {% if can_validate %}<form method="post" action="{% url 'validation_subnets_learn' %}" class="inline-form">{% csrf_token %}<input type="hidden" name="all" value="1"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button class="btn btn-sm btn-primary">Save</button></form>{% else %}The ISSO, the ISSM, an administrator or a validator can put them on file under <a href="{% url 'validation_subnets' %}">Subnets</a>.{% endif %}
+</p></div></div>
+{% endif %}
+{# Only the frame is here. The picture is asked for by js/topology.js once the page is open (data-url), and drawn then. #}
+<div class="topo is-loading" data-topology data-url="{{ data_url }}" data-selected="{{ selected }}" data-stig-url="{% url 'stig_findings' %}" data-vuln-url="{% url 'vuln_findings' %}" data-evidence-url="{% url 'network_evidence' %}evidence/">
+  <div class="topo-bar no-print">
+    <div class="seg-control" role="group" aria-label="Layout"><a href="#" data-topo-layout="mesh">{% icon "network" %}Topology</a><a href="#" class="on" data-topo-layout="boundary">{% icon "boxes" %}Systems</a></div>
+    <div class="topo-find">{% icon "search" %}<input type="search" data-topo-find placeholder="Find a system…" aria-label="Find a system" autocomplete="off" spellcheck="false"></div>
+    <fieldset class="topo-filters"><legend class="sr-only">Show</legend>
+      <label class="choice sm"><input type="checkbox" data-topo-filter="findings"><span>CAT I / critical only</span></label>
+      <label class="choice sm"><input type="checkbox" data-topo-filter="blocked"><span>Needs attention only</span></label>
+      <label class="choice sm"><input type="checkbox" data-topo-filter="infra"><span>Infrastructure only</span></label>
+      <label class="choice sm"><input type="checkbox" data-topo-filter="cross"><span>Cross-boundary only</span></label>
+      <label class="choice sm" title="What one machine or ATO takes from another: who manages it, where its storage is, the services it leans on. Always shown for what is selected."><input type="checkbox" data-topo-filter="logical"><span>Dependencies</span></label>
+      <label class="choice sm"><input type="checkbox" data-topo-filter="assumed" checked><span>Assumed links</span></label>
+      <label class="choice sm" title="The port, the VLAN or the service each line carries. Without this they are shown for what is selected or pointed at: all at once they write over each other."><input type="checkbox" data-topo-filter="names"><span>Names on the lines</span></label>
+      <label class="choice sm" data-topo-if="stale" hidden title="Assets nothing on file has seen for {{ stale_days }} days"><input type="checkbox" data-topo-filter="stale" checked><span>Not seen in {{ stale_days }} days (<span data-topo-count="stale"></span>)</span></label>
+      <label class="choice sm" data-topo-if="unknown" hidden title="What answers on the network, or is in a switch's tables, and is no asset"><input type="checkbox" data-topo-filter="unknown" checked><span>Unlisted (<span data-topo-count="unknown"></span>)</span></label>
+    </fieldset>
+    <span class="spacer"></span>
+    <span class="topo-zoom"><button type="button" class="icon-btn" data-topo-zoom="out" aria-label="Zoom out" title="Zoom out">{% icon "minus" %}</button><button type="button" class="icon-btn" data-topo-zoom="fit" aria-label="Fit the whole picture" title="Fit">{% icon "target" %}</button><button type="button" class="icon-btn" data-topo-zoom="in" aria-label="Zoom in" title="Zoom in">{% icon "plus" %}</button></span>
+  </div>
+  <div class="topo-stage">
+    <div class="topo-canvas" data-topo-canvas tabindex="0" aria-label="The enclave: drag to move, scroll to zoom, select a node for its details">
+      <p class="topo-status" data-topo-status role="status">{% icon "hourglass" %}<span>Working out the map of {{ systems_drawn }} system{{ systems_drawn|pluralize }}…</span></p>
+      <svg data-topo-svg role="img" aria-label="Network map of {{ root.acronym }}"></svg>
+    </div>
+    <aside class="topo-panel" data-topo-panel aria-live="polite">
+      <div class="topo-panel-empty">
+        <h2>{{ root.acronym }}</h2>
+        <dl class="topo-stats">
+          <div><dt>Boundaries</dt><dd data-topo-count="boundaries">–</dd></div><div><dt>Systems</dt><dd data-topo-count="nodes">–</dd></div>
+          <div><dt>Connections</dt><dd data-topo-count="edges">–</dd></div><div><dt>Cross-boundary</dt><dd data-topo-count="cross">–</dd></div>
+          <div><dt>Shared resources</dt><dd data-topo-count="shared">–</dd></div><div><dt>Open CAT I</dt><dd data-topo-count="cat1" data-topo-alert>–</dd></div>
+        </dl>
+        <p class="muted small">Select a system for its findings, its protection and where it was read from; a boundary or a subnet for what is in it; a line for what it stands for.</p>
+        <p class="small"><a href="{% url 'network_evidence' %}"><strong><span data-topo-evidence="with_output">–</span> of <span data-topo-evidence="devices">–</span></strong> network devices with their own output on file</a><span data-topo-if="conflicts" hidden> · <a href="#conflicts" class="tone-critical-ink"><span data-topo-count="conflicts"></span> that do not agree</a></span></p>
+        <h3 class="sub-h">Key</h3>
+        <ul class="topo-key topo-key-topology">
+          <li><span class="tk-line k-uplink"></span><span class="tk-text">Uplink</span></li>
+          <li><span class="tk-line k-trunk"></span><span class="tk-text">Trunk or port channel</span></li>
+          <li><span class="tk-line k-peer"></span><span class="tk-text">Pair (HA, vPC, stack)</span></li>
+          <li><span class="tk-line k-member"></span><span class="tk-text">Subnet served by the device</span></li>
+          <li><span class="tk-line f-permitted"></span><span class="tk-text">Permitted{% info "Between enclaves: permitted by the rules on file." %}</span></li>
+          <li><span class="tk-line f-routed"></span><span class="tk-text">Routed{% info "Between enclaves: routed, and the rules are not on file." %}</span></li>
+          <li><span class="tk-line f-blocked"></span><span class="tk-text">Denied{% info "Between enclaves: cabled, and denied by a rule." %}</span></li>
+        </ul>
+        <ul class="topo-key">
+          <li><span class="tk-node l3"></span><span class="tk-text">Open CAT I or critical</span></li>
+          <li><span class="tk-node l2"></span><span class="tk-text">Needs attention{% info "Something else needs attention: the agent, encryption, signatures or a version." %}</span></li>
+          <li><span class="tk-node l1"></span><span class="tk-text">Not verified</span></li>
+          <li><span class="tk-node l0"></span><span class="tk-text">Healthy{% info "Nothing is open." %}</span></li>
+          <li><span class="tk-node shared"></span><span class="tk-text">Shared{% info "An asset of several ATOs." %}</span></li>
+          <li><span class="tk-line device"></span><span class="tk-text">Device output (<span data-topo-count="device">–</span>){% info "From the devices' own output: configurations, CDP / LLDP, ARP and MAC tables." %}</span></li>
+          <li data-topo-if="observed" hidden><span class="tk-line seen"></span><span class="tk-text">Observed (<span data-topo-count="observed"></span>){% info "What answered on the network, and what host scans read." %}</span></li>
+          <li><span class="tk-line stated"></span><span class="tk-text">Entered (<span data-topo-count="stated">–</span>){% info "Entered by a person, and kept as entered." %}</span></li>
+          <li><span class="tk-line recorded"></span><span class="tk-text">Recorded (<span data-topo-count="recorded">–</span>){% info "From the checklists' asset blocks and ePO." %}</span></li>
+          <li><span class="tk-line assumed"></span><span class="tk-text">Assumed (<span data-topo-count="assumed">–</span>){% info "Nothing on file says: drawn from the kinds of device." %}</span></li>
+          <li><span class="tk-line cross"></span><span class="tk-text">Cross-boundary</span></li>
+          <li data-topo-if="unknown" hidden><span class="tk-node unknown"></span><span class="tk-text">Unlisted (<span data-topo-count="unknown"></span>){% info "On the network, and on no ATO's list." %}</span></li>
+          <li data-topo-if="stale" hidden><span class="tk-node stale"></span><span class="tk-text">Not seen in {{ stale_days }} days (<span data-topo-count="stale"></span>)</span></li>
+          <li data-topo-if="virtual" hidden><span class="tk-node virtual"></span><span class="tk-text">Virtual machine (<span data-topo-count="virtual"></span>){% info "Select it for its hypervisor." %}</span></li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+  <p class="topo-note small muted">Beta. A line is drawn from the best source that speaks of it: the devices' own output first (<a href="{% url 'network_evidence' %}">Network evidence</a>: a show tech-support, a configuration), then what answered on the network and what host scans read, then what a machine's STIG checklists say in the target comment of their asset block (“Uplink:”, “Connected to:”, “Hosted on:”, “Managed by:”, “Storage:”, “Serves:”). Where nothing says, a dashed line is drawn from the kinds of device and says so; a link entered below is kept as entered. Select a machine for its own lines: its switch ports, its hypervisor, its virtual machines. Drag the picture to move it, scroll to zoom, drag a system to move it aside.</p>
+</div>
+
+{# What does not agree: filled in by the script from the same data as the picture, so the page asks for it once. #}
+<div class="card section" id="reach" hidden>
+  <div class="card-head"><h2>Reachability{% info "Who can reach whom, by the links and rules on file." %}</h2><span class="sub" data-topo-matrix-note></span></div>
+  <div class="table-wrap" data-topo-matrix></div>
+</div>
+<div class="card flush section" id="conflicts" data-topo-conflicts hidden>
+  <div class="card-head"><h2>Conflicts{% info "Where a record on file contradicts what the network says." %}</h2></div>
+  <ul class="topo-conflicts"></ul>
+</div>
+{% endif %}
+
+<div class="grid cols-2 section" id="links">
+  <div class="card flush">
+    <div class="card-head"><h2>Links entered</h2></div>
+    {% if links %}<div class="table-wrap"><table class="table compact"><thead><tr><th>From</th><th>To</th><th>Kind</th><th>Note</th>{% if can_validate %}<th><span class="sr-only">Remove</span></th>{% endif %}</tr></thead><tbody>
+      {% for link in links %}<tr><td>{% if link.a_asset %}{{ link.a_asset.hostname }}{% else %}{{ link.a_label }}{% endif %}</td><td>{% if link.b_asset %}{{ link.b_asset.hostname }}{% else %}{{ link.b_label }}{% endif %}</td>
+        <td class="small">{{ link.get_kind_display }}{% if link.service %}<span class="sub">{{ link.service }}</span>{% endif %}</td><td class="small muted">{{ link.note }}</td>
+        {% if can_validate %}<td><form method="post" action="{% url 'topology_link_delete' link.pk %}" class="inline-form">{% csrf_token %}<button class="btn btn-sm btn-ghost" title="Remove">{% icon "trash" %}<span class="sr-only">Remove</span></button></form></td>{% endif %}</tr>{% endfor %}
+    </tbody></table></div>{% else %}<div class="empty compact">{% icon "plug" %}<h3>None entered</h3><p>Which switch a firewall hangs off, a service one boundary takes from another, a connection to something outside every ATO: enter it and it is kept as stated, on the map and for the checklist item that asks what leaves the boundary.</p></div>{% endif %}
+  </div>
+  {% if can_validate %}<div class="card">
+    <div class="card-head"><h2>Add a link</h2></div>
+    <form method="post" action="{% url 'topology_link_new' %}">{% csrf_token %}
+      <div class="form-grid">{% include "partials/form_fields.html" with wide_fields="note" %}</div>
+      <div class="form-actions"><button class="btn btn-primary">{% icon "plus" %}Add</button></div>
+    </form>
+  </div>{% endif %}
+</div>
+{% endblock %}
+{# The script that draws the map is sent only to a person who has the map on, and only on this page. #}
+{% block scripts %}{% if enabled and not empty %}<script src="{% static 'js/topology.js' %}" defer></script>{% endif %}{% endblock %}

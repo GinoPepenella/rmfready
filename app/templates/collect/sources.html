@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Package sources · {{ system.acronym }}{% endblock %}
+{% block head %}{% if syncing %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'software' %}">Software</a> /</div><h1>Package sources</h1>
+</div>
+  <div class="actions">{% if check %}<a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a>{% endif %}
+    {% if can_edit and repositories %}<form class="inline-form" method="post" action="{% url 'collect_repos_sync' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'collect_sources' %}"><button class="btn" data-busy="Starting…"{% if syncing %} disabled{% endif %}>{% icon "refresh" %}Sync</button></form>{% endif %}
+    <a class="btn" href="{% url 'software' %}">{% icon "package" %}Software baseline</a></div>
+</div>
+
+{% if syncing %}<div class="notice tone-accent">{% icon "refresh" %}<div><p><strong>The repositories are being read.</strong> This page follows it and shows the new answer when it ends.</p></div></div>{% endif %}
+
+{% if not repositories %}
+<div class="card"><div class="empty">{% icon "package" %}<h3>No repository to hold the packages against</h3>
+  <p>Name the repositories the hosts install from (the content of your Foreman or Satellite server, a mirror, a folder of packages). They are added under <a href="{% url 'collect_repos' %}">Scans → Package repositories</a>.</p></div></div>
+{% elif not check %}
+{% for r in unread %}<div class="notice tone-warning">{% icon "triangle-alert" %}<div><p><strong>{{ r.name }} could not be read{% if r.checked_at %} on {{ r.checked_at|date:"j M Y" }}{% endif %}.</strong> {{ r.message }}</p></div></div>{% endfor %}
+<div class="card"><div class="empty">{% icon "download" %}<h3>{% if linux_hosts %}Not worked out yet{% else %}No Linux host of {{ system.acronym }} has listed its packages{% endif %}</h3>
+  <p>{% if never_read %}{{ never_read|length }} repositor{{ never_read|length|pluralize:"y has,ies have" }} not been read yet{% if never_read|length == repositories|length %}, so there is nothing to hold a package against{% endif %}: read the repositories (above).{% elif linux_hosts %}Sync the repositories (above), or pull from the hosts once more.{% else %}<a href="{% url 'collect' %}">Pull from the hosts</a>: the packages each host lists are held against the repositories as the pull ends. Hosts that use dpkg are not part of this: it is about RPMs.{% endif %}</p></div></div>
+{% else %}
+{% for r in unread %}<div class="notice tone-warning">{% icon "triangle-alert" %}<div><p><strong>{{ r.name }} could not be read{% if r.checked_at %} on {{ r.checked_at|date:"j M Y" }}{% endif %}.</strong> {{ r.message }}</p></div></div>{% endfor %}
+<div class="kpi-row">
+  <div class="tile"><span class="tile-label">Checked{% info "Installed packages held against the repositories." %}</span><span class="tile-value">{{ check.packages|intcomma }}</span><span class="tile-sub">on {{ check.hosts }} host{{ check.hosts|pluralize }} · {{ check.ran_at|date:"j M Y H:i" }}</span></div>
+  <div class="tile ok"><span class="tile-label">Matched{% info "Installed as the very build a repository offers: the same name, version, release, architecture and build time." %}</span><span class="tile-value">{{ check.matched|intcomma }}</span><span class="tile-sub">{% if share is not None %}{{ share }}% of what is installed{% endif %}</span></div>
+  <div class="tile {% if check.outside %}alert{% else %}ok{% endif %}"><span class="tile-label">Outside{% info "Likely installed from outside the repositories: rebuilt, unsigned, or signed with a key the repositories do not use." %}</span><span class="tile-value">{{ check.outside|intcomma }}</span></div>
+  <div class="tile {% if check.review %}warn{% endif %}"><span class="tile-label">To review{% info "Not offered by any repository, but signed with a trusted key." %}</span><span class="tile-value">{{ check.review|intcomma }}</span></div>
+</div>
+
+{% for text in check.warnings %}<div class="notice tone-warning">{% icon "triangle-alert" %}<div><p>{{ text }}</p></div></div>{% endfor %}
+
+<div class="card flush section">
+  <div class="card-head"><h2>Unmatched packages{% info "Installed packages that are not a build a repository offers." %}</h2><span class="sub">{{ page.paginator.count|intcomma }}{% if q or result %} that match{% endif %}</span></div>
+  <form class="filters no-print" method="get" style="padding: 0 18px">
+    <span class="seg" role="group" aria-label="Judged"><a class="seg-opt{% if not result %} on{% endif %}" href="{% qs result=None page=None %}">All</a><a class="seg-opt{% if result == "outside" %} on{% endif %}" href="{% qs result='outside' page=None %}">Outside</a><a class="seg-opt{% if result == "review" %} on{% endif %}" href="{% qs result='review' page=None %}">To review</a></span>
+    {% if result %}<input type="hidden" name="result" value="{{ result }}">{% endif %}
+    <div class="grow"><input type="search" name="q" value="{{ q }}" placeholder="Package, vendor, key or host" aria-label="Find a package, vendor, key or host"></div>
+    <button class="btn">Find</button>{% if q %}<a class="btn btn-ghost" href="{% qs q=None page=None %}">Clear</a>{% endif %}
+  </form>
+  {% include "partials/pager.html" with at="top" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Package</th><th>Judged</th><th>Why</th><th>Signed with</th><th class="num">Hosts</th><th>First installed</th></tr></thead>
+    <tbody>{% for row in page %}<tr>
+      <td class="title"><span class="primary">{{ row.name }}</span><span class="sub mono">{{ row.version }}.{{ row.arch }}</span>{% if row.vendor %}<span class="sub">{{ row.vendor }}</span>{% endif %}</td>
+      <td class="nowrap"><span class="badge tone-{% if row.result == "outside" %}critical{% else %}warning{% endif %}">{% if row.result == "outside" %}Outside{% else %}To review{% endif %}</span></td>
+      <td class="small">{{ row.why }}{% if row.offered %}<span class="sub">the repositories offer {{ row.offered|join:", " }}</span>{% endif %}{% if row.buildhost %}<span class="sub">built on {{ row.buildhost }}{% if row.built_day %}, {{ row.built_day|date:"j M Y" }}{% endif %}</span>{% endif %}</td>
+      <td class="small">{% if row.unsigned %}<span class="badge tone-critical">not signed</span>{% elif row.key %}<span class="mono">{{ row.key }}</span>{% if row.owner %}<span class="sub">{{ row.owner }}</span>{% endif %}{% else %}<span class="faint">not read</span>{% endif %}</td>
+      <td class="num"><span title="{{ row.hosts|join:', ' }}">{{ row.hosts|length }}</span>{% if row.hosts|length <= 3 %}<span class="sub">{{ row.hosts|join:", " }}</span>{% endif %}</td>
+      <td class="small nowrap">{% if row.first_day %}{{ row.first_day|date:"j M Y" }}{% else %}–{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="6"><div class="empty compact"><p>{% if q or result %}Nothing matches.{% else %}Every package on these hosts is a build the repositories offer.{% endif %}</p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" %}
+  {% if check.truncated %}<p class="card-foot">{{ check.truncated|intcomma }} more are not listed: so many unmatched packages usually means a repository of these hosts is missing from the list.</p>{% endif %}
+</div>
+
+<div class="grid cols-2 section">
+  <div class="card flush"><div class="card-head"><h2>Signing keys</h2></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Key</th><th class="num">Packages</th><th class="num">Hosts</th><th></th></tr></thead>
+      <tbody>{% for k in check.keys|slice:":40" %}<tr>
+        <td class="title">{% if k.unsigned %}<span class="primary">Not signed</span>{% elif k.unknown %}<span class="primary muted">Signature not read</span>{% else %}<span class="primary mono">{{ k.key }}</span>{% if k.owner %}<span class="sub">{{ k.owner }}</span>{% endif %}{% endif %}</td>
+        <td class="num">{{ k.packages|intcomma }}</td><td class="num">{{ k.hosts }}</td>
+        <td>{% if k.unsigned %}<span class="badge tone-critical">unsigned</span>{% elif k.trusted %}<span class="badge tone-good">trusted</span>{% elif not k.unknown %}<span class="badge tone-warning">not trusted</span>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="card-foot">A key is trusted when it is on packages that matched a repository, or when an administrator lists it (Package repositories).</p></div>
+  <div class="card flush"><div class="card-head"><h2>Repositories{% info "The repositories the installed packages are held against." %}</h2></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Repository</th><th class="num">Packages offered</th><th>Read</th></tr></thead>
+      <tbody>{% for r in repositories %}<tr><td class="title"><span class="primary">{{ r.name }}</span></td><td class="num">{% if r.synced_at %}{{ r.packages|intcomma }}{% else %}–{% endif %}</td>
+        <td class="small">{% if r.status == "syncing" %}being read{% elif r.synced_at %}{{ r.synced_at|date:"j M Y" }}{% if r.status == "failed" %} <span class="badge tone-warning">last try failed</span>{% endif %}{% else %}<span class="tone-text-critical">never</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="table-wrap"><table class="table compact">
+      <thead><tr><th>Operating system</th><th class="num">Hosts</th><th class="num">Packages</th><th class="num">Matched</th></tr></thead>
+      <tbody>{% for o in check.by_os %}<tr><td>{{ o.os }}</td><td class="num">{{ o.hosts }}</td><td class="num">{{ o.packages|intcomma }}</td><td class="num">{% if o.share < 50 %}<strong class="tone-text-critical">{{ o.share }}%</strong>{% else %}{{ o.share }}%{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="card-foot">An operating system of which less than half matched is most likely missing its repositories from the list: its answers are not reliable until they are added.</p></div>
+</div>
+{% endif %}
+{% endblock %}

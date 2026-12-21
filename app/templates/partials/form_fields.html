@@ -1,0 +1,9 @@
+{% for field in visible|default:form.visible_fields %}
+<div class="field{% if field.field.widget.input_type == 'checkbox' %} check{% endif %}{% if field.name in wide_fields %} wide{% endif %}">
+  {% if field.field.widget.input_type == 'checkbox' %}{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% else %}<label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="faint" title="Required">*</span>{% endif %}</label>{{ field }}{% endif %}
+  {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}
+  {{ field.errors }}
+</div>
+{% endfor %}
+{% if not visible %}{% for field in form.hidden_fields %}{{ field }}{% endfor %}{% endif %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}History · {{ deployment.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'deployments' %}">New System Certification</a> / <a href="{% url 'deployment_detail' deployment.pk %}">{{ deployment.name }}</a> /</div><h1>History</h1>
+</div>
+  <div class="actions no-print"><a class="btn" href="{% qs format='csv' page=None %}">{% icon "download" %}CSV</a></div>
+</div>
+<form class="filters no-print" method="get">
+  <div class="seg-control"><a href="{% qs kind='' page=None %}"{% if not kind %} class="on"{% endif %}>Everything</a>{% for value, label in kinds %}<a href="{% qs kind=value page=None %}"{% if kind == value %} class="on"{% endif %}>{{ label }}</a>{% endfor %}</div>
+  <select name="system" data-autosubmit aria-label="System"><option value="">Every system</option>{% for m in members %}<option value="{{ m.asset_id }}"{% if host == m.asset_id|stringformat:"s" %} selected{% endif %}>{{ m.asset.hostname }}</option>{% endfor %}</select>
+  {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+</form>
+<div class="card flush" id="events">
+  {% if page %}{% include "partials/pager.html" with at="top" anchor="events" %}<ol class="dep-events">{% for e in page %}<li><time datetime="{{ e.at|date:'c' }}">{{ e.at|date:"j M Y H:i:s" }}</time><span class="who">{{ e.by|default:"RMF Ready" }}</span>
+    <span class="what">{% if e.system_label %}<strong>{{ e.system_label }}</strong> · {% endif %}{{ e.text }}{% if e.artifact_id %} <a class="small" href="{% url 'artifact' e.artifact_id %}">the artifact</a>{% endif %}{% if e.detail.why %}<span class="sub">{{ e.detail.why }}</span>{% endif %}</span></li>{% endfor %}</ol>
+  {% include "partials/pager.html" with anchor="events" %}{% else %}<div class="empty compact"><h3>Nothing matches</h3></div>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,234 @@
+{% load static viz humanize %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ options.title }} · {{ APP_NAME }}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/report.css' %}">
+</head>
+<body class="report{% if classification %} has-marking{% endif %}">
+{% if classification %}<div class="rp-marking top" style="background: {{ classification.bg }}; color: {{ classification.fg }}">{{ classification.text }}</div>{% endif %}
+<div class="rp-bar no-print">
+  <a href="{% url 'reports' %}">← Reports</a>
+  <span class="rp-bar-title">{{ options.title }}</span>
+  {% if report %}<a href="{% url 'report_edit' report.pk %}">Edit</a>{% else %}<a href="{% url 'report_new' %}?template={{ template.key }}">Tailor</a>{% endif %}
+  <button type="button" class="rp-print" data-action="print">Print or PDF</button>
+</div>
+
+{% if options.cover %}
+<section class="rp-cover">
+  <img class="rp-logo" src="{% static 'img/logo-rmfready.png' %}" width="760" height="165" alt="{{ APP_NAME }}">
+  <p class="rp-kind">{{ template.name }}</p>
+  <h1>{{ options.title }}</h1>
+  <p class="rp-program">{{ system.acronym }} · {{ system.name }}</p>
+  <dl class="rp-cover-facts">
+    <div><dt>Date</dt><dd>{{ generated|date:"j F Y" }}</dd></div>
+    {% if options.prepared_by %}<div><dt>Prepared by</dt><dd>{{ options.prepared_by }}</dd></div>{% endif %}
+    {% if options.prepared_for %}<div><dt>Prepared for</dt><dd>{{ options.prepared_for }}</dd></div>{% endif %}
+    <div><dt>Baseline</dt><dd>NIST SP 800-53 Rev {{ system.revision }} · {{ system.baseline_label }}</dd></div>
+    {% if system.package_id %}<div><dt>eMASS</dt><dd>{{ system.package_id }}</dd></div>{% endif %}
+    {% if system.atd_date %}<div><dt>Authorization ends</dt><dd>{{ system.atd_date|date:"j F Y" }}</dd></div>{% endif %}
+  </dl>
+  <p class="rp-foot">Written by {{ APP_NAME }} {{ APP_VERSION }} from the evidence on file at {{ generated|date:"H:i" }}.</p>
+</section>
+{% endif %}
+
+{% if options.contents %}
+<section class="rp-contents">
+  <h2>Contents</h2>
+  <ol>{% for number, key, label in chapters %}<li><a href="#c-{{ key }}"><span>{{ number }}</span>{{ label }}</a></li>{% endfor %}</ol>
+</section>
+{% endif %}
+
+{% for number, key, label in chapters %}
+<section class="rp-chapter" id="c-{{ key }}">
+  <header class="rp-head"><span class="rp-num">{{ number }}</span><h2>{{ label }}</h2><span class="rp-run">{{ system.acronym }} · {{ generated|date:"j M Y" }}</span></header>
+
+  {% if key == "summary" %}
+  <div class="rp-score">
+    <div class="rp-score-main tone-{{ card.verdict_tone }}"><span class="rp-score-n">{{ card.score|floatformat:1 }}</span><span class="rp-score-of">/ 100</span><span class="rp-grade">{{ card.grade }}</span>
+      <strong>{{ card.verdict }}</strong><small>{% if not card.passing %}Not passing{% elif card.provisional %}Provisional: not all the evidence is on file{% else %}Passing{% endif %}</small></div>
+    <div class="rp-tiles">
+      <div class="rp-tile"><small>STIG findings</small><b>{{ facts.stig.cat1.open|intcomma }}</b><span>CAT I open</span></div>
+      <div class="rp-tile"><small>STIG findings</small><b>{{ facts.stig.cat2.open|intcomma }}</b><span>CAT II open</span></div>
+      <div class="rp-tile"><small>Vulnerabilities</small><b>{{ vc.critical|intcomma }}</b><span>Critical open{% if vc.unique %} · {{ facts.vuln.critical|intcomma }} finding{{ facts.vuln.critical|pluralize }}{% endif %}</span></div>
+      <div class="rp-tile"><small>Vulnerabilities</small><b>{{ vc.high|intcomma }}</b><span>High open{% if vc.unique %} · {{ facts.vuln.high|intcomma }} finding{{ facts.vuln.high|pluralize }}{% endif %}</span></div>
+      <div class="rp-tile"><small>POA&amp;M</small><b>{{ facts.poam.overdue|intcomma }}</b><span>items overdue</span></div>
+      <div class="rp-tile"><small>Systems</small><b>{{ facts.assets.total|intcomma }}</b><span>in the inventory</span></div>
+    </div>
+  </div>
+  {% if card.failed_gates %}<p class="rp-note"><strong>To fix:</strong> {% for g in card.failed_gates %}{{ g.fix }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+  {% if card.provisional %}<p class="rp-note"><strong>Provisional.</strong> No evidence yet for {% for p in card.missing %}{{ p.label }}{% if not forloop.last %}, {% endif %}{% endfor %}: the score is what the rest earns.</p>{% endif %}
+  {% for p in card.pillars %}{% if p.idle %}<p class="rp-note"><strong>{{ p.label }} is not in use.</strong> {{ p.headline }}: the area is not scored.</p>{% endif %}{% endfor %}
+  <p class="rp-small">The score is the weighted average of its areas and nothing else. Its band is read on one scale: A Superior, B Commendable, C Satisfactory, D Marginal, F Unsatisfactory; Satisfactory or better is passing.</p>
+  <p class="rp-small">STIG findings are counted by category (CAT I, II, III) and vulnerabilities by severity (Critical, High, Medium, Low). A finding that is risk accepted, or documented on an ongoing POA&amp;M item, is set aside (counted neither for nor against) and listed in its own chapter.</p>
+
+  {% elif key == "areas" %}
+  <table class="rp-table"><thead><tr><th>Area</th><th class="num">Carries</th><th class="num">Score</th><th>Grade</th><th class="num">Loses</th><th style="width: 26%"></th><th>Basis</th></tr></thead>
+    <tbody>{% for p in card.counted %}<tr><td><strong>{{ p.label }}</strong></td><td class="num">{{ p.worth|floatformat:1 }}</td><td class="num">{{ p.score|floatformat:1 }}</td><td>{{ p.grade }} · {{ p.rating }}</td><td class="num">{% if p.lost >= 0.05 %}−{{ p.lost|floatformat:1 }}{% else %}0{% endif %}</td>
+      <td><span class="rp-meter tone-{{ p.score|tone }}"><i style="width: {{ p.score|floatformat:0 }}%"></i></span></td><td class="small">{{ p.headline }}</td></tr>{% endfor %}
+      <tr><td><strong>Posture score</strong></td><td class="num">100</td><td class="num"><strong>{{ card.score|floatformat:1 }}</strong></td><td>{{ card.grade }} · {{ card.verdict }}</td><td class="num">−{{ card.lost|floatformat:1 }}</td><td></td><td class="small">100 less the points the areas lose</td></tr></tbody></table>
+  {% if card.losses %}
+  <table class="rp-table"><thead><tr><th>Measure</th><th>Area</th><th class="num">Reads</th><th class="num">Loses</th><th class="num">of</th></tr></thead>
+    <tbody>{% for row in card.losses %}<tr><td>{{ row.label }}</td><td class="small">{{ row.area }}</td><td class="num">{{ row.figure|floatformat:1 }}</td><td class="num">−{{ row.lost|floatformat:1 }}</td><td class="num">{{ row.worth|floatformat:1 }}</td></tr>{% endfor %}
+      <tr><td><strong>Lost in all</strong></td><td class="small">100 less this is the score</td><td></td><td class="num"><strong>−{{ card.lost|floatformat:1 }}</strong></td><td class="num">100</td></tr></tbody></table>
+  {% endif %}
+
+  {% elif key == "conditions" %}
+  <p class="rp-small">Thresholds on what the score already measures; none of them changes it. A condition that is not met shows how far it is satisfied: the share of what it asks about that is as it asks.</p>
+  <table class="rp-table"><thead><tr><th>Condition</th><th>State</th><th>Measured</th><th>Detail</th></tr></thead>
+    <tbody>{% for g in card.gates %}<tr><td><strong>{{ g.label }}</strong></td><td><span class="rp-pill {% if g.passed %}good{% else %}warn{% endif %}">{% if g.passed %}Met{% elif g.passed is None %}Not evaluated{% elif g.satisfied_text %}{{ g.satisfied_text }} satisfied{% else %}–{% endif %}</span></td>
+      <td class="small">{{ g.value }} <span class="rp-small">({{ g.threshold }})</span>{% if g.measure %}<br>{{ g.measure }}{% endif %}</td><td class="small">{{ g.detail }}</td></tr>{% endfor %}</tbody></table>
+
+  {% elif key == "stig_summary" %}
+  <div class="rp-tiles four">
+    <div class="rp-tile bad"><small>CAT I</small><b>{{ facts.stig.cat1.open|intcomma }}</b><span>open</span></div>
+    <div class="rp-tile"><small>CAT II</small><b>{{ facts.stig.cat2.open|intcomma }}</b><span>open</span></div>
+    <div class="rp-tile"><small>CAT III</small><b>{{ facts.stig.cat3.open|intcomma }}</b><span>open</span></div>
+    <div class="rp-tile"><small>Set aside</small><b>{{ facts.stig.accepted|intcomma }}</b><span>risk accepted or on POA&amp;M</span></div>
+  </div>
+  <table class="rp-table"><thead><tr><th>Category</th><th class="num">Open</th><th class="num">Not reviewed</th><th class="num">Not a finding</th><th class="num">Not applicable</th><th class="num">Set aside</th></tr></thead>
+    <tbody><tr><td><span class="rp-pill cat1">CAT I</span></td><td class="num">{{ facts.stig.cat1.open|intcomma }}</td><td class="num">{{ facts.stig.cat1.nr|intcomma }}</td><td class="num">{{ facts.stig.cat1.nf|intcomma }}</td><td class="num">{{ facts.stig.cat1.na|intcomma }}</td><td class="num">{{ facts.stig.cat1.accepted|intcomma }}</td></tr>
+    <tr><td><span class="rp-pill cat2">CAT II</span></td><td class="num">{{ facts.stig.cat2.open|intcomma }}</td><td class="num">{{ facts.stig.cat2.nr|intcomma }}</td><td class="num">{{ facts.stig.cat2.nf|intcomma }}</td><td class="num">{{ facts.stig.cat2.na|intcomma }}</td><td class="num">{{ facts.stig.cat2.accepted|intcomma }}</td></tr>
+    <tr><td><span class="rp-pill cat3">CAT III</span></td><td class="num">{{ facts.stig.cat3.open|intcomma }}</td><td class="num">{{ facts.stig.cat3.nr|intcomma }}</td><td class="num">{{ facts.stig.cat3.nf|intcomma }}</td><td class="num">{{ facts.stig.cat3.na|intcomma }}</td><td class="num">{{ facts.stig.cat3.accepted|intcomma }}</td></tr></tbody></table>
+  <p class="rp-small">{{ facts.stig.checklists|intcomma }} checklists of {{ facts.stig.benchmarks|intcomma }} STIGs on {{ facts.stig.assets|intcomma }} systems.</p>
+
+  {% elif key == "stig_benchmarks" %}
+  <table class="rp-table"><thead><tr><th>STIG</th><th class="num">Checklists</th><th class="num">CAT I</th><th class="num">CAT II</th><th class="num">CAT III</th><th class="num">Compliance</th><th style="width: 18%"></th></tr></thead>
+    <tbody>{% for row in benchmarks %}<tr><td>{{ row.benchmark.short_title }}</td><td class="num">{{ row.checklists }}</td><td class="num{% if row.o1 %} bad{% endif %}">{{ row.o1 }}</td><td class="num">{{ row.o2|intcomma }}</td><td class="num">{{ row.o3|intcomma }}</td>
+      <td class="num">{{ row.weighted_pct|floatformat:1 }}%</td><td><span class="rp-meter"><i style="width: {{ row.weighted_pct|floatformat:0 }}%"></i></span></td></tr>{% empty %}<tr><td colspan="7" class="rp-none">No checklist is on file.</td></tr>{% endfor %}</tbody></table>
+  {% if benchmarks_more %}<p class="rp-small">And {{ benchmarks_more }} more with fewer open findings.</p>{% endif %}
+
+  {% elif key == "stig_cat1" %}
+  <table class="rp-table"><thead><tr><th>STIG ID</th><th>Vuln ID</th><th>Rule</th><th>STIG</th><th class="num">Systems</th><th class="num">Open (days)</th><th>POA&amp;M</th></tr></thead>
+    <tbody>{% for r in cat1_rules %}<tr><td class="mono">{{ r.ref }}</td><td class="mono">{{ r.vuln_num }}</td><td>{{ r.title|truncatechars:110 }}</td><td class="small">{{ r.context }}</td><td class="num">{{ r.assets }}</td><td class="num">{{ r.age|default:"–" }}</td>
+      <td>{% if r.tracked %}<span class="rp-pill good">On POA&amp;M</span>{% else %}<span class="rp-pill bad">None</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="7" class="rp-none">No CAT I rule is open.</td></tr>{% endfor %}</tbody></table>
+
+  {% elif key == "stig_rules" %}
+  <table class="rp-table"><thead><tr><th>Category</th><th>STIG ID</th><th>Rule</th><th>STIG</th><th class="num">Systems</th><th class="num">Findings</th></tr></thead>
+    <tbody>{% for r in top_rules %}<tr><td><span class="rp-pill cat{{ r.cat }}">CAT {% if r.cat == 1 %}I{% elif r.cat == 2 %}II{% else %}III{% endif %}</span></td><td class="mono">{{ r.ref }}</td><td>{{ r.title|truncatechars:110 }}</td><td class="small">{{ r.context }}</td><td class="num">{{ r.assets }}</td><td class="num">{{ r.findings }}</td></tr>{% empty %}<tr><td colspan="6" class="rp-none">Nothing is open.</td></tr>{% endfor %}</tbody></table>
+
+  {% elif key == "vuln_summary" %}
+  <div class="rp-tiles four">
+    <div class="rp-tile bad"><small>Critical</small><b>{{ vc.critical|intcomma }}</b><span>open {{ vc.noun }}</span></div>
+    <div class="rp-tile warn"><small>High</small><b>{{ vc.high|intcomma }}</b><span>open {{ vc.noun }}</span></div>
+    <div class="rp-tile"><small>Medium</small><b>{{ vc.medium|intcomma }}</b><span>open {{ vc.noun }}</span></div>
+    <div class="rp-tile"><small>Low</small><b>{{ vc.low|intcomma }}</b><span>open {{ vc.noun }}</span></div>
+  </div>
+  <table class="rp-table"><tbody>
+    <tr><td>Critical and high {{ vc.noun }} past the {{ cfg.vuln.sla_days.cat1 }}-day deadline</td><td class="num"><strong>{{ vc.overdue|intcomma }}</strong></td></tr>
+    <tr><td>{{ vc.noun|capfirst }} on CISA's Known Exploited Vulnerabilities list</td><td class="num"><strong>{{ vc.kev|intcomma }}</strong></td></tr>
+    <tr><td>Critical and high findings with an exploit available</td><td class="num"><strong>{{ facts.vuln.cat1.exploitable|intcomma }}</strong></td></tr>
+    <tr><td>Critical and high findings set aside (risk accepted, on POA&amp;M, whitelisted)</td><td class="num"><strong>{{ facts.vuln.cat1.accepted|intcomma }}</strong></td></tr>
+    <tr><td>Systems scanned</td><td class="num"><strong>{{ facts.assets.scanned|intcomma }} of {{ facts.assets.scan_base|intcomma }}</strong></td></tr></tbody></table>
+
+  {% elif key == "vuln_plugins" %}
+  <table class="rp-table"><thead><tr><th>Severity</th><th>Plugin</th><th>Name</th><th>Family</th><th class="num">Systems</th><th class="num">Open (days)</th></tr></thead>
+    <tbody>{% for r in top_plugins %}<tr><td><span class="rp-pill sev{{ r.severity }}">{% if r.severity == 4 %}Critical{% elif r.severity == 3 %}High{% elif r.severity == 2 %}Medium{% else %}Low{% endif %}</span></td><td class="mono">{{ r.plugin_id }}</td><td>{{ r.name|truncatechars:100 }}{% if r.kev %} <strong>(known exploited)</strong>{% endif %}</td><td class="small">{{ r.family }}</td><td class="num">{{ r.assets }}</td><td class="num">{{ r.age|default:"–" }}</td></tr>{% empty %}<tr><td colspan="6" class="rp-none">No vulnerability is open.</td></tr>{% endfor %}</tbody></table>
+
+  {% elif key == "vuln_critical" %}
+  <table class="rp-table"><thead><tr><th>Severity</th><th>Plugin</th><th>Name</th><th class="num">Systems</th><th class="num">Open (days)</th><th>Deadline</th><th>POA&amp;M</th></tr></thead>
+    <tbody>{% for r in cat1_plugins %}<tr><td><span class="rp-pill sev{{ r.severity }}">{% if r.severity == 4 %}Critical{% else %}High{% endif %}</span></td><td class="mono">{{ r.ref }}</td><td>{{ r.title|truncatechars:100 }}{% if r.kev %} <strong>(known exploited)</strong>{% endif %}</td><td class="num">{{ r.assets }}</td><td class="num">{{ r.age|default:"–" }}</td>
+      <td>{% if r.overdue %}<span class="rp-pill bad">Late</span>{% elif r.due_in is not None %}{{ r.due_in }} d left{% endif %}</td><td>{% if r.tracked %}<span class="rp-pill good">On POA&amp;M</span>{% elif r.needs_poam %}<span class="rp-pill bad">None</span>{% else %}–{% endif %}</td></tr>{% empty %}<tr><td colspan="7" class="rp-none">No critical or high vulnerability is open.</td></tr>{% endfor %}</tbody></table>
+
+  {% elif key == "vuln_aging" %}
+  <table class="rp-table rp-bars"><thead><tr><th>Open for</th><th class="num">Critical and high findings</th><th style="width: 55%"></th></tr></thead>
+    <tbody>{% for band in vuln_ages %}<tr><td>{{ band.label }}</td><td class="num">{{ band.count|intcomma }}</td><td><span class="rp-meter plain"><i style="width: {% widthratio band.count vuln_ages_max 100 %}%"></i></span></td></tr>{% endfor %}</tbody></table>
+  <p class="rp-small">Deadline for a critical or high vulnerability: {{ cfg.vuln.sla_days.cat1 }} days.</p>
+
+  {% elif key == "poam" %}
+  <div class="rp-tiles four">
+    <div class="rp-tile"><small>POA&amp;M</small><b>{{ facts.poam.open|intcomma }}</b><span>items ongoing</span></div>
+    <div class="rp-tile {% if facts.poam.overdue %}bad{% endif %}"><small>POA&amp;M</small><b>{{ facts.poam.overdue|intcomma }}</b><span>overdue</span></div>
+    <div class="rp-tile"><small>POA&amp;M</small><b>{{ facts.poam.due_30|intcomma }}</b><span>due in 30 days</span></div>
+    <div class="rp-tile"><small>POA&amp;M</small><b>{{ facts.poam.completed|intcomma }}</b><span>completed</span></div>
+  </div>
+  <h3>Overdue</h3>
+  <table class="rp-table"><thead><tr><th>Item</th><th>Weakness</th><th>CAT</th><th>Scheduled</th><th>Office</th></tr></thead>
+    <tbody>{% for i in poam_overdue %}<tr><td class="mono">{{ i.emass_id|default:i.row }}</td><td>{{ i.title|truncatechars:120 }}</td><td><span class="rp-pill cat{{ i.severity }}">CAT {% if i.severity == 1 %}I{% elif i.severity == 2 %}II{% else %}III{% endif %}</span></td><td class="nowrap">{{ i.scheduled_completion|date:"j M Y" }}</td><td class="small">{{ i.office }}</td></tr>{% empty %}<tr><td colspan="5" class="rp-none">Nothing is overdue.</td></tr>{% endfor %}</tbody></table>
+  <h3>Coming due</h3>
+  <table class="rp-table"><thead><tr><th>Item</th><th>Weakness</th><th>CAT</th><th>Scheduled</th><th>Office</th></tr></thead>
+    <tbody>{% for i in poam_due %}<tr><td class="mono">{{ i.emass_id|default:i.row }}</td><td>{{ i.title|truncatechars:120 }}</td><td><span class="rp-pill cat{{ i.severity }}">CAT {% if i.severity == 1 %}I{% elif i.severity == 2 %}II{% else %}III{% endif %}</span></td><td class="nowrap">{{ i.scheduled_completion|date:"j M Y" }}</td><td class="small">{{ i.office }}</td></tr>{% empty %}<tr><td colspan="5" class="rp-none">No ongoing item has a date.</td></tr>{% endfor %}</tbody></table>
+
+  {% elif key == "risk" %}
+  <table class="rp-table"><thead><tr><th>Accepted</th><th>State</th><th>Accepted by</th><th>Reference</th><th>Expires</th><th class="num">Systems named</th><th class="num">STIG findings</th><th class="num">Vulnerabilities</th></tr></thead>
+    <tbody>{% for row in acceptances %}<tr><td><strong>{{ row.ra.title|truncatechars:90 }}</strong></td><td><span class="rp-pill {% if row.ra.is_live %}good{% else %}bad{% endif %}">{{ row.ra.state_label }}</span></td><td class="small">{{ row.ra.approved_by }}</td><td class="small">{{ row.ra.reference }}</td>
+      <td class="nowrap">{{ row.ra.expires_on|date:"j M Y"|default:"–" }}</td><td class="num">{% if row.hosts %}{{ row.hosts }}{% else %}all{% endif %}</td><td class="num">{{ row.stig|intcomma }}</td><td class="num">{{ row.vuln|intcomma }}</td></tr>{% empty %}<tr><td colspan="8" class="rp-none">No risk acceptance is on record.</td></tr>{% endfor %}</tbody></table>
+  <p class="rp-small">Documented on an ongoing POA&amp;M item and not counted: {{ documented.stig|intcomma }} STIG finding{{ documented.stig|pluralize }} and {{ documented.vuln|intcomma }} vulnerabilit{{ documented.vuln|pluralize:"y,ies" }}, under {{ documented.items|intcomma }} item{{ documented.items|pluralize }}.</p>
+
+  {% elif key == "controls" %}
+  <div class="rp-tiles four">
+    <div class="rp-tile"><small>Baseline</small><b>{{ facts.controls.applicable|intcomma }}</b><span>applicable controls</span></div>
+    <div class="rp-tile"><small>Satisfied</small><b>{{ facts.controls.satisfied|intcomma }}</b><span>by evidence on file</span></div>
+    <div class="rp-tile"><small>Partial</small><b>{{ facts.controls.partial|intcomma }}</b><span>open on hosts, answered around them</span></div>
+    <div class="rp-tile {% if facts.controls.none %}warn{% endif %}"><small>No evidence</small><b>{{ facts.controls.none|intcomma }}</b><span>nothing speaks to them</span></div>
+  </div>
+  <table class="rp-table"><tbody>
+    <tr><td>On the POA&amp;M</td><td class="num"><strong>{{ facts.controls.poam|intcomma }}</strong></td></tr>
+    <tr><td>Not satisfied, with no POA&amp;M item</td><td class="num"><strong>{{ facts.controls.open|intcomma }}</strong></td></tr>
+    <tr><td>Risk accepted</td><td class="num"><strong>{{ facts.controls.risk_accepted_controls|default:0|intcomma }}</strong></td></tr>
+    {% if facts.controls.documented_controls %}<tr><td>Closed because the POA&amp;M documents their findings</td><td class="num"><strong>{{ facts.controls.documented_controls|intcomma }}</strong></td></tr>{% endif %}</tbody></table>
+
+  {% elif key == "systems" %}
+  <div class="rp-two">
+    <table class="rp-table"><thead><tr><th>Operating system</th><th class="num">Systems</th></tr></thead><tbody>{% for row in by_os %}<tr><td>{{ row.os_label|default:"Not identified" }}</td><td class="num">{{ row.n|intcomma }}</td></tr>{% endfor %}</tbody></table>
+    <table class="rp-table"><thead><tr><th>Kind</th><th class="num">Systems</th></tr></thead><tbody>{% for row in by_kind %}<tr><td>{{ row.label }}</td><td class="num">{{ row.n|intcomma }}</td></tr>{% endfor %}
+      <tr><td><strong>All</strong></td><td class="num"><strong>{{ asset_total|intcomma }}</strong></td></tr></tbody></table>
+  </div>
+  <p class="rp-small">{{ facts.assets.with_checklist|intcomma }} with a STIG checklist on file, {{ facts.assets.scanned|intcomma }} scanned.</p>
+
+  {% elif key|slice:":6" == "users_" %}{% if not users.total %}
+  <p class="rp-note"><strong>No accounts have been read yet.</strong> A scan reads them from the domain and from the hosts: Scan hosts, with “Read Active Directory users” and “Read security settings” ticked.</p>
+  {% elif key == "users_summary" %}
+  <div class="rp-tiles">
+    <div class="rp-tile"><small>Accounts</small><b>{{ users.total|intcomma }}</b><span>{{ users.domain|intcomma }} domain, {{ users.local|intcomma }} local</span></div>
+    <div class="rp-tile"><small>Enabled</small><b>{{ users.enabled|intcomma }}</b><span>{{ users.disabled|intcomma }} disabled</span></div>
+    <div class="rp-tile"><small>Privileged</small><b>{{ users.privileged|intcomma }}</b><span>in a privileged group</span></div>
+    <div class="rp-tile {% if users.inactive %}warn{% endif %}"><small>Inactive</small><b>{{ users.inactive|intcomma }}</b><span>no logon in over {{ users.days }} days</span></div>
+    <div class="rp-tile {% if users.never %}warn{% endif %}"><small>Never logged on</small><b>{{ users.never|intcomma }}</b><span>enabled, never used</span></div>
+    <div class="rp-tile {% if users.noexpire %}warn{% endif %}"><small>No expiry</small><b>{{ users.noexpire|intcomma }}</b><span>password never expires</span></div>
+  </div>
+  <h3>To review</h3>
+  <table class="rp-table"><thead><tr><th style="width: 20%">Accounts</th><th class="num" style="width: 9%">Count</th><th>What it means</th><th style="width: 34%">What to do</th></tr></thead>
+    <tbody>{% for f in users.facts %}<tr><td><strong>{{ f.label }}</strong></td><td class="num">{{ f.count|intcomma }}</td><td class="small">{{ f.about }}</td><td class="small">{{ f.fix|capfirst }}.</td></tr>{% empty %}<tr><td colspan="4" class="rp-none">Nothing to review.</td></tr>{% endfor %}</tbody></table>
+  <p class="rp-small">{% if users.connection %}Domain {{ users.connection.domain }}, read {{ users.connection.synced_at|date:"j M Y"|default:"not yet" }}. {% endif %}Local accounts read from {{ users.hosts|intcomma }} host{{ users.hosts|pluralize }}.</p>
+
+  {% elif key == "users_groups" %}
+  <table class="rp-table"><thead><tr><th style="width: 28%">Group</th><th style="width: 14%">Where</th><th class="num" style="width: 9%">Members</th><th>Who</th></tr></thead>
+    <tbody>{% for g in users.groups %}<tr><td><strong>{{ g.name }}</strong></td><td class="small">{{ g.where }}</td><td class="num">{{ g.members|length }}</td><td class="small">{{ g.members|slice:":40"|join:", "|default:"–" }}{% if g.members|length > 40 %}…{% endif %}</td></tr>{% empty %}<tr><td colspan="4" class="rp-none">No privileged group was read.</td></tr>{% endfor %}</tbody></table>
+
+  {% elif key == "users_privileged" %}
+  <table class="rp-table"><thead><tr><th>Account</th><th>Kind</th><th>State</th><th>Privileged through</th><th>Last logon</th><th>Password set</th></tr></thead>
+    <tbody>{% for u in users.lists.privileged %}<tr><td><strong>{{ u.name }}</strong>{% if u.display and u.display != u.name %}<br><span class="small">{{ u.display }}</span>{% endif %}</td><td class="small">{{ u.kind_label }}</td><td>{% include "reports/_account_state.html" %}</td>
+      <td class="small">{{ u.privileged|slice:":6"|join:"; " }}{% if u.privileged|length > 6 %} and {{ u.privileged|length|add:"-6" }} more{% endif %}</td><td class="nowrap">{{ u.last_logon|date:"j M Y"|default:"–" }}</td><td class="nowrap">{{ u.password_set|date:"j M Y"|default:"–" }}</td></tr>{% empty %}<tr><td colspan="6" class="rp-none">No privileged account was read.</td></tr>{% endfor %}</tbody></table>
+  {% if users.more.privileged %}<p class="rp-small">And {{ users.more.privileged|intcomma }} more: the Users page exports all of them.</p>{% endif %}
+
+  {% elif key == "users_inactive" %}
+  <p class="rp-small">Enabled accounts, built-in ones aside, with no logon in over {{ users.days }} days, or none ever.</p>
+  <table class="rp-table"><thead><tr><th>Account</th><th>Kind</th><th>Last logon</th><th class="num">Days</th><th>Created</th><th>Privileged</th><th>On</th></tr></thead>
+    <tbody>{% for u in users.lists.inactive %}<tr><td><strong>{{ u.name }}</strong>{% if u.display and u.display != u.name %}<br><span class="small">{{ u.display }}</span>{% endif %}</td><td class="small">{{ u.kind_label }}</td><td class="nowrap">{% if u.last_logon %}{{ u.last_logon|date:"j M Y" }}{% else %}<span class="rp-pill warn">Never</span>{% endif %}</td>
+      <td class="num">{{ u.age|default_if_none:"–" }}</td><td class="nowrap">{{ u.created|date:"j M Y"|default:"–" }}</td><td>{% if u.is_privileged %}<span class="rp-pill bad">Yes</span>{% else %}No{% endif %}</td><td class="small">{{ u.where|slice:":4"|join:", "|default:"the domain" }}{% if u.where|length > 4 %}…{% endif %}</td></tr>{% empty %}<tr><td colspan="7" class="rp-none">None.</td></tr>{% endfor %}</tbody></table>
+  {% if users.more.inactive %}<p class="rp-small">And {{ users.more.inactive|intcomma }} more: the Users page exports all of them.</p>{% endif %}
+
+  {% elif key == "users_passwords" %}
+  <p class="rp-small">Enabled accounts whose password never expires, or that may log on without one.</p>
+  <table class="rp-table"><thead><tr><th>Account</th><th>Kind</th><th>Finding</th><th>Password set</th><th class="num">Days old</th><th>Privileged</th></tr></thead>
+    <tbody>{% for u in users.lists.passwords %}<tr><td><strong>{{ u.name }}</strong></td><td class="small">{{ u.kind_label }}</td><td>{% if u.no_password %}<span class="rp-pill bad">No password needed</span> {% endif %}{% if u.never_expires %}<span class="rp-pill warn">Never expires</span>{% endif %}</td>
+      <td class="nowrap">{{ u.password_set|date:"j M Y"|default:"–" }}</td><td class="num">{{ u.password_age|default_if_none:"–" }}</td><td>{% if u.is_privileged %}<span class="rp-pill bad">Yes</span>{% else %}No{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="rp-none">None.</td></tr>{% endfor %}</tbody></table>
+  {% if users.more.passwords %}<p class="rp-small">And {{ users.more.passwords|intcomma }} more: the Users page exports all of them.</p>{% endif %}
+
+  {% elif key == "users_all" %}
+  <table class="rp-table"><thead><tr><th>Account</th><th>Kind</th><th>State</th><th>Privileged</th><th>Last logon</th><th>Password set</th><th>On</th></tr></thead>
+    <tbody>{% for u in users.lists.all %}<tr><td><strong>{{ u.name }}</strong>{% if u.display and u.display != u.name %}<br><span class="small">{{ u.display }}</span>{% endif %}</td><td class="small">{{ u.kind_label }}</td><td>{% include "reports/_account_state.html" %}</td><td>{% if u.is_privileged %}<span class="rp-pill bad">Yes</span>{% else %}No{% endif %}</td>
+      <td class="nowrap">{{ u.last_logon|date:"j M Y"|default:"–" }}</td><td class="nowrap">{{ u.password_set|date:"j M Y"|default:"–" }}</td><td class="small">{{ u.where|slice:":4"|join:", "|default:"the domain" }}{% if u.where|length > 4 %}…{% endif %}</td></tr>{% endfor %}</tbody></table>
+  {% if users.more.all %}<p class="rp-small">And {{ users.more.all|intcomma }} more: the Users page exports all of them.</p>{% endif %}
+  {% endif %}
+  {% endif %}
+</section>
+{% endfor %}
+{% if classification %}<div class="rp-marking bottom" style="background: {{ classification.bg }}; color: {{ classification.fg }}">{{ classification.text }}</div>{% endif %}
+<script src="{% static 'js/report.js' %}" defer></script>
+</body>
+</html>

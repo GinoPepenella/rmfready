@@ -1,0 +1,141 @@
+Static analysis of the source of RMF Ready 5.9.0 without its tests and sample data. 2026-12-21
+README.md says what was made of each finding.
+
+== Bandit 1.9.4, every severity
+LOW    HIGH   B101 app/collect/linux.py:178 Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+LOW    HIGH   B101 app/collect/linux.py:324 Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+LOW    HIGH   B101 app/collect/linux.py:76 Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+LOW    HIGH   B101 app/collect/pkghistory.py:217 Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+LOW    HIGH   B110 app/accounts/ldap.py:260 Try, Except, Pass detected.
+LOW    HIGH   B110 app/collect/engine.py:1058 Try, Except, Pass detected.
+LOW    HIGH   B110 app/core/context.py:286 Try, Except, Pass detected.
+LOW    HIGH   B110 app/directory/hostread.py:314 Try, Except, Pass detected.
+LOW    HIGH   B110 app/directory/hostread.py:407 Try, Except, Pass detected.
+LOW    HIGH   B110 app/directory/hostread.py:446 Try, Except, Pass detected.
+LOW    HIGH   B112 app/validation/correlate.py:546 Try, Except, Continue detected.
+LOW    HIGH   B112 app/validation/netparse/__init__.py:46 Try, Except, Continue detected.
+LOW    HIGH   B404 app/collect/linux.py:21 Consider possible security implications associated with the subprocess module.
+LOW    HIGH   B404 app/collect/probe.py:25 Consider possible security implications associated with the subprocess module.
+LOW    HIGH   B404 app/collect/swb/swb_source.py:50 Consider possible security implications associated with the subprocess module.
+LOW    HIGH   B404 app/core/secrets.py:23 Consider possible security implications associated with the subprocess module.
+LOW    HIGH   B405 app/collect/swb/swb_source.py:56 Using xml.etree.ElementTree to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree with the equivalent defusedxml package, or make sure defusedxml.defuse_stdlib() is called.
+LOW    HIGH   B405 app/stigs/export.py:28 Using ElementTree to parse untrusted XML data is known to be vulnerable to XML attacks. Replace ElementTree with the equivalent defusedxml package, or make sure defusedxml.defuse_stdlib() is called.
+LOW    HIGH   B406 app/stigs/export.py:29 Using escape to parse untrusted XML data is known to be vulnerable to XML attacks. Replace escape with the equivalent defusedxml package, or make sure defusedxml.defuse_stdlib() is called.
+LOW    HIGH   B603 app/collect/linux.py:555 subprocess call - check for execution of untrusted input.
+LOW    HIGH   B603 app/collect/linux.py:573 subprocess call - check for execution of untrusted input.
+LOW    HIGH   B603 app/collect/probe.py:200 subprocess call - check for execution of untrusted input.
+LOW    HIGH   B603 app/collect/swb/swb_source.py:150 subprocess call - check for execution of untrusted input.
+LOW    HIGH   B603 app/collect/swb/swb_source.py:325 subprocess call - check for execution of untrusted input.
+LOW    HIGH   B603 app/core/secrets.py:69 subprocess call - check for execution of untrusted input.
+LOW    HIGH   B607 app/collect/linux.py:573 Starting a process with a partial executable path
+LOW    HIGH   B607 app/collect/swb/swb_source.py:150 Starting a process with a partial executable path
+LOW    MEDIUM B105 app/accounts/management/commands/ldap_test.py:17 Possible hardcoded password: ''
+LOW    MEDIUM B105 app/collect/forms.py:132 Possible hardcoded password: ''
+LOW    MEDIUM B105 app/collect/linux.py:36 Possible hardcoded password: 'RMFREADY_SSH_SECRET'
+LOW    MEDIUM B105 app/collect/security.py:754 Possible hardcoded password: 'a password'
+LOW    MEDIUM B105 app/controls/engine.py:63 Possible hardcoded password: 'Passing'
+LOW    MEDIUM B105 app/controls/engine.py:65 Possible hardcoded password: 'good-strong'
+LOW    MEDIUM B105 app/controls/engine.py:729 Possible hardcoded password: '0'
+LOW    MEDIUM B105 app/controls/views.py:141 Possible hardcoded password: '3'
+LOW    MEDIUM B105 app/directory/hostscan.py:157 Possible hardcoded password: ''
+LOW    MEDIUM B105 app/directory/hostscan.py:157 Possible hardcoded password: 'None'
+LOW    MEDIUM B105 app/epo/client.py:40 Possible hardcoded password: 'https://iam.cloud.trellix.com/iam/v1.1/token'
+LOW    MEDIUM B105 app/rmfready/settings.py:63 Possible hardcoded password: 'insecure-development-key-do-not-use-in-production'
+LOW    MEDIUM B105 app/stigs/parsers.py:121 Possible hardcoded password: 'NF'
+LOW    MEDIUM B105 app/validation/netparse/junos.py:62 Possible hardcoded password: '{'
+LOW    MEDIUM B105 app/validation/netparse/junos.py:65 Possible hardcoded password: '}'
+LOW    MEDIUM B105 app/validation/netparse/junos.py:71 Possible hardcoded password: ';'
+LOW    MEDIUM B107 app/accounts/ldap.py:394 Possible hardcoded password: ''
+LOW    MEDIUM B107 app/collect/linux.py:686 Possible hardcoded password: ''
+MEDIUM HIGH   B308 app/core/templatetags/viz.py:154 Use of mark_safe() may expose cross-site scripting vulnerabilities and should be reviewed.
+MEDIUM HIGH   B308 app/core/templatetags/viz.py:438 Use of mark_safe() may expose cross-site scripting vulnerabilities and should be reviewed.
+MEDIUM HIGH   B308 app/core/templatetags/viz.py:447 Use of mark_safe() may expose cross-site scripting vulnerabilities and should be reviewed.
+MEDIUM HIGH   B703 app/core/templatetags/viz.py:447 Potential XSS on mark_safe function.
+MEDIUM LOW    B113 app/deployment/views.py:302 Call to requests without timeout
+MEDIUM LOW    B608 app/collect/security.py:708 Possible SQL injection vector through string-based query construction.
+MEDIUM MEDIUM B104 app/ports/listening.py:37 Possible binding to all interfaces.
+MEDIUM MEDIUM B104 app/stigs/parsers.py:698 Possible binding to all interfaces.
+MEDIUM MEDIUM B104 app/validation/netparse/cisco.py:163 Possible binding to all interfaces.
+MEDIUM MEDIUM B104 app/validation/netparse/fortios.py:122 Possible binding to all interfaces.
+
+== Semgrep 1.190.0: p/python p/django p/security-audit p/secrets p/dockerfile
+WARNING unvalidated-password app/accounts/backends.py:25
+WARNING unvalidated-password app/accounts/forms.py:103
+WARNING unvalidated-password app/accounts/management/commands/ensure_admin.py:64
+WARNING unvalidated-password app/accounts/models.py:70
+WARNING insecure-file-permissions app/artifacts/store.py:61
+ERROR   use-defused-xml app/collect/swb/swb_source.py:56
+WARNING avoid-mark-safe app/core/templatetags/viz.py:447
+WARNING open-redirect app/directory/views.py:268
+WARNING open-redirect app/directory/views.py:268
+WARNING open-redirect app/epo/views.py:184
+WARNING open-redirect app/epo/views.py:184
+WARNING open-redirect app/foreman/views.py:41
+WARNING open-redirect app/foreman/views.py:41
+ERROR   use-defused-xml app/stigs/export.py:28
+ERROR   use-defused-xml app/stigs/export.py:29
+WARNING django-no-csrf-token app/templates/accounts/login.html:13
+WARNING django-no-csrf-token app/templates/artifacts/repository.html:13
+WARNING var-in-href app/templates/base.html:49
+WARNING var-in-href app/templates/base.html:73
+WARNING django-no-csrf-token app/templates/controls/capability_form.html:9
+WARNING django-no-csrf-token app/templates/controls/capability_import.html:10
+WARNING django-no-csrf-token app/templates/controls/control_set.html:13
+WARNING django-no-csrf-token app/templates/core/settings.html:9
+WARNING django-no-csrf-token app/templates/core/settings.html:45
+WARNING var-in-href app/templates/deltas/result.html:45
+WARNING var-in-href app/templates/deltas/result.html:56
+WARNING var-in-href app/templates/deltas/result.html:67
+WARNING unquoted-attribute-var app/templates/deployment/_line.html:17
+WARNING var-in-href app/templates/deployment/detail.html:27
+WARNING var-in-href app/templates/deployment/detail.html:74
+WARNING var-in-href app/templates/deployment/detail.html:119
+WARNING django-no-csrf-token app/templates/deployment/detail.html:158
+WARNING var-in-href app/templates/deployment/detail.html:161
+WARNING django-no-csrf-token app/templates/deployment/evidence.html:19
+WARNING django-no-csrf-token app/templates/deployment/template.html:56
+WARNING django-no-csrf-token app/templates/deployment/template_form.html:8
+WARNING django-no-csrf-token app/templates/directory/connection.html:11
+WARNING var-in-href app/templates/directory/users.html:39
+WARNING django-no-csrf-token app/templates/epo/connection.html:11
+WARNING django-no-csrf-token app/templates/foreman/connection.html:11
+WARNING django-no-csrf-token app/templates/ingest/imports.html:39
+WARNING var-in-href app/templates/partials/pager.html:5
+WARNING var-in-href app/templates/partials/pager.html:6
+WARNING var-in-href app/templates/partials/pager.html:7
+WARNING var-in-href app/templates/partials/sidenav.html:8
+WARNING var-in-href app/templates/partials/viewnav.html:4
+WARNING var-in-href app/templates/posture/_glance.html:26
+WARNING var-in-href app/templates/posture/_glance.html:27
+WARNING var-in-href app/templates/posture/_glance.html:33
+WARNING var-in-href app/templates/posture/_glance.html:49
+WARNING unquoted-attribute-var app/templates/posture/_glance.html:50
+WARNING unquoted-attribute-var app/templates/posture/_glance.html:50
+WARNING var-in-href app/templates/posture/_ledger.html:8
+WARNING var-in-href app/templates/posture/_ledger.html:19
+WARNING django-no-csrf-token app/templates/posture/portfolio.html:24
+WARNING var-in-href app/templates/readiness/_control_ties.html:11
+WARNING var-in-href app/templates/readiness/checklist.html:15
+WARNING var-in-href app/templates/readiness/checklist.html:40
+WARNING var-in-href app/templates/readiness/checklist.html:78
+WARNING var-in-href app/templates/readiness/home.html:45
+WARNING var-in-href app/templates/readiness/home.html:54
+WARNING django-no-csrf-token app/templates/readiness/workbook.html:20
+WARNING var-in-href app/templates/review/findings.html:29
+WARNING var-in-href app/templates/risk/accept.html:54
+WARNING django-no-csrf-token app/templates/risk/pool.html:29
+WARNING django-no-csrf-token app/templates/risk/pool.html:51
+WARNING var-in-href app/templates/risk/systems.html:34
+WARNING var-in-href app/templates/search/_hosts.html:13
+WARNING var-in-href app/templates/search/_rows.html:5
+WARNING var-in-href app/templates/search/page.html:71
+WARNING var-in-href app/templates/search/page.html:117
+WARNING django-no-csrf-token app/templates/stigs/findings.html:24
+WARNING django-no-csrf-token app/templates/stigs/library.html:66
+WARNING django-no-csrf-token app/templates/validation/evidence.html:98
+WARNING django-no-csrf-token app/templates/validation/page.html:100
+WARNING var-in-href app/templates/validation/page.html:151
+WARNING var-in-href app/templates/viz/hbars.html:3
+WARNING django-no-csrf-token app/templates/vulns/hosts.html:25
+WARNING django-no-csrf-token app/templates/vulns/repositories.html:45
+79 findings; 0 files or rules it could not finish

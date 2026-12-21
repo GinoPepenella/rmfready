@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Scan results · {{ system.acronym }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Scan results</h1>
+</div>
+</div>
+
+{% if running %}
+<div class="card section" data-pull-watch="{{ running.pk }}" data-status-url="{% url 'collect_status' %}">
+  <div class="card-head"><h2>{% icon "activity" %} Running: {{ running.scope_name }}</h2><span class="sub" data-pull-text>{{ running.message|default:"Starting" }}</span>
+    <div class="tools"><a class="btn btn-sm" href="{% url 'collect_pull' running.pk %}">Watch</a></div></div>
+  <div class="progress"><span data-pull-bar style="width: {{ running.percent }}%"></span></div>
+</div>
+{% endif %}
+
+<div class="card flush section">
+  {% include "partials/pager.html" with at="top" %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Started</th><th>Scan</th><th>Status</th><th class="num">Hosts</th><th class="num">Scanned</th><th>Result</th><th>By</th></tr></thead>
+    <tbody>{% for pull in page %}<tr>
+      <td class="nowrap"><a href="{% url 'collect_pull' pull.pk %}">{{ pull.created_at|date:"j M Y H:i" }}</a></td>
+      <td>{{ pull.scope_name }}</td>
+      <td><span class="badge tone-{% if pull.status == "done" and pull.collected == pull.total %}good{% elif pull.status == "done" %}warning{% elif pull.status == "failed" %}critical{% elif pull.status == "stopped" %}warning{% else %}accent{% endif %}">{{ pull.get_status_display }}</span></td>
+      <td class="num">{{ pull.total|intcomma }}</td><td class="num">{{ pull.collected|intcomma }}</td>
+      <td class="small">{{ pull.message|truncatechars:110 }}</td><td class="small">{{ pull.username }}</td>
+    </tr>{% empty %}<tr><td colspan="7"><div class="empty">{% icon "list-checks" %}<h3>No result yet</h3><p>Launch a scan and its result is listed here.</p><p><a class="btn" href="{% url 'collect' %}">Scans</a></p></div></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" %}
+</div>
+{% endblock %}

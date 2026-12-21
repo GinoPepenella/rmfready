@@ -1,0 +1,86 @@
+{% load viz %}{# One requirement of a system (or of the deployment), with how it stands, why, what it rests on, and what may be done about it. `r` is a deployment.Requirement the view has hung its links, rules, findings and dispositions on; `locked` says the system was approved. #}
+<details class="dq-item dq-{{ r.status }}{% if not r.required %} optional{% endif %}" id="r-{{ r.pk }}"{% if r.status == "failed" or r.pending or r.awaiting_review %} open{% endif %}>
+  <summary>
+    <span class="dq-dot tone-{{ r.tone }}" aria-hidden="true"></span>
+    <span class="dq-title"><strong>{{ r.title }}</strong>
+      <span class="sub">{% if not r.required %}Optional{% elif r.mandatory %}Mandatory for deployment{% else %}Required · does not hold the deployment by itself{% endif %} · {{ r.get_severity_display }}{% if r.baseline_ref %} · {{ r.baseline_ref }}{% endif %}</span></span>
+    <span class="dq-how small">{% if r.basis == "auto" %}Worked out from the records{% elif r.basis == "manual" %}{% if r.answer and not r.assessed %}Answered by {{ r.answered_by }}{% else %}Assessed by a person{% endif %}{% elif r.basis == "disposition" %}Accepted{% elif r.method == "manual" %}Answered by a person{% else %}Read from the records, or answered{% endif %}</span>
+    <span class="dq-status"><span class="badge tone-{{ r.tone }}">{{ r.get_status_display }}</span>{% if r.pending %}<span class="badge tone-accent">Awaiting decision</span>{% elif r.awaiting_review %}<span class="badge tone-accent">Awaiting review</span>{% elif r.trace.expired %}<span class="badge tone-warning">Evidence expired</span>{% endif %}</span>
+  </summary>
+  <div class="dq-body">
+    {% if r.description %}<p class="dq-asks">{{ r.description }}</p>{% endif %}
+    <div class="dq-why tone-{{ r.tone }}">
+      <div class="dq-why-head"><strong>{{ r.get_status_display }}</strong><span class="faint small">{% if r.basis %}· {{ r.get_basis_display|lower }}{% else %}· not determined yet{% endif %}{% if r.trace.source %} · source: {{ r.trace.source|lower }}{% endif %}{% if r.evaluated_at %} · as of {{ r.evaluated_at|date:"j M Y H:i" }}{% endif %}</span></div>
+      <p>{{ r.explanation|default:"Not worked out yet." }}</p>
+      {% if r.findings %}<ul class="dq-findings">{% for f in r.findings %}<li>{% if f.severity %}<span class="badge plain">{{ f.severity }}</span> {% endif %}<a href="{{ f.url }}">{{ f.label }}</a></li>{% endfor %}{% if r.findings_more %}<li class="faint">and {{ r.findings_more }} more</li>{% endif %}</ul>{% endif %}
+      {% if r.rules %}<table class="table compact dq-rules"><thead><tr><th>Rule</th><th>Result</th><th>Reason</th></tr></thead><tbody>
+        {% for rule in r.rules %}<tr><td>{{ rule.title }}</td><td>{% if rule.passed %}<span class="badge tone-good">Passes</span>{% else %}<span class="badge tone-critical">Does not pass</span>{% endif %}</td><td class="small muted">{{ rule.detail }}</td></tr>{% endfor %}
+      </tbody></table><p class="small faint">Lines are named by their number in the configuration, never copied here. The file is in the evidence repository.</p>{% endif %}
+    </div>
+    <dl class="kv dq-meta">
+      <dt>Validated by</dt><dd>{{ r.method_label }}</dd>
+      {% if r.control_ids %}<dt>Controls</dt><dd>{% for c in r.control_ids %}<a class="tag tag-control" href="{% url 'control_detail' c %}#ties">{{ c }}</a> {% endfor %}<span class="faint small">what the ATO's own evidence says of each</span></dd>{% endif %}
+      {% if r.evidence %}<dt>Evidence needed</dt><dd>{{ r.evidence }}</dd>{% endif %}
+      {% if r.freshness_days %}<dt>Valid for</dt><dd>{{ r.freshness_days }} day{{ r.freshness_days|pluralize }}</dd>{% endif %}
+      <dt>Evidence on file</dt><dd>{% for link in r.links %}<span class="chip"><a href="{% url 'artifact' link.artifact.pk %}">{{ link.artifact.name|truncatechars:48 }}</a> <span class="faint">{{ link.artifact.status_label|lower }}{% if link.artifact.review %}, {{ link.artifact.get_review_display|lower }}{% endif %}{% if link.automatic %} · tied by the evaluation{% else %} · tied by {{ link.linked_by }}{% endif %}</span></span>{% empty %}<span class="faint">none tied to this requirement</span>{% endfor %}</dd>
+      {% if r.answer %}<dt>Answered</dt><dd>{{ r.get_answer_label }} · {{ r.answered_by }}, {{ r.answered_at|date:"j M Y H:i" }}{% if r.answer_note %}<span class="sub">{{ r.answer_note }}</span>{% endif %}</dd>{% endif %}
+      {% if r.assessed %}<dt>Reviewer's assessment</dt><dd>{{ r.assessed|title }} · {{ r.assessed_by }}, {{ r.assessed_at|date:"j M Y H:i" }}{% if r.assessment_note %}<span class="sub">{{ r.assessment_note }}</span>{% endif %}</dd>{% endif %}
+      {% if r.note %}<dt>Working note</dt><dd>{{ r.note|linebreaksbr }}</dd>{% endif %}
+      {% if r.submitted_at %}<dt>Submitted</dt><dd>{{ r.submitted_by }}, {{ r.submitted_at|date:"j M Y H:i" }}</dd>{% endif %}
+    </dl>
+
+    {% for d in r.dispositions_all %}<div class="notice dq-disposition tone-{% if d.state == 'pending' %}accent{% elif d.in_force %}good{% elif d.state == 'rejected' %}critical{% else %}muted{% endif %}">{% icon "scale" %}<div>
+      <p><strong>{{ d.get_kind_display }}: {{ d.get_state_display|lower }}{% if d.state == "approved" and d.expired %} (ran out {{ d.expires_on|date:"j M Y" }}){% endif %}.</strong> Asked by {{ d.requested_by }} on {{ d.requested_at|date:"j M Y" }}{% if d.reference %}, recorded in {{ d.reference }}{% endif %}{% if d.expires_on and not d.expired %}, good until {{ d.expires_on|date:"j M Y" }}{% endif %}.</p>
+      <p class="small">{{ d.justification|linebreaksbr }}</p>
+      {% if d.decided_at and d.state != "pending" %}<p class="small faint">{{ d.get_state_display }} by {{ d.decided_by }}, {{ d.decided_at|date:"j M Y H:i" }}{% if d.decision_note %}: {{ d.decision_note }}{% endif %}</p>{% endif %}
+      {% if d.state == "pending" and not locked %}<div class="split no-print">
+        {% if can_decide %}<form method="post" action="{% url 'deployment_disposition' deployment.pk d.pk %}" class="split dq-decide">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}#r-{{ r.pk }}">
+          <input type="text" name="note" maxlength="600" placeholder="Your reason (needed to reject)" aria-label="Decision note">
+          {% if two_person and d.requested_by == user.username %}<input type="text" name="override_reason" maxlength="600" placeholder="You asked for this: why you approve it yourself (sets the two-person rule aside)" aria-label="Why the two-person rule is set aside">{% endif %}
+          <button class="btn btn-sm btn-primary" name="action" value="approve"{% if two_person and d.requested_by == user.username %} title="You asked for this: approving it yourself sets the two-person rule aside, with your justification"{% endif %}>{% icon "check" %}Approve</button>
+          <button class="btn btn-sm btn-danger" name="action" value="reject">Reject</button></form>{% endif %}
+        {% if d.requested_by == user.username or can_decide %}<form method="post" action="{% url 'deployment_disposition' deployment.pk d.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}#r-{{ r.pk }}"><button class="btn btn-sm btn-ghost" name="action" value="withdraw">Withdraw</button></form>{% endif %}
+        {% if not can_decide %}<span class="faint small">Decided by an ISSM or an administrator.</span>{% endif %}
+      </div>{% endif %}
+    </div></div>{% endfor %}
+
+    {% if not locked and not deployment.cancelled %}
+    <div class="dq-actions no-print">
+      {% if can_evidence %}<details class="fold"><summary>{% icon "file-up" %} Upload evidence</summary>
+        <form method="post" enctype="multipart/form-data" action="{% url 'deployment_requirement' deployment.pk r.pk %}" class="dq-form">{% csrf_token %}<input type="hidden" name="action" value="evidence">
+          <div class="form-grid tight"><div class="field wide"><label for="files-{{ r.pk }}">Files</label><input type="file" id="files-{{ r.pk }}" name="files" multiple required>
+            <span class="help">A checklist, a scan or a device's configuration is read and tied to its system; anything else is kept for a reviewer. A file by itself satisfies nothing.</span></div>
+            <div class="field"><label for="kind-{{ r.pk }}">File type</label><select id="kind-{{ r.pk }}" name="kind"><option value="">Auto-detect</option>{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+            <div class="field"><label for="enote-{{ r.pk }}">Notes</label><input type="text" id="enote-{{ r.pk }}" name="evidence_note" maxlength="300"></div>
+            {% if member %}<div class="field check wide"><input type="checkbox" id="assume-{{ r.pk }}" name="assume" value="1"><label for="assume-{{ r.pk }}">The file is of {{ asset.hostname }}, whatever it calls the host</label><span class="help">Only where the checklist or configuration names the machine differently. Otherwise a file of another host is refused.</span></div>{% endif %}
+          </div><div class="form-actions"><button class="btn btn-primary btn-sm" data-busy="Uploading…">{% icon "upload" %}Upload</button></div></form></details>{% endif %}
+      {% if can_evidence and r.attachable %}<details class="fold"><summary>{% icon "file-text" %} Tie an artifact that is already on file</summary>
+        <form method="post" action="{% url 'deployment_requirement' deployment.pk r.pk %}" class="dq-form">{% csrf_token %}<input type="hidden" name="action" value="attach">
+          <div class="field"><label for="attach-{{ r.pk }}">Artifact</label><select id="attach-{{ r.pk }}" name="artifact" required><option value="">Choose…</option>
+            {% for artifact in r.attachable %}<option value="{{ artifact.pk }}">{{ artifact.name|truncatechars:60 }} · {{ artifact.get_kind_display }} · {{ artifact.status_label|lower }} · {{ artifact.uploaded_at|date:"j M Y" }}</option>{% endfor %}</select>
+            <span class="help">What was uploaded once serves every requirement it is evidence for: it is not uploaded again. Tying it satisfies nothing by itself.</span></div>
+          <div class="form-actions"><button class="btn btn-sm">Link</button></div></form></details>{% endif %}
+      {% if can_manage and not r.met %}<details class="fold"><summary>{% icon "pencil" %} Note the work, or hand it to a reviewer</summary>
+        <form method="post" action="{% url 'deployment_requirement' deployment.pk r.pk %}" class="dq-form">{% csrf_token %}
+          <div class="field"><label for="note-{{ r.pk }}">Working note</label><textarea id="note-{{ r.pk }}" name="note" rows="2" maxlength="4000">{{ r.note }}</textarea></div>
+          <div class="form-actions"><button class="btn btn-sm" name="action" value="note">Save</button><button class="btn btn-sm btn-primary" name="action" value="submit">Submit</button></div></form></details>{% endif %}
+      {% if can_review and not r.met or can_review and r.status == "satisfied" and r.basis == "manual" %}<details class="fold"{% if r.awaiting_review %} open{% endif %}><summary>{% icon "user-check" %} Record your assessment</summary>
+        <form method="post" action="{% url 'deployment_requirement' deployment.pk r.pk %}" class="dq-form">{% csrf_token %}<input type="hidden" name="action" value="assess">
+          {% if r.method != "manual" %}<p class="small muted">The records are asked first. Your assessment stands where they do not settle it{% if r.method == "config" %} and over a configuration rule that did not pass{% endif %}; it does not stand over a finding or a scan.</p>{% endif %}
+          <div class="field"><label for="assess-{{ r.pk }}">Assessment</label><textarea id="assess-{{ r.pk }}" name="assessment" rows="2" maxlength="4000" required placeholder="Which artifact you looked at and what it shows"></textarea></div>
+          {% if two_person and can_decide and r.submitted_by == user.username %}<div class="field"><label for="assess-why-{{ r.pk }}">You handed this in: why you assess it yourself</label><input type="text" id="assess-why-{{ r.pk }}" name="override_reason" maxlength="600" placeholder="Sets the two-person rule aside (at least 20 characters)"></div>{% endif %}
+          <div class="form-actions"><button class="btn btn-sm btn-primary" name="result" value="satisfied">{% icon "circle-check" %}Satisfied</button><button class="btn btn-sm btn-danger" name="result" value="failed">{% icon "circle-x" %}Failed</button></div></form></details>{% endif %}
+      {% if can_manage and not r.met and not r.pending %}{% if r.allow_na or r.allow_exception %}<details class="fold"><summary>{% icon "scale" %} Ask for Not Applicable, or for an exception</summary>
+        <form method="post" action="{% url 'deployment_requirement' deployment.pk r.pk %}" class="dq-form">{% csrf_token %}<input type="hidden" name="action" value="request">
+          <p class="small muted">Asking changes nothing. The requirement stands as it stands until an ISSM or an administrator{% if two_person %} other than you{% endif %} approves the request; what is approved covers what is open now and nothing that comes up later.</p>
+          <div class="form-grid tight">
+            <div class="field"><label for="dkind-{{ r.pk }}">Ask for</label><select id="dkind-{{ r.pk }}" name="kind">{% if r.allow_na %}<option value="na">Not applicable to this system</option>{% endif %}{% if r.allow_exception %}<option value="exception">An exception: the risk of not meeting it is accepted</option>{% endif %}</select></div>
+            <div class="field"><label for="dref-{{ r.pk }}">Recorded in</label><input type="text" id="dref-{{ r.pk }}" name="reference" maxlength="200" placeholder="POA&amp;M item, waiver, risk acceptance"></div>
+            <div class="field"><label for="dexp-{{ r.pk }}">Good until</label><input type="date" id="dexp-{{ r.pk }}" name="expires_on"></div>
+            <div class="field wide"><label for="djust-{{ r.pk }}">Justification <span class="faint">*</span></label><textarea id="djust-{{ r.pk }}" name="justification" rows="3" minlength="30" maxlength="4000" required placeholder="Why it does not apply here, or why the risk is acceptable and what limits it"></textarea></div>
+          </div><div class="form-actions"><button class="btn btn-sm btn-primary">Send request</button></div></form></details>
+      {% else %}<p class="small faint">The checklist allows neither Not Applicable nor an exception for this requirement.</p>{% endif %}{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</details>

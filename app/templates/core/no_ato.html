@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load viz %}
+{% block title %}{{ tab|default:"No ATO yet" }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="{% url 'portfolio' %}">All programs</a> /</div>
+    <h1>{{ tab|default:"No ATO yet" }}</h1>
+    <p class="lede">This page shows one ATO, and none exists yet. It fills in as soon as the first ATO has evidence.</p>
+  </div>
+</div>
+<div class="card"><div class="empty">{% icon "boxes" %}<h3>No ATO yet</h3>
+  <p>Create an ATO, then upload its STIG checklists (a .zip works) and Nessus scans.</p>
+  {% if can_edit %}<p><a class="btn btn-primary" href="{% url 'system_new' %}">{% icon "plus" %}New ATO</a></p>
+  {% else %}<p class="muted">Creating an ATO needs the analyst role: ask an analyst or an administrator.</p>{% endif %}
+  {% if inactive %}<p class="muted small">{{ inactive }} ATO{{ inactive|pluralize }} {{ inactive|pluralize:"is,are" }} on file but inactive, so {{ inactive|pluralize:"it is,they are" }} not shown.</p>{% endif %}
+</div></div>
+{% endblock %}

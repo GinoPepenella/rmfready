@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load viz humanize %}
+{% block title %}Plugin {{ plugin.plugin_id }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><div class="crumbs"><a href="{% url 'home' %}">{{ system.acronym }}</a> / <a href="{% url 'vulns' %}">Vulnerabilities</a> / Plugin {{ plugin.plugin_id }}</div>
+    <h1>{{ plugin.name }}</h1>
+    <p class="lede">{% sev_badge plugin.severity %} {{ plugin.family }}{% if plugin.cvss %} · CVSS {{ plugin.cvss }}{% endif %}{% if plugin.known_exploited %} · <span class="badge has-icon tone-critical">{% icon "zap" %}Known exploited (CISA KEV)</span>{% elif plugin.exploit_available %} · <span class="badge tone-serious">Exploit available</span>{% endif %}</p></div>
+</div>
+<div class="kpi-row">
+  <div class="tile {% if stats.open %}warn{% else %}ok{% endif %}"><span class="tile-label">Open on</span><span class="tile-value">{{ stats.hosts }}</span><span class="tile-sub">host{{ stats.hosts|pluralize }} · {{ stats.open }} finding{{ stats.open|pluralize }}</span></div>
+  <div class="tile"><span class="tile-label">Fixed</span><span class="tile-value">{{ stats.fixed }}</span><span class="tile-sub">closed by a later scan{% if stats.accepted %} · <strong>{{ stats.accepted }}</strong> {% if stats.documented %}{% if stats.documented < stats.accepted %}risk accepted or on the POA&amp;M{% else %}on the POA&amp;M{% endif %}{% else %}risk accepted{% endif %}{% endif %}{% if stats.whitelisted %} · <strong>{{ stats.whitelisted }}</strong> on whitelisted hosts{% endif %}</span></div>
+  <div class="tile"><span class="tile-label">Oldest open</span><span class="tile-value" style="font-size: 1.35rem">{{ stats.oldest|days_ago }}</span><span class="tile-sub">{% if sla_days %}deadline {{ sla_days }} days{% endif %}</span></div>
+  <div class="tile"><span class="tile-label">POA&amp;M</span><span class="tile-value" style="font-size: 1.35rem">{% if poam %}{{ poam|length }} item{{ poam|length|pluralize }}{% else %}None{% endif %}</span>
+    <span class="tile-sub">{% for p in poam|slice:":2" %}<a href="{% url 'poam_detail' p.pk %}">{{ p.emass_id|default:"item" }}</a> {% endfor %}</span></div>
+</div>
+{% if can_edit and stats.open %}<p class="muted small no-print"><a href="{% url 'risk_new' %}?plugin={{ plugin.plugin_id }}">Record a risk acceptance for this plugin</a></p>{% endif %}
+<div class="grid cols-2 section">
+  <div class="card">
+    <div class="card-head"><h2>About</h2></div>
+    {% if plugin.synopsis %}<p><strong>{{ plugin.synopsis }}</strong></p>{% endif %}
+    <div class="prose small">{{ plugin.description|truncatechars:3000 }}</div>
+    <dl class="kv" style="margin-top: 12px">
+      {% if plugin.cves %}<dt>CVE</dt><dd>{{ plugin.cves|slice:":12"|join:", " }}{% if plugin.cves|length > 12 %} and {{ plugin.cves|length|add:"-12" }} more{% endif %}</dd>{% endif %}
+      {% if plugin.iavm %}<dt>IAVM</dt><dd>{{ plugin.iavm|join:", " }}</dd>{% endif %}
+      {% if plugin.patch_published %}<dt>Fix published</dt><dd>{{ plugin.patch_published|date:"j M Y" }}</dd>{% endif %}
+    </dl>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Solution</h2></div>
+    <div class="prose small">{{ plugin.solution|default:"(none given by the plugin)" }}</div>
+  </div>
+</div>
+<div class="card flush section" id="hosts">
+  <div class="card-head"><h2>Hosts</h2>
+    <div class="tools"><div class="seg-control"><a href="?show=open"{% if show != "all" %} class="on"{% endif %}>Open</a><a href="?show=all"{% if show == "all" %} class="on"{% endif %}>Open and fixed</a></div></div></div>
+  {% include "partials/pager.html" with at="top" anchor="hosts" %}
+  <div class="table-wrap"><table class="table compact">
+    <thead><tr><th>Asset</th><th>State</th><th>Port</th><th>First seen</th><th>Last seen</th><th class="num">Age</th><th>Plugin output</th></tr></thead>
+    <tbody>{% for x in page %}<tr>
+      <td class="nowrap"><a class="primary" href="{% url 'asset_detail' x.asset_id %}">{{ x.asset.hostname }}</a></td>
+      <td>{% if x.accepted %}{% include "partials/accepted.html" %}{% elif x.state == "open" %}<span class="badge tone-critical">Open</span>{% else %}<span class="badge tone-good">Fixed</span>{% endif %}</td>
+      <td class="mono nowrap">{% if x.port %}{{ x.protocol }}/{{ x.port }}{% else %}–{% endif %}</td>
+      <td class="nowrap">{{ x.first_seen|date:"j M Y" }}</td><td class="nowrap">{{ x.last_seen|date:"j M Y" }}</td><td class="num nowrap">{{ x.age_days }} d</td>
+      <td class="small">{% if x.plugin_output %}<details class="fold"><summary>Output</summary><div class="prose small">{{ x.plugin_output|truncatechars:1500 }}</div></details>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="7" class="muted">No host of {{ system.acronym }} has this finding{% if show != "all" %} open{% endif %}.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "partials/pager.html" with anchor="hosts" %}
+</div>
+{% endblock %}

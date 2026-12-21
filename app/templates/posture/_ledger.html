@@ -1,0 +1,20 @@
+{% load viz %}{# The ledger (posture/glance.py `ledger`): every measure that loses points, the largest loss first, and a total that is 100 less the score. #}
+{% if ledger.losing %}
+<div class="table-wrap"><table class="table compact ledger">
+  <caption class="sr-only">The points each measure loses, the largest loss first</caption>
+  <thead><tr><th scope="col">Measure</th><th scope="col" class="num">Reads</th><th scope="col" class="num">Loses</th><th scope="col" class="num" title="The points of the score this measure carries">of</th></tr></thead>
+  <tbody>{% for item in ledger.losing %}
+    <tr>
+      <td><a href="{{ item.url }}" title="{{ item.row.detail }}">{{ item.row.label }}</a> <span class="faint small">{{ item.row.area }}</span>
+        <span class="ledger-bar" aria-hidden="true"><i style="width: {{ item.pct }}%"></i></span></td>
+      <td class="num nowrap">{% if item.row.figure is not None %}{{ item.row.figure|score }} {% band_chip item.row.figure %}{% else %}–{% endif %}</td>
+      <td class="num"><b>−{{ item.row.lost|floatformat:1 }}</b></td>
+      <td class="num faint">{{ item.row.worth|floatformat:1 }}</td>
+    </tr>{% endfor %}
+  </tbody>
+  <tfoot><tr><th scope="row">Lost in all</th><td></td><td class="num"><b>−{{ ledger.lost|floatformat:1 }}</b></td><td class="num faint">100</td></tr></tfoot>
+</table></div>
+{% else %}<p class="rv-allclear">{% icon "circle-check" %}<span>No measure loses a point.</span></p>{% endif %}
+{% if ledger.full %}<details class="fold"><summary>{{ ledger.full|length }} measure{{ ledger.full|length|pluralize }} that lose{{ ledger.full|length|pluralize:"s," }} nothing</summary>
+  <ul class="rv-checks">{% for item in ledger.full %}<li>{% icon "check" %}<a href="{{ item.url }}" title="{{ item.row.detail }}">{{ item.row.label }}</a><span class="faint">{{ item.row.area }} · carries {{ item.row.worth|floatformat:1 }}</span></li>{% endfor %}</ul>
+</details>{% endif %}
